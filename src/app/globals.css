@@ -1,16 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --color-canvas: #080a0b;
-  --color-deck: #0b1b1e;
-  --color-control: #061113;
-  --color-border: #123c42;
-  --color-text: #eaf4f5;
-  --color-muted: #84b3ba;
-  --color-accent: #ff4d00;
-  --color-on-accent: #080a0b;
-  --color-teal: #0fa4af;
-  --color-cue: #ff8a3d;
+  --color-canvas: #0c0d10;
+  --color-deck: #111318;
+  --color-control: #090a0d;
+  --color-border: #1f2228;
+  --color-text: #f2f0ec;
+  --color-muted: #8e95a2;
+  --color-accent: #ff6b1a;
+  --color-on-accent: #0c0d10;
+  --color-cyan: #4dc9e6;
+  --color-teal: #4dc9e6;
+  --color-cream: #f5f3ee;
+  --color-cue: #ff6b1a;
   --color-danger: #ef4444;
   --color-spotify: #1db954;
   --color-youtube: #ff0000;
@@ -25,13 +27,15 @@
   --color-muted: var(--color-muted);
   --color-accent: var(--color-accent);
   --color-on-accent: var(--color-on-accent);
+  --color-cyan: var(--color-cyan);
   --color-teal: var(--color-teal);
+  --color-cream: var(--color-cream);
   --color-cue: var(--color-cue);
   --color-danger: var(--color-danger);
   --color-spotify: var(--color-spotify);
   --color-youtube: var(--color-youtube);
   --font-sans: var(--font-space-grotesk), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 html {
@@ -39,7 +43,7 @@ html {
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
-  scroll-padding-bottom: 8.5rem;
+  scroll-padding-bottom: 11rem;
 }
 
 html.lenis,

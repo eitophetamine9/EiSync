@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import { Menu, Radio, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 
 interface SiteHeaderProps {
   activePath: '/' | '/guide';
@@ -12,14 +13,21 @@ export function SiteHeader({ activePath }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="border-b border-border bg-canvas/80 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+    <header className="border-b border-border bg-canvas/85 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link
           href="/"
-          className="inline-flex items-center gap-2.5 text-text transition-opacity hover:opacity-90"
+          className="inline-flex items-center gap-3 text-text transition-opacity hover:opacity-90"
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-border bg-deck">
-            <Radio className="h-4 w-4 text-accent" aria-hidden="true" />
+          <span className="inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-md bg-cream p-1">
+            <Image
+              src="/logo.png"
+              alt="EiSync logo"
+              width={44}
+              height={40}
+              className="h-full w-auto object-contain"
+              priority
+            />
           </span>
           <span className="font-mono text-sm font-semibold tracking-wider uppercase">
             EiSync

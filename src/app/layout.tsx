@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { JetBrains_Mono, Space_Grotesk } from 'next/font/google';
+import { Geist_Mono, Space_Grotesk } from 'next/font/google';
 import { AmbientSmoke } from '@/components/layout/AmbientSmoke';
 import { SmoothScrollProvider } from '@/components/layout/SmoothScrollProvider';
 import './globals.css';
@@ -11,8 +11,8 @@ const spaceGrotesk = Space_Grotesk({
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  variable: '--font-jetbrains-mono',
+const geistMono = Geist_Mono({
+  variable: '--font-geist-mono',
   subsets: ['latin'],
   weight: ['400', '500', '600'],
   display: 'swap',
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#080a0b',
+  themeColor: '#0c0d10',
 };
 
 export default function RootLayout({
@@ -39,7 +39,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="relative min-h-dvh bg-canvas text-text flex flex-col">
         <AmbientSmoke />

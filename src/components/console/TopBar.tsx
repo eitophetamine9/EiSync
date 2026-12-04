@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import { HelpCircle, LogIn, LogOut, Menu, Radio, Settings2, X } from 'lucide-react';
+import { HelpCircle, LogIn, LogOut, Menu, Settings2, X } from 'lucide-react';
 import { Keycap } from '@/components/ui/Keycap';
 import { authClient } from '@/lib/auth/client';
 import type { ProviderConnectionStatus } from '@/types/player';
@@ -112,17 +113,24 @@ export function TopBar({
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
           <Link
             href="/"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-border bg-deck transition-colors hover:border-muted"
+            className="inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-md bg-cream p-1 transition-opacity hover:opacity-90"
             aria-label="Back to EiSync overview"
           >
-            <Radio className="h-4 w-4 text-accent" aria-hidden="true" />
+            <Image
+              src="/logo.png"
+              alt="EiSync logo"
+              width={44}
+              height={40}
+              className="h-full w-auto object-contain"
+              priority
+            />
           </Link>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Link href="/" className="text-base font-semibold tracking-tight text-text hover:text-accent sm:text-lg">
                 EiSync
               </Link>
-              <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5 font-mono text-[10px] text-muted uppercase">
+              <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5 font-mono text-[10px] text-cyan uppercase">
                 DECK
               </span>
             </div>
