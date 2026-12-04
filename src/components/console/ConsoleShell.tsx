@@ -16,6 +16,8 @@ import type { UnifiedPlayerState } from '@/types/player';
 import type { QueueConfig, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
 
+type MobileDeckTab = 'deck' | 'pool' | 'queue';
+
 interface ConsoleShellProps {
   userEmail: string | null;
   initialSpotifyConnected: boolean;
@@ -32,6 +34,7 @@ export function ConsoleShell({
   const mergedPresets = initialPresets.length > 0 ? initialPresets : STARTER_VIBE_PRESETS;
   const defaultPreset = mergedPresets.find((preset) => preset.isDefault) ?? mergedPresets[0]!;
 
+  const [mobileTab, setMobileTab] = useState<MobileDeckTab>('queue');
   const [presets, setPresets] = useState<VibePreset[]>(mergedPresets);
   const [activePresetId, setActivePresetId] = useState<string | null>(defaultPreset.id);
   const [poolTracks, setPoolTracks] = useState<Track[]>(
@@ -182,7 +185,7 @@ export function ConsoleShell({
     setPoolTracks((prev) => {
       const existing = new Set(prev.map((item) => item.id));
       const additions = tracks.filter((item) => !existing.has(item.id));
-      return additions.length > 0 ? [...prev, ...additions] : prev;
+      return additions.length > 0 ? [...additions, ...prev] : prev;
     });
   };
 
@@ -270,15 +273,45 @@ export function ConsoleShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-text">
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5">
         <TopBar
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}
           onDisconnectSpotify={handleDisconnectSpotify}
         />
 
+        <nav
+          aria-label="Console Deck Sections"
+          className="sticky top-0 z-20 grid grid-cols-3 gap-1.5 rounded-lg border border-border bg-deck/95 p-1.5 backdrop-blur lg:hidden"
+        >
+          {(
+            [
+              { id: 'deck', label: 'Mood Deck' },
+              { id: 'pool', label: `Pool (${poolTracks.length})` },
+              { id: 'queue', label: `Queue (${playerState.queue.length})` },
+            ] as const
+          ).map((tab) => {
+            const active = mobileTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setMobileTab(tab.id)}
+                className={`min-h-11 cursor-pointer rounded px-2 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-accent text-on-accent'
+                    : 'bg-control text-muted hover:text-text'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
         <main className="grid flex-1 gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-4">
+          <div className={`${mobileTab === 'deck' ? 'block' : 'hidden'} lg:col-span-4 lg:block`}>
             <MoodArcDeck
               config={config}
               presets={presets}
@@ -290,16 +323,17 @@ export function ConsoleShell({
             />
           </div>
 
-          <div className="lg:col-span-4">
+          <div className={`${mobileTab === 'pool' ? 'block' : 'hidden'} lg:col-span-4 lg:block`}>
             <TrackBrowser
               poolTracks={poolTracks}
+              isAuthenticated={Boolean(userEmail)}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
             />
           </div>
 
-          <div className="lg:col-span-4">
+          <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} lg:col-span-4 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
               selectedIndex={selectedQueueIndex}

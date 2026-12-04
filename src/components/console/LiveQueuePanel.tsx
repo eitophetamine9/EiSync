@@ -37,11 +37,11 @@ export function LiveQueuePanel({
         <button
           type="button"
           onClick={onRerollQueue}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1 text-xs font-medium text-text transition-colors hover:border-accent"
+          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
         >
           <RotateCw className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
           Re-roll
-          <kbd className="ml-0.5 rounded bg-deck px-1 font-mono text-[10px] text-muted">
+          <kbd className="ml-0.5 hidden rounded bg-deck px-1 font-mono text-[10px] text-muted sm:inline">
             R
           </kbd>
         </button>
@@ -52,7 +52,7 @@ export function LiveQueuePanel({
           No upcoming tracks match the current pool. Add tracks or widen your BPM/mood filters.
         </div>
       ) : (
-        <ol className="flex max-h-[34rem] flex-col gap-2 overflow-y-auto pr-1">
+        <ol className="console-scroll flex flex-col gap-2 lg:max-h-[34rem] lg:overflow-y-auto lg:pr-1">
           {queue.map((item, index) => {
             const selected = index === selectedIndex;
             const energyPercent = Math.round((item.track.energy ?? item.targetEnergyAtSlot) * 100);
@@ -92,7 +92,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onMoveItem(index, index - 1);
                       }}
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -104,7 +104,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onMoveItem(index, index + 1);
                       }}
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -115,7 +115,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onPlayQueueIndex(index);
                       }}
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-border bg-deck text-accent hover:border-accent"
+                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded border border-border bg-deck text-accent hover:border-accent"
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>

@@ -34,13 +34,15 @@
 
 html {
   color-scheme: dark;
-  scroll-padding-bottom: 6rem;
+  scroll-behavior: smooth;
+  scroll-padding-bottom: 8rem;
 }
 
 body {
   background-color: var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-sans);
+  overflow-x: clip;
 }
 
 :focus-visible {
@@ -48,7 +50,31 @@ body {
   outline-offset: 2px;
 }
 
+.console-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.console-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.console-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.console-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--color-border);
+  border-radius: 9999px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {

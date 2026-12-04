@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { LogIn, LogOut, Radio } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { LogIn, LogOut, Menu, Radio, Settings2, X } from 'lucide-react';
 import { Keycap } from '@/components/ui/Keycap';
 import { authClient } from '@/lib/auth/client';
 import type { ProviderConnectionStatus } from '@/types/player';
@@ -18,13 +18,27 @@ export function TopBar({
   providerStatus,
   onDisconnectSpotify,
 }: TopBarProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showAuthForm, setShowAuthForm] = useState(false);
+  const [showSpotifySettings, setShowSpotifySettings] = useState(false);
+  const [byoSpotifyClientId, setByoSpotifyClientId] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setShowSpotifySettings(false);
+      }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, []);
 
   const handleEmailAuth = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -83,61 +97,68 @@ export function TopBar({
     }
   };
 
+  const spotifyLoginHref = byoSpotifyClientId.trim()
+    ? `/api/spotify/login?client_id=${encodeURIComponent(byoSpotifyClientId.trim())}`
+    : '/api/spotify/login';
+
   const spotifyReady = providerStatus.spotify === 'ready';
 
   return (
-    <header className="flex flex-col gap-3 border-b border-border pb-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <header className="flex flex-col gap-3 border-b border-border pb-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-deck">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-border bg-deck">
             <Radio className="h-4 w-4 text-accent" aria-hidden="true" />
           </span>
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight text-text">EiSync</h1>
-            <p className="text-xs text-muted">
-              Unified Spotify + YouTube Mood &amp; Energy Mixer
+          <div className="min-w-0">
+            <h1 className="text-base font-semibold tracking-tight text-text sm:text-lg">
+              EiSync
+            </h1>
+            <p className="truncate text-xs text-muted">
+              Mood &amp; Energy Queue Mixer
             </p>
           </div>
         </div>
 
-        <div className="hidden flex-wrap items-center gap-3 lg:flex" aria-label="Keyboard shortcuts">
+        <div className="hidden items-center gap-3 xl:flex" aria-label="Keyboard shortcuts">
           <Keycap label="Space" description="Play/Pause" />
           <Keycap label="N" description="Next" />
           <Keycap label="J/K" description="Move" />
           <Keycap label="R" description="Re-roll" />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="hidden items-center gap-2 lg:flex">
+          <span className="inline-flex min-h-10 items-center gap-1.5 rounded border border-border bg-deck px-2.5 py-1.5 font-mono text-[11px] text-text">
+            <span className="h-2 w-2 rounded-full bg-youtube" aria-hidden="true" />
+            YOUTUBE READY
+          </span>
+
           {spotifyReady ? (
             <button
               type="button"
               onClick={() => void onDisconnectSpotify()}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded border border-border bg-deck px-2.5 py-1.5 font-mono text-[11px] text-text transition-colors hover:border-danger"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-deck px-2.5 py-1.5 font-mono text-[11px] text-text transition-colors hover:border-danger"
             >
               <span className="h-2 w-2 rounded-full bg-spotify" aria-hidden="true" />
               SPOTIFY READY
             </button>
           ) : (
-            <a
-              href="/api/spotify/login"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1.5 font-mono text-[11px] text-text transition-colors hover:border-muted"
-              title="Optional: Connect allowlisted Spotify Premium account"
+            <button
+              type="button"
+              onClick={() => setShowSpotifySettings((prev) => !prev)}
+              aria-expanded={showSpotifySettings}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1.5 font-mono text-[11px] text-text transition-colors hover:border-muted"
             >
-              <span className="h-2 w-2 rounded-full bg-cue" aria-hidden="true" />
+              <Settings2 className="h-3.5 w-3.5 text-cue" aria-hidden="true" />
               SPOTIFY (OPTIONAL)
-            </a>
+            </button>
           )}
-
-          <span className="inline-flex min-h-9 items-center gap-1.5 rounded border border-border bg-deck px-2.5 py-1.5 font-mono text-[11px] text-text">
-            <span className="h-2 w-2 rounded-full bg-youtube" aria-hidden="true" />
-            YOUTUBE READY
-          </span>
 
           {userEmail ? (
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1.5 text-xs text-text transition-colors hover:border-muted"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1.5 text-xs text-text transition-colors hover:border-muted"
             >
               <LogOut className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
               <span className="max-w-36 truncate font-mono text-[11px]">{userEmail}</span>
@@ -146,23 +167,131 @@ export function TopBar({
             <button
               type="button"
               onClick={() => setShowAuthForm((prev) => !prev)}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
+              aria-expanded={showAuthForm}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
             >
               <LogIn className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
               Sign In
             </button>
           )}
         </div>
+
+        <button
+          type="button"
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="mobile-console-menu"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded border border-border bg-control text-text transition-colors hover:border-accent lg:hidden"
+        >
+          {mobileMenuOpen ? (
+            <X className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          )}
+        </button>
       </div>
 
-      {showAuthForm && !userEmail ? (
+      {mobileMenuOpen ? (
+        <div
+          id="mobile-console-menu"
+          className="flex flex-col gap-3 rounded-lg border border-border bg-deck p-3 lg:hidden"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex min-h-10 items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1.5 font-mono text-[11px] text-text">
+              <span className="h-2 w-2 rounded-full bg-youtube" aria-hidden="true" />
+              YOUTUBE READY
+            </span>
+
+            {spotifyReady ? (
+              <button
+                type="button"
+                onClick={() => void onDisconnectSpotify()}
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1.5 font-mono text-[11px] text-text"
+              >
+                <span className="h-2 w-2 rounded-full bg-spotify" aria-hidden="true" />
+                DISCONNECT SPOTIFY
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowSpotifySettings((prev) => !prev)}
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-2.5 py-1.5 font-mono text-[11px] text-text"
+              >
+                <Settings2 className="h-3.5 w-3.5 text-cue" aria-hidden="true" />
+                SPOTIFY (OPTIONAL)
+              </button>
+            )}
+          </div>
+
+          {userEmail ? (
+            <div className="flex items-center justify-between gap-2 rounded border border-border bg-control px-3 py-2">
+              <span className="truncate font-mono text-xs text-text">{userEmail}</span>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded border border-border bg-deck px-2.5 text-xs text-text"
+              >
+                <LogOut className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowAuthForm((prev) => !prev)}
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded bg-accent px-3 text-xs font-semibold text-on-accent"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              {showAuthForm ? 'Hide Sign In' : 'Sign In / Create Account'}
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      {showSpotifySettings && !spotifyReady ? (
         <div className="flex flex-col gap-2 rounded border border-border bg-deck p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium text-text">
+                Optional Spotify Web Playback (Allowlisted / BYO Client ID)
+              </p>
+              <p className="text-[11px] text-muted">
+                Public visitors can import Spotify playlists via YouTube without connecting Spotify.
+              </p>
+            </div>
+            <a
+              href={spotifyLoginHref}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded bg-spotify px-3 text-xs font-semibold text-on-accent transition-opacity hover:opacity-90"
+            >
+              Connect Spotify
+            </a>
+          </div>
+
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center">
+            <label htmlFor="byo-spotify-client-id" className="text-[11px] text-muted">
+              BYO Client ID (optional):
+            </label>
+            <input
+              id="byo-spotify-client-id"
+              type="text"
+              value={byoSpotifyClientId}
+              onChange={(event) => setByoSpotifyClientId(event.target.value)}
+              placeholder="Paste your Spotify App Client ID"
+              className="min-h-9 flex-1 rounded border border-border bg-control px-2.5 font-mono text-xs text-text placeholder:text-muted"
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {showAuthForm && !userEmail ? (
+        <div className="flex flex-col gap-2.5 rounded border border-border bg-deck p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setMode('signin')}
-                className={`cursor-pointer rounded border px-2.5 py-1 text-xs font-medium ${
+                className={`min-h-9 cursor-pointer rounded border px-3 py-1 text-xs font-medium ${
                   mode === 'signin'
                     ? 'border-accent bg-accent/15 text-accent'
                     : 'border-border bg-control text-muted'
@@ -173,7 +302,7 @@ export function TopBar({
               <button
                 type="button"
                 onClick={() => setMode('signup')}
-                className={`cursor-pointer rounded border px-2.5 py-1 text-xs font-medium ${
+                className={`min-h-9 cursor-pointer rounded border px-3 py-1 text-xs font-medium ${
                   mode === 'signup'
                     ? 'border-accent bg-accent/15 text-accent'
                     : 'border-border bg-control text-muted'
@@ -186,20 +315,20 @@ export function TopBar({
             <button
               type="button"
               onClick={() => void handleGoogleSignIn()}
-              className="min-h-9 cursor-pointer rounded border border-border bg-control px-3 text-xs font-medium text-text transition-colors hover:border-accent"
+              className="min-h-10 cursor-pointer rounded border border-border bg-control px-3 text-xs font-medium text-text transition-colors hover:border-accent"
             >
               Continue with Google
             </button>
           </div>
 
-          <form onSubmit={handleEmailAuth} className="flex flex-wrap items-center gap-2">
+          <form onSubmit={handleEmailAuth} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             {mode === 'signup' ? (
               <input
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Display name"
-                className="min-h-9 min-w-36 rounded border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
+                className="min-h-10 min-w-36 rounded border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
               />
             ) : null}
             <input
@@ -208,7 +337,7 @@ export function TopBar({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="you@domain.com"
-              className="min-h-9 min-w-48 flex-1 rounded border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
+              className="min-h-10 min-w-48 flex-1 rounded border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
             />
             <input
               type="password"
@@ -217,12 +346,12 @@ export function TopBar({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Password (8+ chars)"
-              className="min-h-9 min-w-40 rounded border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
+              className="min-h-10 min-w-40 rounded border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-9 cursor-pointer rounded bg-accent px-3 text-xs font-semibold text-on-accent"
+              className="min-h-10 cursor-pointer rounded bg-accent px-4 text-xs font-semibold text-on-accent"
             >
               {submitting ? 'Working…' : mode === 'signup' ? 'Create Account' : 'Sign In'}
             </button>
