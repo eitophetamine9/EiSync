@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import { createSupabaseServerClient, getAuthenticatedUser } from '@/lib/supabase/server';
+import { getCurrentUser } from '@/lib/auth/session';
+import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 import type { TrackSource } from '@/types/track';
 
 interface TagUpsertBody {
@@ -16,9 +16,13 @@ interface TagUpsertBody {
 }
 
 export async function POST(request: NextRequest) {
-  const user = await getAuthenticatedUser();
+  const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json({ error: 'Database not configured' }, { status: 503 });
   }
 
   const body = (await request.json()) as Partial<TagUpsertBody>;
@@ -50,46 +54,44 @@ export async function POST(request: NextRequest) {
       ? body.bpmOverride
       : null;
 
-  const admin = createSupabaseAdminClient();
-  const { data: cachedTrack, error: cacheError } = await admin
-    .from('tracks_cache')
-    .upsert(
-      {
-        source: body.source,
-        source_id: body.sourceId.trim(),
-        title: (body.title ?? 'Untitled Track').slice(0, 500),
-        artist: (body.artist ?? 'Unknown Artist').slice(0, 300),
-        duration_ms: Math.max(0, Math.round(body.durationMs ?? 0)),
-        artwork_url: body.artworkUrl ?? null,
-      },
-      { onConflict: 'source,source_id' },
-    )
-    .select('id')
-    .single();
+  const trackRows = await queryDb<{ id: string }>(
+    `INSERT INTO public.tracks_cache (source, source_id, title, artist, duration_ms, artwork_url)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (source, source_id)
+     DO UPDATE SET title = EXCLUDED.title
+     RETURNING id`,
+    [
+      body.source,
+      body.sourceId.trim(),
+      (body.title ?? 'Untitled Track').slice(0, 500),
+      (body.artist ?? 'Unknown Artist').slice(0, 300),
+      Math.max(0, Math.round(body.durationMs ?? 0)),
+      body.artworkUrl ?? null,
+    ],
+  );
 
-  if (cacheError || !cachedTrack) {
+  const trackId = trackRows[0]?.id;
+  if (!trackId) {
     return NextResponse.json({ error: 'Failed to resolve track record' }, { status: 500 });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from('user_track_tags')
-    .upsert(
-      {
-        user_id: user.id,
-        track_id: cachedTrack.id,
-        mood_tags: cleanTags,
-        energy_override: energyOverride,
-        bpm_override: bpmOverride,
-      },
-      { onConflict: 'user_id,track_id' },
-    )
-    .select('id, mood_tags, energy_override, bpm_override')
-    .single();
+  const tagRows = await queryDb<{
+    id: string;
+    mood_tags: string[];
+    energy_override: number | null;
+    bpm_override: number | null;
+  }>(
+    `INSERT INTO public.user_track_tags (user_id, track_id, mood_tags, energy_override, bpm_override)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (user_id, track_id)
+     DO UPDATE SET
+       mood_tags = EXCLUDED.mood_tags,
+       energy_override = EXCLUDED.energy_override,
+       bpm_override = EXCLUDED.bpm_override,
+       updated_at = now()
+     RETURNING id, mood_tags, energy_override, bpm_override`,
+    [user.id, trackId, cleanTags, energyOverride, bpmOverride],
+  );
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json({ tag: data });
+  return NextResponse.json({ tag: tagRows[0] ?? null });
 }

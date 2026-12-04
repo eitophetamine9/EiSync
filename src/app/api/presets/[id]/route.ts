@@ -1,26 +1,25 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createSupabaseServerClient, getAuthenticatedUser } from '@/lib/supabase/server';
+import { getCurrentUser } from '@/lib/auth/session';
+import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 
 export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const user = await getAuthenticatedUser();
+  const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
-  const { id } = await context.params;
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
-    .from('vibe_presets')
-    .delete()
-    .eq('id', id)
-    .eq('user_id', user.id);
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json({ error: 'Database not configured' }, { status: 503 });
   }
+
+  const { id } = await context.params;
+  await queryDb(
+    `DELETE FROM public.vibe_presets WHERE id = $1 AND user_id = $2`,
+    [id, user.id],
+  );
 
   return NextResponse.json({ deleted: true });
 }

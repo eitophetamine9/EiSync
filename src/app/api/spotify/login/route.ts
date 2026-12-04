@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { SPOTIFY_STATE_COOKIE } from '@/lib/auth/spotifyCookies';
+
+const SPOTIFY_BYO_CLIENT_COOKIE = 'eisync_spotify_byo_client_id';
 
 const SPOTIFY_SCOPES = [
   'streaming',
@@ -11,13 +13,15 @@ const SPOTIFY_SCOPES = [
   'user-library-read',
 ].join(' ');
 
-export async function GET() {
-  const clientId = process.env.SPOTIFY_CLIENT_ID;
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const byoClientId = searchParams.get('client_id')?.trim();
+  const clientId = byoClientId || process.env.SPOTIFY_CLIENT_ID;
   const redirectUri = process.env.SPOTIFY_REDIRECT_URI;
 
   if (!clientId || !redirectUri) {
     return NextResponse.json(
-      { error: 'Spotify OAuth environment variables are not configured.' },
+      { error: 'Spotify OAuth is optional and not configured on this server.' },
       { status: 503 },
     );
   }
@@ -40,6 +44,16 @@ export async function GET() {
     path: '/',
     maxAge: 600,
   });
+
+  if (byoClientId) {
+    response.cookies.set(SPOTIFY_BYO_CLIENT_COOKIE, byoClientId, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 600,
+    });
+  }
 
   return response;
 }

@@ -22,6 +22,7 @@ export interface Track {
   artworkUrl: string | null;
   source: TrackSource;
   sourceId: string;
+  youtubeVideoId?: string | null;
   isrc: string | null;
   moodTags: MoodTag[];
   energy: number | null;

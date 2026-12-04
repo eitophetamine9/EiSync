@@ -4,6 +4,8 @@ import {
   setSpotifySessionCookie,
 } from '@/lib/auth/spotifyCookies';
 
+const SPOTIFY_BYO_CLIENT_COOKIE = 'eisync_spotify_byo_client_id';
+
 interface SpotifyTokenResponse {
   access_token: string;
   refresh_token?: string;
@@ -20,10 +22,12 @@ export async function GET(request: NextRequest) {
   if (errorParam || !code || !state || !expectedState || state !== expectedState) {
     const failed = NextResponse.redirect(`${origin}/?spotify_error=oauth_denied`);
     failed.cookies.delete(SPOTIFY_STATE_COOKIE);
+    failed.cookies.delete(SPOTIFY_BYO_CLIENT_COOKIE);
     return failed;
   }
 
-  const clientId = process.env.SPOTIFY_CLIENT_ID;
+  const byoClientId = request.cookies.get(SPOTIFY_BYO_CLIENT_COOKIE)?.value;
+  const clientId = byoClientId || process.env.SPOTIFY_CLIENT_ID;
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
   const redirectUri = process.env.SPOTIFY_REDIRECT_URI;
 
@@ -51,6 +55,7 @@ export async function GET(request: NextRequest) {
   if (!tokenRes.ok) {
     const failed = NextResponse.redirect(`${origin}/?spotify_error=token_exchange_failed`);
     failed.cookies.delete(SPOTIFY_STATE_COOKIE);
+    failed.cookies.delete(SPOTIFY_BYO_CLIENT_COOKIE);
     return failed;
   }
 
@@ -58,11 +63,13 @@ export async function GET(request: NextRequest) {
   if (!payload.access_token || !payload.refresh_token) {
     const failed = NextResponse.redirect(`${origin}/?spotify_error=incomplete_tokens`);
     failed.cookies.delete(SPOTIFY_STATE_COOKIE);
+    failed.cookies.delete(SPOTIFY_BYO_CLIENT_COOKIE);
     return failed;
   }
 
   const response = NextResponse.redirect(`${origin}/?spotify=connected`);
   response.cookies.delete(SPOTIFY_STATE_COOKIE);
+  response.cookies.delete(SPOTIFY_BYO_CLIENT_COOKIE);
   setSpotifySessionCookie(response, {
     accessToken: payload.access_token,
     refreshToken: payload.refresh_token,

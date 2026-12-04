@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createSupabaseServerClient, getAuthenticatedUser } from '@/lib/supabase/server';
+import { getCurrentUser } from '@/lib/auth/session';
+import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 import type { ArcMode, VibePreset } from '@/types/queue';
 
 interface PresetRow {
@@ -31,32 +32,31 @@ function mapPresetRow(row: PresetRow): VibePreset {
 }
 
 export async function GET() {
-  const user = await getAuthenticatedUser();
-  if (!user) {
+  const user = await getCurrentUser();
+  if (!user || !isDatabaseConfigured()) {
     return NextResponse.json({ presets: [] });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from('vibe_presets')
-    .select(
-      'id, name, mood_filters, target_energy, energy_tolerance, bpm_min, bpm_max, arc_mode, cooldown_tracks, is_default',
-    )
-    .order('created_at', { ascending: true });
+  const rows = await queryDb<PresetRow>(
+    `SELECT id, name, mood_filters, target_energy, energy_tolerance,
+            bpm_min, bpm_max, arc_mode, cooldown_tracks, is_default
+     FROM public.vibe_presets
+     WHERE user_id = $1
+     ORDER BY created_at ASC`,
+    [user.id],
+  );
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json({
-    presets: ((data ?? []) as PresetRow[]).map(mapPresetRow),
-  });
+  return NextResponse.json({ presets: rows.map(mapPresetRow) });
 }
 
 export async function POST(request: NextRequest) {
-  const user = await getAuthenticatedUser();
+  const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json({ error: 'Database not configured' }, { status: 503 });
   }
 
   const body = (await request.json()) as Partial<VibePreset>;
@@ -82,29 +82,32 @@ export async function POST(request: NextRequest) {
       ? Math.min(20, Math.max(0, Math.round(body.cooldownTracks)))
       : 3;
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from('vibe_presets')
-    .insert({
-      user_id: user.id,
+  const rows = await queryDb<PresetRow>(
+    `INSERT INTO public.vibe_presets (
+       user_id, name, mood_filters, target_energy, energy_tolerance,
+       bpm_min, bpm_max, arc_mode, cooldown_tracks, is_default
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING id, name, mood_filters, target_energy, energy_tolerance,
+               bpm_min, bpm_max, arc_mode, cooldown_tracks, is_default`,
+    [
+      user.id,
       name,
-      mood_filters: Array.isArray(body.moodFilters) ? body.moodFilters : [],
-      target_energy: targetEnergy,
-      energy_tolerance: energyTolerance,
-      bpm_min: bpmMin,
-      bpm_max: bpmMax,
-      arc_mode: arcMode,
-      cooldown_tracks: cooldownTracks,
-      is_default: Boolean(body.isDefault),
-    })
-    .select(
-      'id, name, mood_filters, target_energy, energy_tolerance, bpm_min, bpm_max, arc_mode, cooldown_tracks, is_default',
-    )
-    .single();
+      Array.isArray(body.moodFilters) ? body.moodFilters : [],
+      targetEnergy,
+      energyTolerance,
+      bpmMin,
+      bpmMax,
+      arcMode,
+      cooldownTracks,
+      Boolean(body.isDefault),
+    ],
+  );
 
-  if (error || !data) {
-    return NextResponse.json({ error: error?.message ?? 'Failed to save preset' }, { status: 500 });
+  const saved = rows[0];
+  if (!saved) {
+    return NextResponse.json({ error: 'Failed to save preset' }, { status: 500 });
   }
 
-  return NextResponse.json({ preset: mapPresetRow(data as PresetRow) }, { status: 201 });
+  return NextResponse.json({ preset: mapPresetRow(saved) }, { status: 201 });
 }

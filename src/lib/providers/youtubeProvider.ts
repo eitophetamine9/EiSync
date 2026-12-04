@@ -1,4 +1,4 @@
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 import { buildCanonicalTrackId, parseIsoDurationToMs } from '@/lib/providers/types';
 import type { Track, TrackSearchResult } from '@/types/track';
 
@@ -6,7 +6,7 @@ interface YouTubeSearchItem {
   id?: { videoId?: string };
 }
 
-interface YouTubeVideoItem {
+export interface YouTubeVideoItem {
   id: string;
   snippet?: {
     title?: string;
@@ -25,6 +25,7 @@ interface YouTubeVideoItem {
 interface CachedTrackRow {
   source: 'spotify' | 'youtube';
   source_id: string;
+  youtube_video_id: string | null;
   title: string;
   artist: string;
   duration_ms: number;
@@ -44,6 +45,7 @@ function mapCachedRowToTrack(row: CachedTrackRow): Track {
     artworkUrl: row.artwork_url,
     source: row.source,
     sourceId: row.source_id,
+    youtubeVideoId: row.youtube_video_id,
     isrc: row.isrc,
     moodTags: row.mood_tags ?? [],
     energy: row.energy,
@@ -69,6 +71,7 @@ export function normalizeYouTubeVideo(video: YouTubeVideoItem): Track {
     artworkUrl,
     source: 'youtube',
     sourceId: video.id,
+    youtubeVideoId: video.id,
     isrc: null,
     moodTags: [],
     energy: null,
@@ -77,66 +80,118 @@ export function normalizeYouTubeVideo(video: YouTubeVideoItem): Track {
 }
 
 async function readCachedYouTubeTracks(query: string, limit: number): Promise<Track[]> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (!isDatabaseConfigured()) {
     return [];
   }
 
   try {
-    const supabase = createSupabaseAdminClient();
     const safePattern = `%${query.replace(/[%_]/g, '')}%`;
-    const { data, error } = await supabase
-      .from('tracks_cache')
-      .select(
-        'source, source_id, title, artist, duration_ms, artwork_url, isrc, mood_tags, energy, bpm',
-      )
-      .eq('source', 'youtube')
-      .gt('expires_at', new Date().toISOString())
-      .or(`title.ilike.${safePattern},artist.ilike.${safePattern}`)
-      .limit(limit);
-
-    if (error || !data) {
-      return [];
-    }
-
-    return (data as CachedTrackRow[]).map(mapCachedRowToTrack);
+    const rows = await queryDb<CachedTrackRow>(
+      `SELECT source, source_id, youtube_video_id, title, artist, duration_ms,
+              artwork_url, isrc, mood_tags, energy, bpm
+       FROM public.tracks_cache
+       WHERE source = 'youtube'
+         AND expires_at > now()
+         AND (title ILIKE $1 OR artist ILIKE $1)
+       LIMIT $2`,
+      [safePattern, limit],
+    );
+    return rows.map(mapCachedRowToTrack);
   } catch {
     return [];
   }
 }
 
-export async function upsertTracksCache(tracks: Track[]): Promise<void> {
-  if (
-    tracks.length === 0 ||
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.SUPABASE_SERVICE_ROLE_KEY
-  ) {
-    return;
+export async function upsertTracksCache(tracks: Track[]): Promise<string[]> {
+  if (tracks.length === 0 || !isDatabaseConfigured()) {
+    return [];
   }
+
+  const insertedIds: string[] = [];
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
   try {
-    const supabase = createSupabaseAdminClient();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = tracks.map((track) => ({
-      source: track.source,
-      source_id: track.sourceId,
-      title: track.title.slice(0, 500),
-      artist: track.artist.slice(0, 300),
-      duration_ms: Math.max(0, Math.round(track.durationMs)),
-      artwork_url: track.artworkUrl,
-      isrc: track.isrc,
-      mood_tags: track.moodTags,
-      energy: track.energy,
-      bpm: track.bpm,
-      cached_at: new Date().toISOString(),
-      expires_at: expiresAt,
-    }));
-
-    await supabase.from('tracks_cache').upsert(rows, {
-      onConflict: 'source,source_id',
-    });
+    for (const track of tracks) {
+      const rows = await queryDb<{ id: string }>(
+        `INSERT INTO public.tracks_cache (
+          source, source_id, youtube_video_id, title, artist, duration_ms,
+          artwork_url, isrc, mood_tags, energy, bpm, cached_at, expires_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), $12)
+        ON CONFLICT (source, source_id)
+        DO UPDATE SET
+          youtube_video_id = COALESCE(EXCLUDED.youtube_video_id, public.tracks_cache.youtube_video_id),
+          title = EXCLUDED.title,
+          artist = EXCLUDED.artist,
+          duration_ms = GREATEST(EXCLUDED.duration_ms, public.tracks_cache.duration_ms),
+          artwork_url = COALESCE(EXCLUDED.artwork_url, public.tracks_cache.artwork_url),
+          isrc = COALESCE(EXCLUDED.isrc, public.tracks_cache.isrc),
+          energy = COALESCE(EXCLUDED.energy, public.tracks_cache.energy),
+          bpm = COALESCE(EXCLUDED.bpm, public.tracks_cache.bpm),
+          cached_at = now(),
+          expires_at = EXCLUDED.expires_at
+        RETURNING id`,
+        [
+          track.source,
+          track.sourceId,
+          track.youtubeVideoId ?? (track.source === 'youtube' ? track.sourceId : null),
+          track.title.slice(0, 500),
+          track.artist.slice(0, 300),
+          Math.max(0, Math.round(track.durationMs)),
+          track.artworkUrl,
+          track.isrc,
+          track.moodTags,
+          track.energy,
+          track.bpm,
+          expiresAt,
+        ],
+      );
+      if (rows[0]?.id) {
+        insertedIds.push(rows[0].id);
+      }
+    }
   } catch {
-    // Caching failures must not break live search responses.
+    return insertedIds;
   }
+
+  return insertedIds;
+}
+
+export async function fetchYouTubeVideosByIds(
+  videoIds: string[],
+  accessToken?: string | null,
+): Promise<Track[]> {
+  if (videoIds.length === 0) {
+    return [];
+  }
+
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (!accessToken && !apiKey) {
+    return [];
+  }
+
+  const params = new URLSearchParams({
+    part: 'snippet,contentDetails',
+    id: videoIds.slice(0, 50).join(','),
+  });
+  if (!accessToken && apiKey) {
+    params.set('key', apiKey);
+  }
+
+  const res = await fetch(
+    `https://www.googleapis.com/youtube/v3/videos?${params.toString()}`,
+    {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      cache: 'no-store',
+    },
+  );
+
+  if (!res.ok) {
+    throw new Error(`YouTube videos lookup failed with status ${res.status}`);
+  }
+
+  const json = (await res.json()) as { items?: YouTubeVideoItem[] };
+  return (json.items ?? []).map(normalizeYouTubeVideo);
 }
 
 export async function searchYouTubeTracksWithCache(
@@ -192,24 +247,7 @@ export async function searchYouTubeTracksWithCache(
     return { tracks: cached, source: 'youtube', cachedCount: cached.length };
   }
 
-  const videosParams = new URLSearchParams({
-    part: 'snippet,contentDetails',
-    id: videoIds.join(','),
-    key: apiKey,
-  });
-
-  const videosRes = await fetch(
-    `https://www.googleapis.com/youtube/v3/videos?${videosParams.toString()}`,
-    { cache: 'no-store' },
-  );
-
-  if (!videosRes.ok) {
-    throw new Error(`YouTube videos lookup failed with status ${videosRes.status}`);
-  }
-
-  const videosJson = (await videosRes.json()) as { items?: YouTubeVideoItem[] };
-  const freshTracks = (videosJson.items ?? []).map(normalizeYouTubeVideo);
-
+  const freshTracks = await fetchYouTubeVideosByIds(videoIds);
   await upsertTracksCache(freshTracks);
 
   return {
