@@ -37,7 +37,7 @@ export function RangeSlider({
         step={step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="h-2 w-full cursor-pointer appearance-none rounded bg-control accent-accent"
+        className="h-1.5 w-full cursor-pointer appearance-none rounded-[2px] bg-control accent-accent"
       />
     </div>
   );

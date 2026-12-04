@@ -1,0 +1,124 @@
+import Link from 'next/link';
+import { ArrowRight, Keyboard, Link2, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { SiteHeader } from '@/components/layout/SiteHeader';
+
+const SHORTCUTS = [
+  { key: 'Space', action: 'Toggle Play / Pause across active YouTube or Spotify deck' },
+  { key: 'N', action: 'Skip to next track and log skip timing for queue adaptation' },
+  { key: 'J', action: 'Move the selected upcoming track one slot lower in the queue' },
+  { key: 'K', action: 'Move the selected upcoming track one slot higher in the queue' },
+  { key: 'R', action: 'Re-roll the unplayed queue using current intent and behavior signals' },
+] as const;
+
+export default function GuidePage() {
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas text-text">
+      <SiteHeader activePath="/guide" />
+
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-10 sm:px-6">
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+          <div>
+            <p className="font-mono text-[11px] tracking-wider text-accent uppercase">
+              Operator Manual
+            </p>
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight text-text">
+              How EiSync Works
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-muted">
+              A concise reference for importing playlists, steering the AI session engine, and
+              operating the mixing deck from your keyboard.
+            </p>
+          </div>
+
+          <Link
+            href="/deck"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-accent px-5 text-xs font-semibold tracking-wide text-on-accent uppercase transition-opacity hover:opacity-90"
+          >
+            Launch Studio
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </header>
+
+        <section className="grid gap-5 md:grid-cols-2">
+          <article className="flex flex-col gap-3 rounded-[2px] border border-border bg-deck p-5">
+            <div className="flex items-center gap-2 font-mono text-xs text-accent">
+              <Link2 className="h-4 w-4" aria-hidden="true" />
+              <span>01 / IMPORTING PLAYLISTS</span>
+            </div>
+            <h2 className="text-base font-semibold text-text">
+              YouTube, YouTube Music &amp; Public Spotify URLs
+            </h2>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              Sign in and paste any public playlist URL into the Track Crate. YouTube playlists load
+              directly, while public Spotify playlist links are matched against YouTube video IDs
+              and cached in Postgres.
+            </p>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              On import, EiSync automatically profiles missing mood tags, energy (0.00–1.00), and
+              BPM so new tracks participate in queue scoring immediately.
+            </p>
+          </article>
+
+          <article className="flex flex-col gap-3 rounded-[2px] border border-border bg-deck p-5">
+            <div className="flex items-center gap-2 font-mono text-xs text-accent">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>02 / AI AUTOPILOT VS. MANUAL FADERS</span>
+            </div>
+            <h2 className="text-base font-semibold text-text">
+              Natural-Language Intent &amp; Implicit Skip Adaptation
+            </h2>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              Type a session prompt in the AI Command Bar such as &ldquo;2am coding in the rain,
+              start calm and build focus&rdquo;. EiSync translates your prompt into moods, BPM
+              bounds, and an energy arc.
+            </p>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              Skipping a track under 20 seconds signals an early skip: the queue engine penalizes
+              that artist and nudges target energy away from the skipped bracket without touching a
+              single slider. Open Fine-Tune Parameters whenever you want manual fader control.
+            </p>
+          </article>
+
+          <article className="flex flex-col gap-3 rounded-[2px] border border-border bg-deck p-5">
+            <div className="flex items-center gap-2 font-mono text-xs text-accent">
+              <Keyboard className="h-4 w-4" aria-hidden="true" />
+              <span>03 / KEYBOARD SHORTCUTS</span>
+            </div>
+            <h2 className="text-base font-semibold text-text">
+              Hands-On Console Controls
+            </h2>
+            <ul className="flex flex-col gap-2 pt-1">
+              {SHORTCUTS.map((item) => (
+                <li
+                  key={item.key}
+                  className="flex items-start gap-3 border-b border-border pb-2 last:border-b-0 last:pb-0"
+                >
+                  <kbd className="min-w-14 shrink-0 rounded-[2px] border border-border bg-control px-2 py-0.5 text-center font-mono text-[11px] font-semibold text-accent">
+                    {item.key}
+                  </kbd>
+                  <span className="text-xs text-muted">{item.action}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+
+          <article className="flex flex-col gap-3 rounded-[2px] border border-border bg-deck p-5">
+            <div className="flex items-center gap-2 font-mono text-xs text-accent">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <span>04 / CONNECTING SPOTIFY (OPTIONAL)</span>
+            </div>
+            <h2 className="text-base font-semibold text-text">
+              Native Spotify Web Playback SDK
+            </h2>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              General visitors play every imported track through YouTube with zero Spotify OAuth
+              needed. If you have an allowlisted Spotify Premium account—or your own Spotify
+              Developer App Client ID—open the Spotify drawer in the Studio top bar to link native
+              playback and automatic cross-platform handoffs.
+            </p>
+          </article>
+        </section>
+      </main>
+    </div>
+  );
+}

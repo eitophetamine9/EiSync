@@ -1,0 +1,110 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
+import { buildDynamicQueue } from '@/lib/queueEngine';
+
+export function LandingQueuePreview() {
+  const [presetIndex, setPresetIndex] = useState(0);
+  const activePreset = STARTER_VIBE_PRESETS[presetIndex] ?? STARTER_VIBE_PRESETS[0]!;
+
+  const previewQueue = useMemo(() => {
+    return buildDynamicQueue({
+      candidates: STARTER_TRACK_POOL,
+      config: {
+        moodFilters: activePreset.moodFilters,
+        targetEnergy: activePreset.targetEnergy,
+        energyTolerance: activePreset.energyTolerance,
+        bpmRange: { min: activePreset.bpmMin, max: activePreset.bpmMax },
+        arcMode: activePreset.arcMode,
+        cooldownTracks: activePreset.cooldownTracks,
+        maxQueueLength: 4,
+      },
+    });
+  }, [activePreset]);
+
+  return (
+    <div className="rounded-[2px] border border-border bg-deck">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-[2px] bg-accent" aria-hidden="true" />
+          <span className="font-mono text-[11px] font-medium tracking-wider text-text uppercase">
+            Live Queue Simulation
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Preview vibe presets">
+          {STARTER_VIBE_PRESETS.map((preset, index) => {
+            const active = index === presetIndex;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setPresetIndex(index)}
+                className={`min-h-8 cursor-pointer rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                  active
+                    ? 'border-accent bg-accent text-on-accent font-semibold'
+                    : 'border-border bg-control text-muted hover:text-text'
+                }`}
+              >
+                {preset.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-control/50 px-4 py-2 font-mono text-[11px] text-muted">
+        <span>
+          ARC: <strong className="text-text uppercase">{activePreset.arcMode.replace('_', ' ')}</strong>
+        </span>
+        <span className="tabular-nums">
+          ENERGY: <strong className="text-text">{activePreset.targetEnergy.toFixed(2)}</strong>
+        </span>
+        <span className="tabular-nums">
+          BPM: <strong className="text-text">{activePreset.bpmMin}–{activePreset.bpmMax}</strong>
+        </span>
+      </div>
+
+      <ol className="divide-y divide-border">
+        {previewQueue.map((item, idx) => (
+          <li
+            key={item.track.id}
+            className="flex items-center justify-between gap-3 px-4 py-3"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] tabular-nums text-muted">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-[1px] ${
+                    item.track.source === 'spotify' ? 'bg-spotify' : 'bg-youtube'
+                  }`}
+                />
+                <span className="truncate text-sm font-medium text-text">
+                  {item.track.title}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate pl-6 text-xs text-muted">
+                {item.track.artist} · {item.matchSummary}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] tabular-nums">
+              <span className="text-muted">
+                {item.track.bpm ? `${Math.round(item.track.bpm)} BPM` : '--'}
+              </span>
+              <span className="rounded-[2px] border border-border bg-control px-1.5 py-0.5 text-accent">
+                {Math.round(item.score * 100)}%
+              </span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}

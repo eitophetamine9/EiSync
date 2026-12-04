@@ -2,6 +2,28 @@ import type { MoodTag, Track } from './track';
 
 export type ArcMode = 'steady' | 'ramp_up' | 'wind_down';
 
+export type BehaviorSignalKind = 'skipped_early' | 'completed' | 'replayed';
+
+export interface BehaviorSignal {
+  trackId: string;
+  artist: string;
+  moodTags: MoodTag[];
+  energy: number | null;
+  kind: BehaviorSignalKind;
+  timestampMs: number;
+}
+
+export interface IntentConfigResult {
+  moods: MoodTag[];
+  targetEnergy: number;
+  energyBand: number;
+  bpmFloor: number;
+  bpmCeiling: number;
+  sessionArc: ArcMode;
+  reasoning: string;
+  provider: 'gemini' | 'heuristic';
+}
+
 export interface QueueConfig {
   moodFilters: MoodTag[];
   targetEnergy: number;

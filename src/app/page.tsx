@@ -1,138 +1,158 @@
-import { Suspense } from 'react';
-import { cookies } from 'next/headers';
-import { ConsoleShell } from '@/components/console/ConsoleShell';
-import { getCurrentUser } from '@/lib/auth/session';
-import { SPOTIFY_TOKEN_COOKIE, decryptSpotifySession } from '@/lib/auth/spotifyCookies';
-import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
-import { buildCanonicalTrackId } from '@/lib/providers/types';
-import type { ArcMode, VibePreset } from '@/types/queue';
-import type { Track } from '@/types/track';
+import Link from 'next/link';
+import { ArrowRight, SlidersHorizontal, Sparkles, Unplug } from 'lucide-react';
+import { LandingQueuePreview } from '@/components/landing/LandingQueuePreview';
+import { SiteHeader } from '@/components/layout/SiteHeader';
 
-interface PresetRow {
-  id: string;
-  name: string;
-  mood_filters: string[] | null;
-  target_energy: number;
-  energy_tolerance: number;
-  bpm_min: number;
-  bpm_max: number;
-  arc_mode: ArcMode;
-  cooldown_tracks: number;
-  is_default: boolean;
-}
+const WORKFLOW_STEPS = [
+  {
+    index: '01',
+    title: 'Paste any playlist or search',
+    detail:
+      'Drop a public YouTube, YouTube Music, or Spotify playlist URL. Tracks are matched, cached, and auto-profiled for mood, energy, and BPM.',
+  },
+  {
+    index: '02',
+    title: 'State your intent or let skips steer',
+    detail:
+      'Type what you are doing in plain language or skip tracks early. The queue engine adapts energy curves and artist cooldowns in real time.',
+  },
+  {
+    index: '03',
+    title: 'Continuous cross-platform playback',
+    detail:
+      'Listen immediately in the browser via embedded YouTube playback, or link an allowlisted Spotify Premium account for native SDK handoffs.',
+  },
+] as const;
 
-interface LibraryTrackRow {
-  source: 'spotify' | 'youtube';
-  source_id: string;
-  youtube_video_id: string | null;
-  title: string;
-  artist: string;
-  duration_ms: number;
-  artwork_url: string | null;
-  isrc: string | null;
-  default_moods: string[] | null;
-  default_energy: number | null;
-  default_bpm: number | null;
-  user_moods: string[] | null;
-  energy_override: number | null;
-  bpm_override: number | null;
-}
-
-async function ConsoleLoader() {
-  const user = await getCurrentUser();
-  const cookieStore = await cookies();
-  const spotifyCookie = cookieStore.get(SPOTIFY_TOKEN_COOKIE)?.value;
-  const spotifyConnected = Boolean(spotifyCookie && decryptSpotifySession(spotifyCookie));
-
-  let initialPresets: VibePreset[] = [];
-  let initialTracks: Track[] = [];
-
-  if (user && isDatabaseConfigured()) {
-    try {
-      const presetRows = await queryDb<PresetRow>(
-        `SELECT id, name, mood_filters, target_energy, energy_tolerance,
-                bpm_min, bpm_max, arc_mode, cooldown_tracks, is_default
-         FROM public.vibe_presets
-         WHERE user_id = $1
-         ORDER BY created_at ASC`,
-        [user.id],
-      );
-
-      initialPresets = presetRows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        moodFilters: row.mood_filters ?? [],
-        targetEnergy: row.target_energy,
-        energyTolerance: row.energy_tolerance,
-        bpmMin: row.bpm_min,
-        bpmMax: row.bpm_max,
-        arcMode: row.arc_mode,
-        cooldownTracks: row.cooldown_tracks,
-        isDefault: row.is_default,
-      }));
-
-      const libraryRows = await queryDb<LibraryTrackRow>(
-        `SELECT tc.source, tc.source_id, tc.youtube_video_id, tc.title, tc.artist,
-                tc.duration_ms, tc.artwork_url, tc.isrc,
-                tc.mood_tags AS default_moods, tc.energy AS default_energy, tc.bpm AS default_bpm,
-                utt.mood_tags AS user_moods, utt.energy_override, utt.bpm_override
-         FROM public.user_library_tracks ult
-         JOIN public.tracks_cache tc ON tc.id = ult.track_id
-         LEFT JOIN public.user_track_tags utt
-           ON utt.track_id = tc.id AND utt.user_id = ult.user_id
-         WHERE ult.user_id = $1
-         ORDER BY ult.added_at DESC
-         LIMIT 50`,
-        [user.id],
-      );
-
-      initialTracks = libraryRows.map((row) => ({
-        id: buildCanonicalTrackId(row.source, row.source_id),
-        title: row.title,
-        artist: row.artist,
-        durationMs: row.duration_ms,
-        artworkUrl: row.artwork_url,
-        source: row.source,
-        sourceId: row.source_id,
-        youtubeVideoId: row.youtube_video_id,
-        isrc: row.isrc,
-        moodTags: row.user_moods ?? row.default_moods ?? [],
-        energy: row.energy_override ?? row.default_energy,
-        bpm: row.bpm_override ?? row.default_bpm,
-      }));
-    } catch {
-      initialPresets = [];
-      initialTracks = [];
-    }
-  }
-
+export default function LandingPage() {
   return (
-    <ConsoleShell
-      userEmail={user?.email ?? null}
-      initialSpotifyConnected={spotifyConnected}
-      initialPresets={initialPresets}
-      initialTracks={initialTracks}
-    />
-  );
-}
+    <div className="flex min-h-screen flex-col bg-canvas text-text">
+      <SiteHeader activePath="/" />
 
-function ConsoleSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6">
-      <div className="h-14 rounded-lg border border-border bg-deck" />
-      <div className="grid flex-1 gap-5 lg:grid-cols-12">
-        <div className="h-96 rounded-lg border border-border bg-deck lg:col-span-4" />
-        <div className="h-96 rounded-lg border border-border bg-deck lg:col-span-4" />
-        <div className="h-96 rounded-lg border border-border bg-deck lg:col-span-4" />
-      </div>
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-16 px-4 py-10 sm:px-6 sm:py-14">
+        <section
+          aria-label="EiSync Studio Overview"
+          className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10"
+        >
+          <div className="flex flex-col gap-6 lg:col-span-6">
+            <div className="inline-flex w-fit items-center gap-2 rounded-[2px] border border-border bg-deck px-2.5 py-1 font-mono text-[11px] tracking-wider text-muted uppercase">
+              <span className="h-1.5 w-1.5 rounded-[1px] bg-accent" aria-hidden="true" />
+              Cross-Platform Queue Workstation
+            </div>
+
+            <h1 className="text-3xl font-semibold tracking-tight text-text sm:text-5xl sm:leading-[1.08]">
+              One queue for YouTube and Spotify, shaped by energy and intent.
+            </h1>
+
+            <p className="max-w-xl text-sm leading-relaxed text-muted sm:text-base">
+              EiSync merges tracks across platforms into a single deterministic playback arc.
+              Describe your session, import any public playlist, and inspect why every next track
+              earned its slot.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href="/deck"
+                className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-accent px-5 text-xs font-semibold tracking-wide text-on-accent uppercase transition-opacity hover:opacity-90"
+              >
+                Launch Studio
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+
+              <Link
+                href="/guide"
+                className="inline-flex min-h-11 items-center rounded-[2px] border border-border bg-deck px-5 text-xs font-medium tracking-wide text-text uppercase transition-colors hover:border-muted"
+              >
+                How It Works
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <LandingQueuePreview />
+          </div>
+        </section>
+
+        <section
+          aria-label="Three-step workflow"
+          className="grid gap-4 border-t border-border pt-10 md:grid-cols-3"
+        >
+          {WORKFLOW_STEPS.map((step) => (
+            <div
+              key={step.index}
+              className="flex flex-col gap-2.5 rounded-[2px] border border-border bg-deck p-5"
+            >
+              <span className="font-mono text-xs font-semibold text-accent">
+                {step.index}
+              </span>
+              <h2 className="text-base font-semibold tracking-tight text-text">
+                {step.title}
+              </h2>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                {step.detail}
+              </p>
+            </div>
+          ))}
+        </section>
+
+        <section
+          aria-label="Playback compatibility"
+          className="grid gap-4 rounded-[2px] border border-border bg-deck p-5 sm:grid-cols-3"
+        >
+          <div className="flex items-start gap-3">
+            <Unplug className="mt-0.5 h-4 w-4 shrink-0 text-youtube" aria-hidden="true" />
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-text">
+                Instant Browser Playback
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                Every visitor can search, import public playlists, and stream immediately through
+                the integrated YouTube player with no Spotify login required.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-text">
+                Zero-Friction Profiling
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                Imported tracks are automatically analyzed for mood, energy, and tempo so new
+                playlists slot directly into your queue arc.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <SlidersHorizontal className="mt-0.5 h-4 w-4 shrink-0 text-spotify" aria-hidden="true" />
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-text">
+                Optional Spotify Connect
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                Allowlisted Spotify Premium accounts—or power users with their own Client ID—can
+                enable direct Spotify Web Playback SDK handoffs.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-border bg-canvas">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 font-mono text-[11px] text-muted sm:px-6">
+          <span>EISYNC AUDIO WORKSTATION</span>
+          <div className="flex items-center gap-4">
+            <Link href="/deck" className="hover:text-text">
+              STUDIO
+            </Link>
+            <Link href="/guide" className="hover:text-text">
+              GUIDE
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
-  );
-}
-
-export default function HomePage() {
-  return (
-    <Suspense fallback={<ConsoleSkeleton />}>
-      <ConsoleLoader />
-    </Suspense>
   );
 }

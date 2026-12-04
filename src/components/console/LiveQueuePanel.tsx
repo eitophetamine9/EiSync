@@ -7,6 +7,7 @@ import type { QueuedTrack } from '@/types/queue';
 interface LiveQueuePanelProps {
   queue: QueuedTrack[];
   selectedIndex: number;
+  highlighted?: boolean;
   onSelectIndex: (index: number) => void;
   onPlayQueueIndex: (index: number) => void;
   onMoveItem: (fromIndex: number, toIndex: number) => void;
@@ -16,6 +17,7 @@ interface LiveQueuePanelProps {
 export function LiveQueuePanel({
   queue,
   selectedIndex,
+  highlighted = false,
   onSelectIndex,
   onPlayQueueIndex,
   onMoveItem,
@@ -23,13 +25,16 @@ export function LiveQueuePanel({
 }: LiveQueuePanelProps) {
   return (
     <section
+      data-tour="explainable-queue"
       aria-label="Live Explainable Queue"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-deck p-4"
+      className={`flex flex-col gap-4 rounded-[2px] border bg-deck p-4 transition-colors ${
+        highlighted ? 'border-accent' : 'border-border'
+      }`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
           <ListMusic className="h-4 w-4 text-accent" aria-hidden="true" />
-          <h2 className="text-sm font-semibold tracking-tight text-text">
+          <h2 className="font-mono text-xs font-semibold tracking-wider text-text uppercase">
             Explainable Queue
           </h2>
         </div>
@@ -37,22 +42,22 @@ export function LiveQueuePanel({
         <button
           type="button"
           onClick={onRerollQueue}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
+          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
         >
           <RotateCw className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
           Re-roll
-          <kbd className="ml-0.5 hidden rounded bg-deck px-1 font-mono text-[10px] text-muted sm:inline">
+          <kbd className="ml-0.5 hidden rounded-[2px] bg-deck px-1 font-mono text-[10px] text-muted sm:inline">
             R
           </kbd>
         </button>
       </div>
 
       {queue.length === 0 ? (
-        <div className="rounded border border-dashed border-border p-6 text-center text-xs text-muted">
-          No upcoming tracks match the current pool. Add tracks or widen your BPM/mood filters.
+        <div className="rounded-[2px] border border-dashed border-border p-6 text-center text-xs text-muted">
+          No upcoming tracks match the current pool. Import a playlist or widen BPM bounds.
         </div>
       ) : (
-        <ol className="console-scroll flex flex-col gap-2 lg:max-h-[34rem] lg:overflow-y-auto lg:pr-1">
+        <ol className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/40 lg:max-h-[34rem] lg:overflow-y-auto">
           {queue.map((item, index) => {
             const selected = index === selectedIndex;
             const energyPercent = Math.round((item.track.energy ?? item.targetEnergyAtSlot) * 100);
@@ -61,10 +66,10 @@ export function LiveQueuePanel({
               <li
                 key={item.track.id}
                 onClick={() => onSelectIndex(index)}
-                className={`flex cursor-pointer flex-col gap-2 rounded border p-2.5 transition-colors ${
+                className={`flex cursor-pointer flex-col gap-2 p-2.5 transition-colors ${
                   selected
-                    ? 'border-accent bg-control'
-                    : 'border-border bg-control/60 hover:border-muted/60'
+                    ? 'bg-control ring-1 ring-inset ring-accent'
+                    : 'hover:bg-control'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -92,7 +97,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onMoveItem(index, index - 1);
                       }}
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -104,7 +109,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onMoveItem(index, index + 1);
                       }}
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -115,7 +120,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onPlayQueueIndex(index);
                       }}
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded border border-border bg-deck text-accent hover:border-accent"
+                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent hover:border-accent"
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -128,10 +133,10 @@ export function LiveQueuePanel({
                   <div className="flex items-center gap-2">
                     <div
                       aria-label={`Track energy ${energyPercent}%`}
-                      className="h-1.5 w-16 overflow-hidden rounded-full bg-deck"
+                      className="h-1.5 w-16 overflow-hidden rounded-[2px] bg-deck"
                     >
                       <div
-                        className="h-full bg-cue transition-all"
+                        className="h-full bg-accent transition-all"
                         style={{ width: `${energyPercent}%` }}
                       />
                     </div>

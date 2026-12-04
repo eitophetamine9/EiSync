@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDynamicQueue, computeTargetEnergyForSlot } from './queueEngine';
 import type { Track } from '@/types/track';
-import type { QueueConfig } from '@/types/queue';
+import type { BehaviorSignal, QueueConfig } from '@/types/queue';
 
 function makeTrack(overrides: Partial<Track> & { id: string }): Track {
   return {
@@ -124,5 +124,42 @@ describe('buildDynamicQueue', () => {
 
     expect(queue).toHaveLength(1);
     expect(queue[0]?.track.id).toBe('youtube:next');
+  });
+
+  it('penalizes early-skipped artists and nudges energy away from skipped high-energy tracks', () => {
+    const loud = makeTrack({
+      id: 'spotify:loud',
+      artist: 'Skipped Artist',
+      moodTags: ['Late-Night'],
+      energy: 0.85,
+      bpm: 125,
+    });
+    const calm = makeTrack({
+      id: 'youtube:calm',
+      source: 'youtube',
+      artist: 'Steady Artist',
+      moodTags: ['Late-Night'],
+      energy: 0.4,
+      bpm: 108,
+    });
+
+    const signals: BehaviorSignal[] = [
+      {
+        trackId: 'spotify:prev-loud',
+        artist: 'Skipped Artist',
+        moodTags: ['Heavy'],
+        energy: 0.88,
+        kind: 'skipped_early',
+        timestampMs: Date.now(),
+      },
+    ];
+
+    const queue = buildDynamicQueue({
+      candidates: [loud, calm],
+      config: { ...baseConfig, targetEnergy: 0.6 },
+      behaviorSignals: signals,
+    });
+
+    expect(queue[0]?.track.id).toBe('youtube:calm');
   });
 });

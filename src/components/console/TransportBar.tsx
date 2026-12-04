@@ -8,6 +8,7 @@ import type { UnifiedPlayerState } from '@/types/player';
 interface TransportBarProps {
   state: UnifiedPlayerState;
   youtubeContainerRef: RefObject<HTMLDivElement | null>;
+  highlighted?: boolean;
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -25,6 +26,7 @@ function formatTime(ms: number): string {
 export function TransportBar({
   state,
   youtubeContainerRef,
+  highlighted = false,
   onTogglePlayPause,
   onNext,
   onPrevious,
@@ -37,14 +39,17 @@ export function TransportBar({
 
   return (
     <footer
+      data-tour="transport-deck"
       aria-label="Unified Playback Transport"
-      className="sticky bottom-0 z-30 border-t border-border bg-deck/95 backdrop-blur"
+      className={`sticky bottom-0 z-30 border-t bg-deck/95 backdrop-blur transition-colors ${
+        highlighted ? 'border-accent' : 'border-border'
+      }`}
     >
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-3 sm:px-6">
         {errorMessage ? (
           <div
             role="status"
-            className="rounded border border-cue/50 bg-control px-2.5 py-1 text-xs text-cue"
+            className="rounded-[2px] border border-cue/50 bg-control px-2.5 py-1 text-xs text-cue"
           >
             {errorMessage}
           </div>
@@ -53,7 +58,7 @@ export function TransportBar({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div
-              className={`relative h-12 w-20 shrink-0 overflow-hidden rounded border bg-canvas ${
+              className={`relative h-12 w-20 shrink-0 overflow-hidden rounded-[2px] border bg-canvas ${
                 activeSource === 'youtube' ? 'border-accent' : 'border-border'
               }`}
             >
@@ -78,7 +83,7 @@ export function TransportBar({
                 </>
               ) : (
                 <>
-                  <p className="text-sm font-medium text-text">Deck Ready</p>
+                  <p className="text-sm font-medium text-text">Deck Idle</p>
                   <p className="text-xs text-muted">
                     Select a track or press Space to start the queue
                   </p>
@@ -87,12 +92,12 @@ export function TransportBar({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               aria-label="Previous track"
               onClick={onPrevious}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded border border-border bg-control text-text transition-colors hover:border-muted"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-control text-text transition-colors hover:border-muted"
             >
               <SkipBack className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -101,7 +106,7 @@ export function TransportBar({
               type="button"
               aria-label={isPlaying ? 'Pause playback' : 'Start playback'}
               onClick={onTogglePlayPause}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded bg-accent text-on-accent transition-opacity hover:opacity-90"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] bg-accent text-on-accent transition-opacity hover:opacity-90"
             >
               {isPlaying ? (
                 <Pause className="h-5 w-5" aria-hidden="true" />
@@ -114,7 +119,7 @@ export function TransportBar({
               type="button"
               aria-label="Next track"
               onClick={onNext}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded border border-border bg-control text-text transition-colors hover:border-muted"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-control text-text transition-colors hover:border-muted"
             >
               <SkipForward className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -133,7 +138,7 @@ export function TransportBar({
               step={0.02}
               value={volume}
               onChange={(event) => onVolumeChange(Number(event.target.value))}
-              className="h-1.5 w-24 cursor-pointer appearance-none rounded bg-control accent-accent"
+              className="h-1.5 w-24 cursor-pointer appearance-none rounded-[2px] bg-control accent-accent"
             />
           </div>
         </div>
@@ -153,7 +158,7 @@ export function TransportBar({
             step={500}
             value={Math.min(progressMs, maxDuration)}
             onChange={(event) => onSeek(Number(event.target.value))}
-            className="h-1.5 flex-1 cursor-pointer appearance-none rounded bg-control accent-accent"
+            className="h-1.5 flex-1 cursor-pointer appearance-none rounded-[2px] bg-control accent-accent"
           />
           <span className="w-10 font-mono text-[11px] tabular-nums text-muted">
             {formatTime(durationMs || (currentTrack?.durationMs ?? 0))}

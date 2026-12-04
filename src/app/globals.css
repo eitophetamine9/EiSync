@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --color-canvas: #090b0e;
-  --color-deck: #111419;
-  --color-control: #181c23;
-  --color-border: #262c36;
-  --color-text: #f4f6f8;
-  --color-muted: #94a3b8;
-  --color-accent: #22c55e;
-  --color-on-accent: #052e16;
-  --color-cue: #f59e0b;
+  --color-canvas: #0b0c0e;
+  --color-deck: #121419;
+  --color-control: #161920;
+  --color-border: #1f2229;
+  --color-text: #f2f0ec;
+  --color-muted: #8a8f98;
+  --color-accent: #ff4d00;
+  --color-on-accent: #0b0c0e;
+  --color-cue: #ff8a00;
   --color-danger: #ef4444;
   --color-spotify: #1db954;
   --color-youtube: #ff0000;
@@ -27,8 +27,8 @@
   --color-cue: var(--color-cue);
   --color-danger: var(--color-danger);
   --color-spotify: var(--color-spotify);
-  --color-youtube: var(--color-youtube);
-  --font-sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --color-youtube: #ff0000;
+  --font-sans: var(--font-space-grotesk), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
@@ -67,7 +67,7 @@ body {
 
 .console-scroll::-webkit-scrollbar-thumb {
   background-color: var(--color-border);
-  border-radius: 9999px;
+  border-radius: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

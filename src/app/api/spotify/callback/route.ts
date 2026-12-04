@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   const expectedState = request.cookies.get(SPOTIFY_STATE_COOKIE)?.value;
 
   if (errorParam || !code || !state || !expectedState || state !== expectedState) {
-    const failed = NextResponse.redirect(`${origin}/?spotify_error=oauth_denied`);
+    const failed = NextResponse.redirect(`${origin}/deck?spotify_error=oauth_denied`);
     failed.cookies.delete(SPOTIFY_STATE_COOKIE);
     failed.cookies.delete(SPOTIFY_BYO_CLIENT_COOKIE);
     return failed;
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
   const redirectUri = process.env.SPOTIFY_REDIRECT_URI;
 
   if (!clientId || !clientSecret || !redirectUri) {
-    return NextResponse.redirect(`${origin}/?spotify_error=misconfigured`);
+    return NextResponse.redirect(`${origin}/deck?spotify_error=misconfigured`);
   }
 
   const basicAuth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!tokenRes.ok) {
-    const failed = NextResponse.redirect(`${origin}/?spotify_error=token_exchange_failed`);
+    const failed = NextResponse.redirect(`${origin}/deck?spotify_error=token_exchange_failed`);
     failed.cookies.delete(SPOTIFY_STATE_COOKIE);
     failed.cookies.delete(SPOTIFY_BYO_CLIENT_COOKIE);
     return failed;
@@ -61,13 +61,13 @@ export async function GET(request: NextRequest) {
 
   const payload = (await tokenRes.json()) as SpotifyTokenResponse;
   if (!payload.access_token || !payload.refresh_token) {
-    const failed = NextResponse.redirect(`${origin}/?spotify_error=incomplete_tokens`);
+    const failed = NextResponse.redirect(`${origin}/deck?spotify_error=incomplete_tokens`);
     failed.cookies.delete(SPOTIFY_STATE_COOKIE);
     failed.cookies.delete(SPOTIFY_BYO_CLIENT_COOKIE);
     return failed;
   }
 
-  const response = NextResponse.redirect(`${origin}/?spotify=connected`);
+  const response = NextResponse.redirect(`${origin}/deck?spotify=connected`);
   response.cookies.delete(SPOTIFY_STATE_COOKIE);
   response.cookies.delete(SPOTIFY_BYO_CLIENT_COOKIE);
   setSpotifySessionCookie(response, {

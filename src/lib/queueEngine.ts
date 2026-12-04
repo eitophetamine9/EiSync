@@ -1,4 +1,4 @@
-import type { ArcMode, QueuedTrack, QueueConfig } from '@/types/queue';
+import type { ArcMode, BehaviorSignal, QueuedTrack, QueueConfig } from '@/types/queue';
 import type { MoodTag, Track } from '@/types/track';
 
 export interface QueueBuildInput {
@@ -6,6 +6,7 @@ export interface QueueBuildInput {
   config: QueueConfig;
   recentHistory?: Track[];
   currentTrack?: Track | null;
+  behaviorSignals?: BehaviorSignal[];
 }
 
 const WEIGHTS = {
@@ -51,7 +52,78 @@ export function computeTargetEnergyForSlot(
   return clamp(start + (end - start) * progress, 0, 1);
 }
 
-function scoreMoodMatch(trackMoods: MoodTag[], requiredMoods: MoodTag[]): {
+function computeAdaptedTargetEnergy(
+  baseEnergy: number,
+  behaviorSignals: BehaviorSignal[],
+): number {
+  if (behaviorSignals.length === 0) {
+    return baseEnergy;
+  }
+
+  let delta = 0;
+  for (const signal of behaviorSignals.slice(-8)) {
+    if (signal.kind === 'skipped_early' && signal.energy !== null) {
+      if (signal.energy >= baseEnergy) {
+        delta -= 0.06;
+      } else {
+        delta += 0.03;
+      }
+    } else if (signal.kind === 'replayed' && signal.energy !== null) {
+      delta += (signal.energy - baseEnergy) * 0.12;
+    }
+  }
+
+  return clamp(baseEnergy + clamp(delta, -0.22, 0.22), 0.05, 0.95);
+}
+
+function scoreBehaviorAdjustment(
+  candidate: Track,
+  behaviorSignals: BehaviorSignal[],
+): { delta: number; label: string | null } {
+  if (behaviorSignals.length === 0) {
+    return { delta: 0, label: null };
+  }
+
+  const candidateArtist = normalizeArtist(candidate.artist);
+  const candidateMoods = new Set(candidate.moodTags.map(normalizeTag));
+  let delta = 0;
+  let positiveBoost = false;
+
+  for (const signal of behaviorSignals.slice(-10)) {
+    if (signal.kind === 'skipped_early') {
+      if (signal.trackId === candidate.id) {
+        delta -= 0.45;
+      } else if (candidateArtist && normalizeArtist(signal.artist) === candidateArtist) {
+        delta -= 0.24;
+      } else if (
+        signal.energy !== null &&
+        candidate.energy !== null &&
+        signal.energy >= 0.65 &&
+        candidate.energy >= signal.energy - 0.08
+      ) {
+        delta -= 0.14;
+      }
+    } else if (signal.kind === 'completed' || signal.kind === 'replayed') {
+      const overlap = signal.moodTags.filter((mood) =>
+        candidateMoods.has(normalizeTag(mood)),
+      ).length;
+      if (overlap > 0) {
+        delta += signal.kind === 'replayed' ? 0.09 : 0.05;
+        positiveBoost = true;
+      }
+    }
+  }
+
+  return {
+    delta: clamp(delta, -0.5, 0.16),
+    label: positiveBoost && delta > 0.04 ? 'Flow affinity' : null,
+  };
+}
+
+function scoreMoodMatch(
+  trackMoods: MoodTag[],
+  requiredMoods: MoodTag[],
+): {
   score: number;
   matched: MoodTag[];
 } {
@@ -99,6 +171,7 @@ function buildMatchReasons(
   track: Track,
   slotTargetEnergy: number,
   config: QueueConfig,
+  behaviorLabel: string | null,
 ): string[] {
   const reasons: string[] = [];
 
@@ -127,13 +200,14 @@ function buildMatchReasons(
     reasons.push(`${Math.round(track.bpm)} BPM`);
   }
 
+  if (behaviorLabel) {
+    reasons.push(behaviorLabel);
+  }
+
   return reasons.length > 0 ? reasons : ['Catalog match'];
 }
 
-function isInCooldown(
-  track: Track,
-  windowTracks: Track[],
-): boolean {
+function isInCooldown(track: Track, windowTracks: Track[]): boolean {
   const candidateArtist = normalizeArtist(track.artist);
   return windowTracks.some(
     (recent) =>
@@ -142,12 +216,15 @@ function isInCooldown(
   );
 }
 
-/**
- * Deterministically ranks and sequences candidate tracks according to mood filters,
- * energy/BPM targets, session arc mode, and artist/track cooldown rules.
- */
 export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
-  const { candidates, config, recentHistory = [], currentTrack = null } = input;
+  const {
+    candidates,
+    config,
+    recentHistory = [],
+    currentTrack = null,
+    behaviorSignals = [],
+  } = input;
+
   if (candidates.length === 0) {
     return [];
   }
@@ -158,6 +235,7 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
     ...recentHistory,
     ...(currentTrack ? [currentTrack] : []),
   ];
+  const adaptedTargetEnergy = computeAdaptedTargetEnergy(config.targetEnergy, behaviorSignals);
 
   const queue: QueuedTrack[] = [];
 
@@ -165,7 +243,7 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
     const slotTargetEnergy = computeTargetEnergyForSlot(
       slotIndex,
       maxLength,
-      config.targetEnergy,
+      adaptedTargetEnergy,
       config.arcMode,
     );
 
@@ -200,11 +278,13 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
         config.bpmRange.min,
         config.bpmRange.max,
       );
+      const behaviorAdjustment = scoreBehaviorAdjustment(candidate, behaviorSignals);
 
       const rawScore =
         moodResult.score * WEIGHTS.mood +
         energyScore * WEIGHTS.energy +
-        bpmScore * WEIGHTS.bpm;
+        bpmScore * WEIGHTS.bpm +
+        behaviorAdjustment.delta;
 
       const cooldownPenalty = eligiblePool.length === 0 && config.cooldownTracks > 0 ? 0.35 : 0;
       const finalScore = Number(clamp(rawScore - cooldownPenalty, 0, 1).toFixed(4));
@@ -219,7 +299,13 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
         bestEntry = {
           track: candidate,
           score: finalScore,
-          reasons: buildMatchReasons(moodResult.matched, candidate, slotTargetEnergy, config),
+          reasons: buildMatchReasons(
+            moodResult.matched,
+            candidate,
+            slotTargetEnergy,
+            config,
+            behaviorAdjustment.label,
+          ),
           poolIndex: remaining.findIndex((item) => item.id === candidate.id),
         };
       }

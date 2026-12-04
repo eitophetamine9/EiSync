@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
 import { MoodArcDeck } from '@/components/console/MoodArcDeck';
+import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
 import { TopBar } from '@/components/console/TopBar';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
 import { TransportBar } from '@/components/console/TransportBar';
@@ -13,10 +15,36 @@ import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
 import type { UnifiedPlayerState } from '@/types/player';
-import type { QueueConfig, VibePreset } from '@/types/queue';
+import type {
+  BehaviorSignal,
+  BehaviorSignalKind,
+  IntentConfigResult,
+  QueueConfig,
+  VibePreset,
+} from '@/types/queue';
 import type { Track } from '@/types/track';
 
 type MobileDeckTab = 'deck' | 'pool' | 'queue';
+
+const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
+const EARLY_SKIP_THRESHOLD_MS = 20_000;
+
+function subscribeTourStorage(callback: () => void): () => void {
+  window.addEventListener('storage', callback);
+  return () => window.removeEventListener('storage', callback);
+}
+
+function readTourDismissedSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(TOUR_STORAGE_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function readTourServerSnapshot(): boolean {
+  return true;
+}
 
 interface ConsoleShellProps {
   userEmail: string | null;
@@ -35,6 +63,14 @@ export function ConsoleShell({
   const defaultPreset = mergedPresets.find((preset) => preset.isDefault) ?? mergedPresets[0]!;
 
   const [mobileTab, setMobileTab] = useState<MobileDeckTab>('queue');
+  const tourDismissed = useSyncExternalStore(
+    subscribeTourStorage,
+    readTourDismissedSnapshot,
+    readTourServerSnapshot,
+  );
+  const [tourOpenOverride, setTourOpenOverride] = useState<boolean | null>(null);
+  const tourOpen = tourOpenOverride ?? !tourDismissed;
+  const [tourStepIndex, setTourStepIndex] = useState(0);
   const [presets, setPresets] = useState<VibePreset[]>(mergedPresets);
   const [activePresetId, setActivePresetId] = useState<string | null>(defaultPreset.id);
   const [poolTracks, setPoolTracks] = useState<Track[]>(
@@ -48,6 +84,11 @@ export function ConsoleShell({
     arcMode: defaultPreset.arcMode,
     cooldownTracks: defaultPreset.cooldownTracks,
   });
+  const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
+  const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
+  const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
+    null,
+  );
   const [selectedQueueIndex, setSelectedQueueIndex] = useState(0);
   const [playerState, setPlayerState] = useState<UnifiedPlayerState>({
     ...INITIAL_PLAYER_STATE,
@@ -60,6 +101,20 @@ export function ConsoleShell({
   const controllerRef = useRef<PlaybackController | null>(null);
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
 
+  const recordBehaviorSignal = useCallback((track: Track, kind: BehaviorSignalKind) => {
+    setBehaviorSignals((prev) => [
+      ...prev.slice(-19),
+      {
+        trackId: track.id,
+        artist: track.artist,
+        moodTags: track.moodTags,
+        energy: track.energy,
+        kind,
+        timestampMs: Date.now(),
+      },
+    ]);
+  }, []);
+
   useEffect(() => {
     const controller = new PlaybackController();
     controller.setProviderStatus(
@@ -69,7 +124,13 @@ export function ConsoleShell({
 
     const spotifyAdapter = new SpotifyPlaybackAdapter({
       onProgress: (pos, dur) => controller.updateProgress(pos, dur),
-      onTrackEnded: () => void controller.next(),
+      onTrackEnded: () => {
+        const finished = controller.getState().currentTrack;
+        if (finished) {
+          recordBehaviorSignal(finished, 'completed');
+        }
+        void controller.next();
+      },
       onStatusChange: (status, message) =>
         controller.setProviderStatus('spotify', status, message),
     });
@@ -78,7 +139,13 @@ export function ConsoleShell({
       () => youtubeContainerRef.current,
       {
         onProgress: (pos, dur) => controller.updateProgress(pos, dur),
-        onTrackEnded: () => void controller.next(),
+        onTrackEnded: () => {
+          const finished = controller.getState().currentTrack;
+          if (finished) {
+            recordBehaviorSignal(finished, 'completed');
+          }
+          void controller.next();
+        },
         onStatusChange: (status, message) =>
           controller.setProviderStatus('youtube', status, message),
       },
@@ -97,10 +164,10 @@ export function ConsoleShell({
       controller.destroy();
       controllerRef.current = null;
     };
-  }, [initialSpotifyConnected]);
+  }, [initialSpotifyConnected, recordBehaviorSignal]);
 
   const rebuildQueue = useCallback(
-    (nextConfig: QueueConfig, nextPool: Track[]) => {
+    (nextConfig: QueueConfig, nextPool: Track[], signals: BehaviorSignal[]) => {
       const controller = controllerRef.current;
       const current = controller?.getState().currentTrack ?? null;
       const history = controller?.getState().history ?? [];
@@ -109,6 +176,7 @@ export function ConsoleShell({
         config: nextConfig,
         currentTrack: current,
         recentHistory: history,
+        behaviorSignals: signals,
       });
       controller?.setQueue(built);
       setSelectedQueueIndex((prev) =>
@@ -119,16 +187,50 @@ export function ConsoleShell({
   );
 
   useEffect(() => {
-    rebuildQueue(config, poolTracks);
-  }, [config, poolTracks, rebuildQueue]);
+    rebuildQueue(config, poolTracks, behaviorSignals);
+  }, [config, poolTracks, behaviorSignals, rebuildQueue]);
+
+  const handleCloseTour = () => {
+    setTourOpenOverride(false);
+    try {
+      window.localStorage.setItem(TOUR_STORAGE_KEY, '1');
+    } catch {
+      return;
+    }
+  };
+
+  const handleTourStepChange = (nextIndex: number) => {
+    setTourStepIndex(nextIndex);
+    const step = DECK_TOUR_STEPS[nextIndex];
+    if (step?.id === 'track-crate') {
+      setMobileTab('pool');
+    } else if (step?.id === 'explainable-queue') {
+      setMobileTab('queue');
+    }
+  };
 
   const handleConfigChange = (nextConfig: QueueConfig) => {
     setActivePresetId(null);
     setConfig(nextConfig);
   };
 
+  const handleApplyIntent = (intent: IntentConfigResult) => {
+    setActivePresetId(null);
+    setLastIntentReasoning(intent.reasoning);
+    setLastIntentProvider(intent.provider);
+    setConfig((prev) => ({
+      ...prev,
+      moodFilters: intent.moods,
+      targetEnergy: intent.targetEnergy,
+      energyTolerance: intent.energyBand,
+      bpmRange: { min: intent.bpmFloor, max: intent.bpmCeiling },
+      arcMode: intent.sessionArc,
+    }));
+  };
+
   const handleSelectPreset = (preset: VibePreset) => {
     setActivePresetId(preset.id);
+    setLastIntentReasoning(null);
     setConfig({
       moodFilters: preset.moodFilters,
       targetEnergy: preset.targetEnergy,
@@ -220,34 +322,64 @@ export function ConsoleShell({
     }
   };
 
+  const handleNextWithBehavior = useCallback(() => {
+    const controller = controllerRef.current;
+    if (!controller) {
+      return;
+    }
+    const { currentTrack, progressMs } = controller.getState();
+    if (currentTrack && progressMs < EARLY_SKIP_THRESHOLD_MS) {
+      recordBehaviorSignal(currentTrack, 'skipped_early');
+    }
+    void controller.next();
+  }, [recordBehaviorSignal]);
+
+  const handlePreviousWithBehavior = useCallback(() => {
+    const controller = controllerRef.current;
+    if (!controller) {
+      return;
+    }
+    const { currentTrack, progressMs } = controller.getState();
+    if (currentTrack && progressMs > 4000) {
+      recordBehaviorSignal(currentTrack, 'replayed');
+    }
+    void controller.previous();
+  }, [recordBehaviorSignal]);
+
   const handleMoveQueueItem = useCallback((fromIndex: number, toIndex: number) => {
     controllerRef.current?.moveQueueItem(fromIndex, toIndex);
     setSelectedQueueIndex(toIndex);
   }, []);
 
-  const handlePlayQueueIndex = useCallback((index: number) => {
-    const controller = controllerRef.current;
-    if (!controller) {
-      return;
-    }
-    const queue = controller.getState().queue;
-    const target = queue[index];
-    if (!target) {
-      return;
-    }
-    controller.setQueue(queue.filter((_, itemIndex) => itemIndex !== index));
-    void controller.playTrack(target.track, { pushCurrentToHistory: true });
-  }, []);
+  const handlePlayQueueIndex = useCallback(
+    (index: number) => {
+      const controller = controllerRef.current;
+      if (!controller) {
+        return;
+      }
+      const { queue, currentTrack, progressMs } = controller.getState();
+      if (currentTrack && progressMs < EARLY_SKIP_THRESHOLD_MS) {
+        recordBehaviorSignal(currentTrack, 'skipped_early');
+      }
+      const target = queue[index];
+      if (!target) {
+        return;
+      }
+      controller.setQueue(queue.filter((_, itemIndex) => itemIndex !== index));
+      void controller.playTrack(target.track, { pushCurrentToHistory: true });
+    },
+    [recordBehaviorSignal],
+  );
 
   const handleRerollQueue = useCallback(() => {
     const rotated = poolTracks.length > 1 ? [...poolTracks.slice(1), poolTracks[0]!] : poolTracks;
-    rebuildQueue(config, rotated);
-  }, [config, poolTracks, rebuildQueue]);
+    rebuildQueue(config, rotated, behaviorSignals);
+  }, [behaviorSignals, config, poolTracks, rebuildQueue]);
 
   const shortcutHandlers = useMemo(
     () => ({
       onTogglePlayPause: () => void controllerRef.current?.togglePlayPause(),
-      onNextTrack: () => void controllerRef.current?.next(),
+      onNextTrack: handleNextWithBehavior,
       onMoveSelectedDown: () => {
         const len = controllerRef.current?.getState().queue.length ?? 0;
         if (selectedQueueIndex < len - 1) {
@@ -261,7 +393,7 @@ export function ConsoleShell({
       },
       onRerollQueue: handleRerollQueue,
     }),
-    [handleMoveQueueItem, handleRerollQueue, selectedQueueIndex],
+    [handleMoveQueueItem, handleNextWithBehavior, handleRerollQueue, selectedQueueIndex],
   );
 
   usePlaybackShortcuts(shortcutHandlers);
@@ -271,6 +403,8 @@ export function ConsoleShell({
     controllerRef.current?.setProviderStatus('spotify', 'disconnected');
   };
 
+  const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-text">
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5">
@@ -278,16 +412,35 @@ export function ConsoleShell({
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}
           onDisconnectSpotify={handleDisconnectSpotify}
+          onOpenTour={() => {
+            setTourStepIndex(0);
+            setTourOpenOverride(true);
+          }}
+        />
+
+        <SpotlightTour
+          open={tourOpen}
+          stepIndex={tourStepIndex}
+          onStepChange={handleTourStepChange}
+          onClose={handleCloseTour}
+        />
+
+        <AiCommandBar
+          behaviorSignals={behaviorSignals}
+          lastIntentReasoning={lastIntentReasoning}
+          lastIntentProvider={lastIntentProvider}
+          highlighted={activeTourStepId === 'ai-command'}
+          onApplyIntent={handleApplyIntent}
         />
 
         <nav
           aria-label="Console Deck Sections"
-          className="sticky top-0 z-20 grid grid-cols-3 gap-1.5 rounded-lg border border-border bg-deck/95 p-1.5 backdrop-blur lg:hidden"
+          className="sticky top-0 z-20 grid grid-cols-3 gap-1.5 rounded-[2px] border border-border bg-deck/95 p-1.5 backdrop-blur lg:hidden"
         >
           {(
             [
               { id: 'deck', label: 'Mood Deck' },
-              { id: 'pool', label: `Pool (${poolTracks.length})` },
+              { id: 'pool', label: `Crate (${poolTracks.length})` },
               { id: 'queue', label: `Queue (${playerState.queue.length})` },
             ] as const
           ).map((tab) => {
@@ -298,9 +451,9 @@ export function ConsoleShell({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setMobileTab(tab.id)}
-                className={`min-h-11 cursor-pointer rounded px-2 text-xs font-medium transition-colors ${
+                className={`min-h-11 cursor-pointer rounded-[2px] px-2 text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-accent text-on-accent'
+                    ? 'bg-accent text-on-accent font-semibold'
                     : 'bg-control text-muted hover:text-text'
                 }`}
               >
@@ -310,7 +463,7 @@ export function ConsoleShell({
           })}
         </nav>
 
-        <main className="grid flex-1 gap-5 lg:grid-cols-12">
+        <main className="grid flex-1 gap-4 lg:grid-cols-12">
           <div className={`${mobileTab === 'deck' ? 'block' : 'hidden'} lg:col-span-4 lg:block`}>
             <MoodArcDeck
               config={config}
@@ -327,6 +480,7 @@ export function ConsoleShell({
             <TrackBrowser
               poolTracks={poolTracks}
               isAuthenticated={Boolean(userEmail)}
+              highlighted={activeTourStepId === 'track-crate'}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
@@ -337,6 +491,7 @@ export function ConsoleShell({
             <LiveQueuePanel
               queue={playerState.queue}
               selectedIndex={selectedQueueIndex}
+              highlighted={activeTourStepId === 'explainable-queue'}
               onSelectIndex={setSelectedQueueIndex}
               onPlayQueueIndex={handlePlayQueueIndex}
               onMoveItem={handleMoveQueueItem}
@@ -349,9 +504,10 @@ export function ConsoleShell({
       <TransportBar
         state={playerState}
         youtubeContainerRef={youtubeContainerRef}
+        highlighted={activeTourStepId === 'transport-deck'}
         onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
-        onNext={() => void controllerRef.current?.next()}
-        onPrevious={() => void controllerRef.current?.previous()}
+        onNext={handleNextWithBehavior}
+        onPrevious={handlePreviousWithBehavior}
         onSeek={(positionMs) => void controllerRef.current?.seek(positionMs)}
         onVolumeChange={(volume) => void controllerRef.current?.setVolume(volume)}
       />
