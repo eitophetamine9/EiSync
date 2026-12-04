@@ -122,9 +122,8 @@ function ConsoleSkeleton() {
       <div className="h-14 rounded-[2px] border border-border bg-deck" />
       <div className="h-14 rounded-[2px] border border-border bg-deck" />
       <div className="grid flex-1 gap-4 lg:grid-cols-12">
-        <div className="h-96 rounded-[2px] border border-border bg-deck lg:col-span-4" />
-        <div className="h-96 rounded-[2px] border border-border bg-deck lg:col-span-4" />
-        <div className="h-96 rounded-[2px] border border-border bg-deck lg:col-span-4" />
+        <div className="h-[30rem] rounded-[2px] border border-border bg-deck lg:col-span-7" />
+        <div className="h-[30rem] rounded-[2px] border border-border bg-deck lg:col-span-5" />
       </div>
     </div>
   );

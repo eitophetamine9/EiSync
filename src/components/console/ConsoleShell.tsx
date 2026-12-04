@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
-import { MoodArcDeck } from '@/components/console/MoodArcDeck';
+import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
 import { TopBar } from '@/components/console/TopBar';
-import { TrackBrowser } from '@/components/console/TrackBrowser';
 import { TransportBar } from '@/components/console/TransportBar';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
@@ -24,7 +23,7 @@ import type {
 } from '@/types/queue';
 import type { Track } from '@/types/track';
 
-type MobileDeckTab = 'deck' | 'pool' | 'queue';
+type MobileDeckTab = 'queue' | 'sources';
 
 const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
@@ -202,8 +201,8 @@ export function ConsoleShell({
   const handleTourStepChange = (nextIndex: number) => {
     setTourStepIndex(nextIndex);
     const step = DECK_TOUR_STEPS[nextIndex];
-    if (step?.id === 'track-crate') {
-      setMobileTab('pool');
+    if (step?.id === 'sources-tuning') {
+      setMobileTab('sources');
     } else if (step?.id === 'explainable-queue') {
       setMobileTab('queue');
     }
@@ -407,7 +406,7 @@ export function ConsoleShell({
 
   return (
     <div className="flex min-h-dvh w-full min-w-0 flex-col bg-transparent text-text">
-      <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-3.5 px-3.5 py-3.5 sm:gap-4 sm:px-6 sm:py-5">
+      <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
         <TopBar
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}
@@ -427,67 +426,17 @@ export function ConsoleShell({
 
         <AiCommandBar
           behaviorSignals={behaviorSignals}
+          presets={presets}
+          activePresetId={activePresetId}
           lastIntentReasoning={lastIntentReasoning}
           lastIntentProvider={lastIntentProvider}
           highlighted={activeTourStepId === 'ai-command'}
           onApplyIntent={handleApplyIntent}
+          onSelectPreset={handleSelectPreset}
         />
 
-        <nav
-          aria-label="Console Deck Sections"
-          className="sticky top-0 z-20 grid grid-cols-3 gap-1.5 rounded-[2px] border border-border bg-deck/95 p-1.5 backdrop-blur lg:hidden"
-        >
-          {(
-            [
-              { id: 'deck', label: 'Mood Deck' },
-              { id: 'pool', label: `Crate (${poolTracks.length})` },
-              { id: 'queue', label: `Queue (${playerState.queue.length})` },
-            ] as const
-          ).map((tab) => {
-            const active = mobileTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setMobileTab(tab.id)}
-                className={`min-h-11 cursor-pointer rounded-[2px] px-2 text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-accent text-on-accent font-semibold'
-                    : 'bg-control text-muted hover:text-text'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-
         <main className="grid w-full min-w-0 flex-1 gap-4 lg:grid-cols-12">
-          <div className={`${mobileTab === 'deck' ? 'block' : 'hidden'} min-w-0 lg:col-span-4 lg:block`}>
-            <MoodArcDeck
-              config={config}
-              presets={presets}
-              activePresetId={activePresetId}
-              isAuthenticated={Boolean(userEmail)}
-              onConfigChange={handleConfigChange}
-              onSelectPreset={handleSelectPreset}
-              onSavePreset={handleSavePreset}
-            />
-          </div>
-
-          <div className={`${mobileTab === 'pool' ? 'block' : 'hidden'} min-w-0 lg:col-span-4 lg:block`}>
-            <TrackBrowser
-              poolTracks={poolTracks}
-              isAuthenticated={Boolean(userEmail)}
-              highlighted={activeTourStepId === 'track-crate'}
-              onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
-              onAddTracksToPool={handleAddTracksToPool}
-              onUpdateTrackMeta={handleUpdateTrackMeta}
-            />
-          </div>
-
-          <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-4 lg:block`}>
+          <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-7 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
               selectedIndex={selectedQueueIndex}
@@ -498,19 +447,68 @@ export function ConsoleShell({
               onRerollQueue={handleRerollQueue}
             />
           </div>
+
+          <div className={`${mobileTab === 'sources' ? 'block' : 'hidden'} min-w-0 lg:col-span-5 lg:block`}>
+            <SourcesTuningPanel
+              poolTracks={poolTracks}
+              config={config}
+              presets={presets}
+              activePresetId={activePresetId}
+              isAuthenticated={Boolean(userEmail)}
+              highlighted={activeTourStepId === 'sources-tuning'}
+              onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
+              onAddTracksToPool={handleAddTracksToPool}
+              onUpdateTrackMeta={handleUpdateTrackMeta}
+              onConfigChange={handleConfigChange}
+              onSelectPreset={handleSelectPreset}
+              onSavePreset={handleSavePreset}
+            />
+          </div>
         </main>
       </div>
 
-      <TransportBar
-        state={playerState}
-        youtubeContainerRef={youtubeContainerRef}
-        highlighted={activeTourStepId === 'transport-deck'}
-        onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
-        onNext={handleNextWithBehavior}
-        onPrevious={handlePreviousWithBehavior}
-        onSeek={(positionMs) => void controllerRef.current?.seek(positionMs)}
-        onVolumeChange={(volume) => void controllerRef.current?.setVolume(volume)}
-      />
+      <div className="sticky bottom-0 z-30 flex flex-col bg-deck/95 backdrop-blur">
+        <nav
+          aria-label="Mobile Console Tabs"
+          className="grid grid-cols-2 border-t border-border bg-control lg:hidden"
+        >
+          <button
+            type="button"
+            aria-pressed={mobileTab === 'queue'}
+            onClick={() => setMobileTab('queue')}
+            className={`min-h-11 cursor-pointer border-r border-border font-mono text-xs uppercase transition-colors ${
+              mobileTab === 'queue'
+                ? 'bg-deck text-accent font-semibold'
+                : 'text-muted hover:text-text'
+            }`}
+          >
+            Up Next ({playerState.queue.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={mobileTab === 'sources'}
+            onClick={() => setMobileTab('sources')}
+            className={`min-h-11 cursor-pointer font-mono text-xs uppercase transition-colors ${
+              mobileTab === 'sources'
+                ? 'bg-deck text-accent font-semibold'
+                : 'text-muted hover:text-text'
+            }`}
+          >
+            Sources &amp; Tuning
+          </button>
+        </nav>
+
+        <TransportBar
+          state={playerState}
+          youtubeContainerRef={youtubeContainerRef}
+          highlighted={activeTourStepId === 'transport-deck'}
+          onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
+          onNext={handleNextWithBehavior}
+          onPrevious={handlePreviousWithBehavior}
+          onSeek={(positionMs) => void controllerRef.current?.seek(positionMs)}
+          onVolumeChange={(volume) => void controllerRef.current?.setVolume(volume)}
+        />
+      </div>
     </div>
   );
 }

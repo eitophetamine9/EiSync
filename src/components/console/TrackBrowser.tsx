@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Disc3, Link2, Play, Plus, Search, Tag } from 'lucide-react';
+import { Link2, Play, Plus, Search, Tag } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import { searchClientProviders } from '@/lib/providers';
 import { CORE_MOOD_TAGS, type CoreMoodTag, type Track, type TrackSource } from '@/types/track';
@@ -9,7 +9,6 @@ import { CORE_MOOD_TAGS, type CoreMoodTag, type Track, type TrackSource } from '
 interface TrackBrowserProps {
   poolTracks: Track[];
   isAuthenticated: boolean;
-  highlighted?: boolean;
   onPlayTrack: (track: Track) => void;
   onAddTracksToPool: (tracks: Track[]) => void;
   onUpdateTrackMeta: (
@@ -40,7 +39,6 @@ function formatDuration(durationMs: number): string {
 export function TrackBrowser({
   poolTracks,
   isAuthenticated,
-  highlighted = false,
   onPlayTrack,
   onAddTracksToPool,
   onUpdateTrackMeta,
@@ -162,21 +160,12 @@ export function TrackBrowser({
   };
 
   return (
-    <section
-      data-tour="track-crate"
-      aria-label="Track Crate, Playlist Import, and Search"
-      className={`flex w-full min-w-0 flex-col gap-4 rounded-[2px] border bg-deck p-3.5 sm:p-4 transition-colors ${
-        highlighted ? 'border-accent' : 'border-border'
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="flex items-center gap-2">
-          <Disc3 className="h-4 w-4 text-teal" aria-hidden="true" />
-          <h2 className="font-mono text-xs font-semibold tracking-wider text-text uppercase">
-            Track Crate
-          </h2>
-        </div>
-        <span className="font-mono text-[11px] tabular-nums text-muted">
+    <div className="flex w-full min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[11px] text-muted uppercase">
+          Playlist Importer &amp; Search
+        </span>
+        <span className="font-mono text-[11px] tabular-nums text-cyan">
           {searchResults.length > 0
             ? `${searchResults.length} RESULTS`
             : `${poolTracks.length} TRACKS`}
@@ -416,6 +405,6 @@ export function TrackBrowser({
           );
         })}
       </ul>
-    </section>
+    </div>
   );
 }

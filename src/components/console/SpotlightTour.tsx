@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 
 export interface TourStep {
-  id: 'ai-command' | 'track-crate' | 'explainable-queue' | 'transport-deck';
+  id: 'ai-command' | 'explainable-queue' | 'sources-tuning' | 'transport-deck';
   title: string;
   description: string;
 }
@@ -13,25 +13,25 @@ export const DECK_TOUR_STEPS: readonly TourStep[] = [
     id: 'ai-command',
     title: '01 / AI Command Bar',
     description:
-      'Describe what you are doing in plain language. EiSync maps your prompt to moods, BPM bounds, and an energy arc automatically.',
-  },
-  {
-    id: 'track-crate',
-    title: '02 / Track Crate & Importer',
-    description:
-      'Paste any YouTube or public Spotify playlist URL, or search live. Newly imported tracks are auto-profiled for mood, energy, and BPM.',
+      'Describe what you are doing in plain language or pick one of the three session presets directly below.',
   },
   {
     id: 'explainable-queue',
-    title: '03 / Explainable Queue',
+    title: '02 / Up Next Queue',
     description:
-      'See why every upcoming track fits the curve. Skipping under 20 seconds adapts the queue away from that artist and energy bracket.',
+      'Inspect match scores and reasons for every upcoming track. Skipping under 20s automatically adapts the queue.',
+  },
+  {
+    id: 'sources-tuning',
+    title: '03 / Sources & Tuning',
+    description:
+      'Import YouTube or public Spotify playlists and search tracks under Sources, or open Tuning for Mood Matrix and energy faders.',
   },
   {
     id: 'transport-deck',
-    title: '04 / Unified Transport Deck',
+    title: '04 / Transport Deck',
     description:
-      'Control YouTube and optional Spotify playback from one bar. Use Space (play/pause), N (next), J/K (reorder), and R (re-roll).',
+      'Control YouTube and optional Spotify playback from one bar. Shortcuts: Space (play/pause), N (next), J/K (reorder), R (re-roll).',
   },
 ] as const;
 

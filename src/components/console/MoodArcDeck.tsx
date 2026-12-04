@@ -6,12 +6,10 @@ import {
   ChevronDown,
   ChevronUp,
   Minus,
-  SlidersHorizontal,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
 import { RangeSlider } from '@/components/ui/RangeSlider';
-import { CORE_MOOD_TAGS } from '@/types/track';
 import type { ArcMode, QueueConfig, VibePreset } from '@/types/queue';
 
 interface MoodArcDeckProps {
@@ -24,13 +22,15 @@ interface MoodArcDeckProps {
   onSavePreset: (name: string) => Promise<void>;
 }
 
+const SIMPLIFIED_MOODS = ['Chill', 'Late-Night', 'Focus', 'Upbeat'] as const;
+
 const ARC_MODES: Array<{
   id: ArcMode;
   label: string;
   hint: string;
   Icon: typeof Minus;
 }> = [
-  { id: 'steady', label: 'Steady', hint: 'Narrow band', Icon: Minus },
+  { id: 'steady', label: 'Steady', hint: 'Locked band', Icon: Minus },
   { id: 'ramp_up', label: 'Ramp Up', hint: 'Build curve', Icon: TrendingUp },
   { id: 'wind_down', label: 'Wind Down', hint: 'Ease off', Icon: TrendingDown },
 ];
@@ -72,49 +72,18 @@ export function MoodArcDeck({
   };
 
   return (
-    <section
-      aria-label="Mood and Session Arc Deck"
-      className="flex flex-col gap-5 rounded-[2px] border border-border bg-deck p-4"
-    >
-      <div className="flex items-center justify-between border-b border-border pb-3">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-teal" aria-hidden="true" />
-          <h2 className="font-mono text-xs font-semibold tracking-wider text-text uppercase">
-            Session Deck
-          </h2>
-        </div>
-        <span className="font-mono text-[11px] tabular-nums text-muted">
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between border-b border-border pb-2.5 font-mono text-[11px] tabular-nums text-muted">
+        <span>TELEMETRY</span>
+        <span className="text-cyan">
           E:{config.targetEnergy.toFixed(2)} · {config.bpmRange.min}–{config.bpmRange.max} BPM
         </span>
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="font-mono text-[11px] text-muted uppercase">Vibe Presets</span>
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-          {presets.map((preset) => {
-            const active = preset.id === activePresetId;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => onSelectPreset(preset)}
-                className={`min-h-9 cursor-pointer truncate rounded-[2px] border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
-                  active
-                    ? 'border-accent bg-accent/15 text-accent'
-                    : 'border-border bg-control text-text hover:border-muted'
-                }`}
-              >
-                {preset.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
         <span className="font-mono text-[11px] text-muted uppercase">Mood Matrix</span>
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-2">
-          {CORE_MOOD_TAGS.map((mood) => {
+        <div className="grid grid-cols-2 gap-1.5">
+          {SIMPLIFIED_MOODS.map((mood) => {
             const selected = config.moodFilters.includes(mood);
             return (
               <button
@@ -122,9 +91,9 @@ export function MoodArcDeck({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => toggleMood(mood)}
-                className={`min-h-9 cursor-pointer rounded-[2px] border px-2.5 py-1 text-left text-xs font-medium transition-colors ${
+                className={`min-h-10 cursor-pointer rounded-[2px] border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
                   selected
-                    ? 'border-teal bg-teal text-on-accent font-semibold'
+                    ? 'border-cyan bg-cyan/15 text-cyan font-semibold'
                     : 'border-border bg-control text-muted hover:text-text'
                 }`}
               >
@@ -163,6 +132,31 @@ export function MoodArcDeck({
           })}
         </div>
       </div>
+
+      {presets.length > 3 ? (
+        <div className="flex flex-col gap-2">
+          <span className="font-mono text-[11px] text-muted uppercase">Saved Presets</span>
+          <div className="flex flex-wrap gap-1.5">
+            {presets.slice(3).map((preset) => {
+              const active = preset.id === activePresetId;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onSelectPreset(preset)}
+                  className={`min-h-9 cursor-pointer rounded-[2px] border px-2.5 text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-accent bg-accent/15 text-accent'
+                      : 'border-border bg-control text-text hover:border-muted'
+                  }`}
+                >
+                  {preset.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       <div className="border-t border-border pt-3">
         <button
@@ -250,7 +244,7 @@ export function MoodArcDeck({
         ) : null}
       </div>
 
-      <form onSubmit={handleSave} className="flex gap-2 border-t border-border pt-4">
+      <form onSubmit={handleSave} className="flex gap-2 border-t border-border pt-3">
         <label htmlFor="preset-name-input" className="sr-only">
           Preset name
         </label>
@@ -259,7 +253,7 @@ export function MoodArcDeck({
           type="text"
           value={presetName}
           onChange={(event) => setPresetName(event.target.value)}
-          placeholder="Save current curve as preset"
+          placeholder="Save curve as preset"
           maxLength={80}
           className="min-w-0 flex-1 rounded-[2px] border border-border bg-control px-2.5 py-2 text-xs text-text placeholder:text-muted"
         />
@@ -273,6 +267,6 @@ export function MoodArcDeck({
           Save
         </button>
       </form>
-    </section>
+    </div>
   );
 }
