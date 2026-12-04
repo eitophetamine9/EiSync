@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --color-canvas: #003135;
-  --color-deck: #024950;
-  --color-control: #013b40;
-  --color-border: #0e636b;
-  --color-text: #afdde5;
-  --color-muted: #7cb3bd;
-  --color-accent: #0fa4af;
-  --color-on-accent: #002427;
-  --color-cue: #964734;
-  --color-danger: #c45d44;
+  --color-canvas: #080a0b;
+  --color-deck: #0b1b1e;
+  --color-control: #061113;
+  --color-border: #123c42;
+  --color-text: #eaf4f5;
+  --color-muted: #84b3ba;
+  --color-accent: #ff4d00;
+  --color-on-accent: #080a0b;
+  --color-teal: #0fa4af;
+  --color-cue: #ff8a3d;
+  --color-danger: #ef4444;
   --color-spotify: #1db954;
   --color-youtube: #ff0000;
 }
@@ -24,6 +25,7 @@
   --color-muted: var(--color-muted);
   --color-accent: var(--color-accent);
   --color-on-accent: var(--color-on-accent);
+  --color-teal: var(--color-teal);
   --color-cue: var(--color-cue);
   --color-danger: var(--color-danger);
   --color-spotify: var(--color-spotify);

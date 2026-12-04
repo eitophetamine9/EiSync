@@ -33,7 +33,7 @@ export function LiveQueuePanel({
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <ListMusic className="h-4 w-4 text-accent" aria-hidden="true" />
+          <ListMusic className="h-4 w-4 text-teal" aria-hidden="true" />
           <h2 className="font-mono text-xs font-semibold tracking-wider text-text uppercase">
             Explainable Queue
           </h2>
@@ -131,7 +131,7 @@ export function LiveQueuePanel({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pl-6">
-                  <span className="text-[11px] text-accent">{item.matchSummary}</span>
+                  <span className="text-[11px] text-teal">{item.matchSummary}</span>
 
                   <div className="flex items-center gap-2">
                     <div
@@ -139,11 +139,11 @@ export function LiveQueuePanel({
                       className="h-1.5 w-16 overflow-hidden rounded-[2px] bg-deck"
                     >
                       <div
-                        className="h-full bg-accent transition-all"
+                        className="h-full bg-teal transition-all"
                         style={{ width: `${energyPercent}%` }}
                       />
                     </div>
-                    <span className="font-mono text-[10px] tabular-nums text-muted">
+                    <span className="font-mono text-[10px] tabular-nums text-accent">
                       {Math.round(item.score * 100)}%
                     </span>
                   </div>

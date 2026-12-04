@@ -78,7 +78,7 @@ export function MoodArcDeck({
     >
       <div className="flex items-center justify-between border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-accent" aria-hidden="true" />
+          <SlidersHorizontal className="h-4 w-4 text-teal" aria-hidden="true" />
           <h2 className="font-mono text-xs font-semibold tracking-wider text-text uppercase">
             Session Deck
           </h2>
@@ -124,7 +124,7 @@ export function MoodArcDeck({
                 onClick={() => toggleMood(mood)}
                 className={`min-h-9 cursor-pointer rounded-[2px] border px-2.5 py-1 text-left text-xs font-medium transition-colors ${
                   selected
-                    ? 'border-accent bg-accent text-on-accent font-semibold'
+                    ? 'border-teal bg-teal text-on-accent font-semibold'
                     : 'border-border bg-control text-muted hover:text-text'
                 }`}
               >

@@ -36,7 +36,7 @@ export default function LandingPage() {
         >
           <div className="flex flex-col gap-5 sm:gap-6 lg:col-span-6">
             <div className="inline-flex w-fit items-center gap-2 rounded-[2px] border border-border bg-deck px-2.5 py-1 font-mono text-[11px] tracking-wider text-muted uppercase">
-              <span className="h-1.5 w-1.5 rounded-[1px] bg-accent" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 rounded-[1px] bg-teal" aria-hidden="true" />
               Cross-Platform Queue Workstation
             </div>
 
@@ -82,7 +82,7 @@ export default function LandingPage() {
               key={step.index}
               className="flex flex-col gap-2.5 rounded-[2px] border border-border bg-deck p-5"
             >
-              <span className="font-mono text-xs font-semibold text-accent">
+              <span className="font-mono text-xs font-semibold text-teal">
                 {step.index}
               </span>
               <h2 className="text-base font-semibold tracking-tight text-text">

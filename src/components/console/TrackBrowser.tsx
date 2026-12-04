@@ -171,7 +171,7 @@ export function TrackBrowser({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <Disc3 className="h-4 w-4 text-accent" aria-hidden="true" />
+          <Disc3 className="h-4 w-4 text-teal" aria-hidden="true" />
           <h2 className="font-mono text-xs font-semibold tracking-wider text-text uppercase">
             Track Crate
           </h2>
