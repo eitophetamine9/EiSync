@@ -1,0 +1,251 @@
+'use client';
+
+import { useState } from 'react';
+import { BookmarkPlus, SlidersHorizontal, TrendingDown, TrendingUp, Minus } from 'lucide-react';
+import { RangeSlider } from '@/components/ui/RangeSlider';
+import { CORE_MOOD_TAGS } from '@/types/track';
+import type { ArcMode, QueueConfig, VibePreset } from '@/types/queue';
+
+interface MoodArcDeckProps {
+  config: QueueConfig;
+  presets: VibePreset[];
+  activePresetId: string | null;
+  isAuthenticated: boolean;
+  onConfigChange: (next: QueueConfig) => void;
+  onSelectPreset: (preset: VibePreset) => void;
+  onSavePreset: (name: string) => Promise<void>;
+}
+
+const ARC_MODES: Array<{
+  id: ArcMode;
+  label: string;
+  hint: string;
+  Icon: typeof Minus;
+}> = [
+  { id: 'steady', label: 'Steady', hint: 'Narrow band', Icon: Minus },
+  { id: 'ramp_up', label: 'Ramp Up', hint: 'Build intensity', Icon: TrendingUp },
+  { id: 'wind_down', label: 'Wind Down', hint: 'Ease off', Icon: TrendingDown },
+];
+
+export function MoodArcDeck({
+  config,
+  presets,
+  activePresetId,
+  isAuthenticated,
+  onConfigChange,
+  onSelectPreset,
+  onSavePreset,
+}: MoodArcDeckProps) {
+  const [presetName, setPresetName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const toggleMood = (mood: string) => {
+    const exists = config.moodFilters.includes(mood);
+    const nextMoods = exists
+      ? config.moodFilters.filter((item) => item !== mood)
+      : [...config.moodFilters, mood];
+    onConfigChange({ ...config, moodFilters: nextMoods });
+  };
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = presetName.trim();
+    if (!trimmed || saving) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSavePreset(trimmed);
+      setPresetName('');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section
+      aria-label="Mood and Session Arc Deck"
+      className="flex flex-col gap-5 rounded-lg border border-border bg-deck p-4"
+    >
+      <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="h-4 w-4 text-accent" aria-hidden="true" />
+          <h2 className="text-sm font-semibold tracking-tight text-text">
+            Mood &amp; Arc Deck
+          </h2>
+        </div>
+        <span className="font-mono text-[11px] text-muted">
+          {config.moodFilters.length} MOODS
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-medium text-muted">Vibe Presets</span>
+        <div className="flex flex-wrap gap-1.5">
+          {presets.map((preset) => {
+            const active = preset.id === activePresetId;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => onSelectPreset(preset)}
+                className={`min-h-9 cursor-pointer rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? 'border-accent bg-accent/15 text-accent'
+                    : 'border-border bg-control text-text hover:border-muted'
+                }`}
+              >
+                {preset.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-medium text-muted">Mood Filters</span>
+        <div className="flex flex-wrap gap-1.5">
+          {CORE_MOOD_TAGS.map((mood) => {
+            const selected = config.moodFilters.includes(mood);
+            return (
+              <button
+                key={mood}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleMood(mood)}
+                className={`min-h-9 cursor-pointer rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  selected
+                    ? 'border-accent bg-accent text-on-accent'
+                    : 'border-border bg-control text-muted hover:text-text'
+                }`}
+              >
+                {mood}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-medium text-muted">Session Arc</span>
+        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Session Arc Mode">
+          {ARC_MODES.map(({ id, label, hint, Icon }) => {
+            const selected = config.arcMode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onConfigChange({ ...config, arcMode: id })}
+                className={`flex min-h-11 cursor-pointer flex-col items-start justify-center rounded border px-2.5 py-2 text-left transition-colors ${
+                  selected
+                    ? 'border-accent bg-accent/15 text-text'
+                    : 'border-border bg-control text-muted hover:text-text'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-xs font-medium">
+                  <Icon className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                  {label}
+                </span>
+                <span className="mt-0.5 text-[10px] text-muted">{hint}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4 border-t border-border pt-4">
+        <RangeSlider
+          id="target-energy"
+          label="Target Energy"
+          min={0.05}
+          max={0.95}
+          step={0.01}
+          value={config.targetEnergy}
+          displayValue={config.targetEnergy.toFixed(2)}
+          onChange={(targetEnergy) => onConfigChange({ ...config, targetEnergy })}
+        />
+
+        <RangeSlider
+          id="energy-tolerance"
+          label="Energy Band (±)"
+          min={0.05}
+          max={0.45}
+          step={0.01}
+          value={config.energyTolerance}
+          displayValue={`±${config.energyTolerance.toFixed(2)}`}
+          onChange={(energyTolerance) => onConfigChange({ ...config, energyTolerance })}
+        />
+
+        <div className="grid grid-cols-2 gap-3">
+          <RangeSlider
+            id="bpm-min"
+            label="BPM Floor"
+            min={50}
+            max={180}
+            step={1}
+            value={config.bpmRange.min}
+            displayValue={`${config.bpmRange.min}`}
+            onChange={(min) =>
+              onConfigChange({
+                ...config,
+                bpmRange: { min, max: Math.max(min, config.bpmRange.max) },
+              })
+            }
+          />
+          <RangeSlider
+            id="bpm-max"
+            label="BPM Ceiling"
+            min={60}
+            max={200}
+            step={1}
+            value={config.bpmRange.max}
+            displayValue={`${config.bpmRange.max}`}
+            onChange={(max) =>
+              onConfigChange({
+                ...config,
+                bpmRange: { min: Math.min(config.bpmRange.min, max), max },
+              })
+            }
+          />
+        </div>
+
+        <RangeSlider
+          id="cooldown-tracks"
+          label="Artist Cooldown"
+          min={0}
+          max={8}
+          step={1}
+          value={config.cooldownTracks}
+          displayValue={`${config.cooldownTracks} tracks`}
+          onChange={(cooldownTracks) => onConfigChange({ ...config, cooldownTracks })}
+        />
+      </div>
+
+      <form onSubmit={handleSave} className="flex gap-2 border-t border-border pt-4">
+        <label htmlFor="preset-name-input" className="sr-only">
+          Preset name
+        </label>
+        <input
+          id="preset-name-input"
+          type="text"
+          value={presetName}
+          onChange={(event) => setPresetName(event.target.value)}
+          placeholder="Save preset (e.g. 2 AM Coding)"
+          maxLength={80}
+          className="min-w-0 flex-1 rounded border border-border bg-control px-2.5 py-2 text-xs text-text placeholder:text-muted"
+        />
+        <button
+          type="submit"
+          disabled={!presetName.trim() || saving}
+          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded border border-border bg-control px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+          title={isAuthenticated ? 'Save preset to Supabase' : 'Save preset for this session'}
+        >
+          <BookmarkPlus className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+          Save
+        </button>
+      </form>
+    </section>
+  );
+}

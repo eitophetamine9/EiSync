@@ -1,0 +1,58 @@
+'use client';
+
+import { useEffect } from 'react';
+
+export interface PlaybackShortcutHandlers {
+  onTogglePlayPause: () => void;
+  onNextTrack: () => void;
+  onMoveSelectedDown: () => void;
+  onMoveSelectedUp: () => void;
+  onRerollQueue: () => void;
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tagName = target.tagName;
+  return (
+    tagName === 'INPUT' ||
+    tagName === 'TEXTAREA' ||
+    tagName === 'SELECT' ||
+    target.isContentEditable
+  );
+}
+
+export function usePlaybackShortcuts(handlers: PlaybackShortcutHandlers): void {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || isEditableElement(event.target)) {
+        return;
+      }
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        handlers.onTogglePlayPause();
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key === 'n') {
+        event.preventDefault();
+        handlers.onNextTrack();
+      } else if (key === 'j') {
+        event.preventDefault();
+        handlers.onMoveSelectedDown();
+      } else if (key === 'k') {
+        event.preventDefault();
+        handlers.onMoveSelectedUp();
+      } else if (key === 'r') {
+        event.preventDefault();
+        handlers.onRerollQueue();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handlers]);
+}

@@ -1,58 +1,87 @@
-import { getAuthenticatedUser } from '@/lib/supabase/server';
+import { Suspense } from 'react';
+import { cookies } from 'next/headers';
+import { ConsoleShell } from '@/components/console/ConsoleShell';
+import { SPOTIFY_TOKEN_COOKIE, decryptSpotifySession } from '@/lib/auth/spotifyCookies';
+import { createSupabaseServerClient, getAuthenticatedUser } from '@/lib/supabase/server';
+import type { ArcMode, VibePreset } from '@/types/queue';
 
-export default async function HomePage() {
+interface PresetRow {
+  id: string;
+  name: string;
+  mood_filters: string[] | null;
+  target_energy: number;
+  energy_tolerance: number;
+  bpm_min: number;
+  bpm_max: number;
+  arc_mode: ArcMode;
+  cooldown_tracks: number;
+  is_default: boolean;
+}
+
+async function ConsoleLoader() {
   const user = await getAuthenticatedUser();
+  const cookieStore = await cookies();
+  const spotifyCookie = cookieStore.get(SPOTIFY_TOKEN_COOKIE)?.value;
+  const spotifyConnected = Boolean(spotifyCookie && decryptSpotifySession(spotifyCookie));
+
+  let initialPresets: VibePreset[] = [];
+
+  if (user) {
+    try {
+      const supabase = await createSupabaseServerClient();
+      const { data } = await supabase
+        .from('vibe_presets')
+        .select(
+          'id, name, mood_filters, target_energy, energy_tolerance, bpm_min, bpm_max, arc_mode, cooldown_tracks, is_default',
+        )
+        .order('created_at', { ascending: true });
+
+      if (data) {
+        initialPresets = (data as PresetRow[]).map((row) => ({
+          id: row.id,
+          name: row.name,
+          moodFilters: row.mood_filters ?? [],
+          targetEnergy: row.target_energy,
+          energyTolerance: row.energy_tolerance,
+          bpmMin: row.bpm_min,
+          bpmMax: row.bpm_max,
+          arcMode: row.arc_mode,
+          cooldownTracks: row.cooldown_tracks,
+          isDefault: row.is_default,
+        }));
+      }
+    } catch {
+      initialPresets = [];
+    }
+  }
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-text">EiSync</h1>
-          <p className="text-sm text-muted">
-            Cross-platform mood, energy, and BPM queue mixer
-          </p>
-        </div>
-        <div className="flex items-center gap-3 font-mono text-xs">
-          <span className="rounded border border-border bg-deck px-2.5 py-1.5 text-muted">
-            {user ? `USER: ${user.email ?? user.id.slice(0, 8)}` : 'SESSION: GUEST'}
-          </span>
-          <a
-            href="/api/spotify/login"
-            className="rounded border border-border bg-control px-3 py-1.5 font-medium text-text transition-colors hover:border-accent"
-          >
-            Connect Spotify
-          </a>
-        </div>
-      </header>
+    <ConsoleShell
+      userEmail={user?.email ?? null}
+      initialSpotifyConnected={spotifyConnected}
+      initialPresets={initialPresets}
+      initialTracks={[]}
+    />
+  );
+}
 
-      <section
-        aria-label="Phase 1 Foundation Status"
-        className="grid gap-4 md:grid-cols-3"
-      >
-        <div className="rounded-lg border border-border bg-deck p-4">
-          <h2 className="text-sm font-medium text-text">Supabase Schema</h2>
-          <p className="mt-1 font-mono text-xs text-accent">READY • 0001_initial_schema.sql</p>
-          <p className="mt-2 text-xs text-muted">
-            profiles, tracks_cache, user_track_tags, vibe_presets with RLS and GIN indexes.
-          </p>
-        </div>
+function ConsoleSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6">
+      <div className="h-14 rounded-lg border border-border bg-deck" />
+      <div className="grid flex-1 gap-5 lg:grid-cols-12">
+        <div className="h-96 rounded-lg border border-border bg-deck lg:col-span-4" />
+        <div className="h-96 rounded-lg border border-border bg-deck lg:col-span-4" />
+        <div className="h-96 rounded-lg border border-border bg-deck lg:col-span-4" />
+      </div>
+    </div>
+  );
+}
 
-        <div className="rounded-lg border border-border bg-deck p-4">
-          <h2 className="text-sm font-medium text-text">Provider &amp; Auth Layer</h2>
-          <p className="mt-1 font-mono text-xs text-accent">READY • Spotify OAuth + @supabase/ssr</p>
-          <p className="mt-2 text-xs text-muted">
-            Normalized Track interface, MediaProvider port, and encrypted HTTP-only token refresh.
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-border bg-deck p-4">
-          <h2 className="text-sm font-medium text-text">Queue Engine</h2>
-          <p className="mt-1 font-mono text-xs text-accent">READY • steady / ramp_up / wind_down</p>
-          <p className="mt-2 text-xs text-muted">
-            Deterministic mood, energy, BPM scoring with artist cooldown and match reasons.
-          </p>
-        </div>
-      </section>
-    </main>
+export default function HomePage() {
+  return (
+    <Suspense fallback={<ConsoleSkeleton />}>
+      <ConsoleLoader />
+    </Suspense>
   );
 }
