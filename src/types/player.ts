@@ -1,0 +1,27 @@
+import type { QueuedTrack } from './queue';
+import type { Track, TrackSource } from './track';
+
+export type ProviderConnectionStatus = 'disconnected' | 'ready' | 'error';
+
+export interface UnifiedPlayerState {
+  currentTrack: Track | null;
+  isPlaying: boolean;
+  progressMs: number;
+  durationMs: number;
+  volume: number;
+  queue: QueuedTrack[];
+  history: Track[];
+  activeSource: TrackSource | null;
+  providerStatus: Record<TrackSource, ProviderConnectionStatus>;
+  errorMessage: string | null;
+}
+
+export interface PlaybackAdapter {
+  readonly source: TrackSource;
+  loadAndPlay(track: Track): Promise<void>;
+  pause(): Promise<void>;
+  resume(): Promise<void>;
+  seek(positionMs: number): Promise<void>;
+  setVolume(volume: number): Promise<void>;
+  destroy(): void;
+}
