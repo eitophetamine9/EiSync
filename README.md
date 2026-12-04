@@ -120,12 +120,6 @@ npm run build
 | `SPOTIFY_CLIENT_SECRET` | Optional | Spotify Developer App Client Secret |
 | `SPOTIFY_REDIRECT_URI` | Optional | OAuth callback URL (`https://<domain>/api/spotify/callback`) |
 
-## Vercel Deployment Notes
-
-- `vercel.json` pins serverless functions to `sin1` (Singapore) to minimize latency to Southeast Asia Neon Postgres instances and configures `maxDuration: 30` for `/api/ai/*` and `/api/import/*`.
-- `src/lib/auth/auth.ts` dynamically trusts `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `VERCEL_URL`, `VERCEL_BRANCH_URL`, and `VERCEL_PROJECT_PRODUCTION_URL` so preview and production deployments work without origin mismatches.
-- `next.config.ts` whitelists `i.ytimg.com`, `i.scdn.co`, and `lh3.googleusercontent.com` under `images.remotePatterns`.
-
 ## License & Attribution
 
 Copyright (c) 2026 John Erick Santizo (`eitophetamine9`).
