@@ -38,6 +38,9 @@ export interface AdapterCallbacks {
   onProgress: (positionMs: number, durationMs: number) => void;
   onTrackEnded: () => void;
   onStatusChange: (status: 'ready' | 'disconnected' | 'error', message?: string) => void;
+  onEmbedBlocked?: (videoId: string, code: number) => void;
+  onStallTimeout?: (videoId: string) => void;
+  onMuteStateChange?: (isMuted: boolean) => void;
 }
 
 let spotifySdkPromise: Promise<void> | null = null;
@@ -74,11 +77,11 @@ function loadSpotifySdk(): Promise<void> {
 async function fetchAccessToken(): Promise<string> {
   const res = await fetch('/api/spotify/token', { cache: 'no-store' });
   if (!res.ok) {
-    throw new Error('Spotify session not connected');
+    throw new Error('Spotify is not connected — connect Spotify or skip to a YouTube track');
   }
   const data = (await res.json()) as { accessToken?: string | null };
   if (!data.accessToken) {
-    throw new Error('Missing Spotify access token');
+    throw new Error('Spotify token unavailable — reconnect Spotify or skip to a YouTube track');
   }
   return data.accessToken;
 }
@@ -104,7 +107,7 @@ export class SpotifyPlaybackAdapter implements PlaybackAdapter {
     await loadSpotifySdk();
     const SpotifyGlobal = window.Spotify;
     if (!SpotifyGlobal) {
-      throw new Error('Spotify SDK unavailable');
+      throw new Error('Spotify Web Playback SDK unavailable in this browser');
     }
 
     const player = new SpotifyGlobal.Player({
@@ -113,7 +116,10 @@ export class SpotifyPlaybackAdapter implements PlaybackAdapter {
         void fetchAccessToken()
           .then(cb)
           .catch(() => {
-            this.callbacks.onStatusChange('disconnected', 'Spotify token expired');
+            this.callbacks.onStatusChange(
+              'disconnected',
+              'Spotify session disconnected — reconnect or skip to YouTube',
+            );
           });
       },
       volume: 0.85,
@@ -121,7 +127,7 @@ export class SpotifyPlaybackAdapter implements PlaybackAdapter {
 
     const readyDeviceId = await new Promise<string>((resolve, reject) => {
       const timeout = setTimeout(
-        () => reject(new Error('Spotify device initialization timed out')),
+        () => reject(new Error('Spotify Web Playback device unavailable — timed out')),
         12_000,
       );
 
@@ -180,7 +186,7 @@ export class SpotifyPlaybackAdapter implements PlaybackAdapter {
       void player.connect().then((connected) => {
         if (!connected) {
           clearTimeout(timeout);
-          reject(new Error('Could not connect Spotify Web Playback player'));
+          reject(new Error('Could not connect Spotify Web Playback device'));
         }
       });
     });
@@ -208,8 +214,8 @@ export class SpotifyPlaybackAdapter implements PlaybackAdapter {
   }
 
   async loadAndPlay(track: Track): Promise<void> {
-    const { deviceId } = await this.ensurePlayer();
     const token = await fetchAccessToken();
+    const { deviceId } = await this.ensurePlayer();
     const uri = `spotify:track:${track.sourceId}`;
     this.lastTrackUri = uri;
     this.endedNotifiedForTrack = false;
@@ -227,7 +233,11 @@ export class SpotifyPlaybackAdapter implements PlaybackAdapter {
     );
 
     if (!res.ok) {
-      throw new Error(`Spotify playback failed (${res.status})`);
+      throw new Error(
+        res.status === 404
+          ? 'No active Spotify Web Playback device found — skip to a YouTube track'
+          : `Spotify playback failed (${res.status})`,
+      );
     }
   }
 

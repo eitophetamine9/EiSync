@@ -6,6 +6,7 @@ export type ProviderConnectionStatus = 'disconnected' | 'ready' | 'error';
 export interface UnifiedPlayerState {
   currentTrack: Track | null;
   isPlaying: boolean;
+  isAudioMuted: boolean;
   progressMs: number;
   durationMs: number;
   volume: number;
@@ -21,6 +22,7 @@ export interface PlaybackAdapter {
   loadAndPlay(track: Track): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
+  unmuteAndResume?(): Promise<void>;
   seek(positionMs: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
   destroy(): void;

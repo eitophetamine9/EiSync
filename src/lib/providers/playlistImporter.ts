@@ -212,6 +212,7 @@ export async function importPublicSpotifyPlaylistAsYouTube(
             source: 'youtube',
             sourceId: youtubeVideoId,
             youtubeVideoId,
+            spotifySourceId: spotifyId,
           }
         : spotifyRecord,
     );

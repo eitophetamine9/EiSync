@@ -7,6 +7,7 @@ export interface QueueBuildInput {
   recentHistory?: Track[];
   currentTrack?: Track | null;
   behaviorSignals?: BehaviorSignal[];
+  excludedVideoIds?: ReadonlySet<string>;
 }
 
 const WEIGHTS = {
@@ -216,6 +217,23 @@ function isInCooldown(track: Track, windowTracks: Track[]): boolean {
   );
 }
 
+function isPlayableCandidate(
+  track: Track,
+  currentTrack: Track | null,
+  excludedVideoIds?: ReadonlySet<string>,
+): boolean {
+  if (track.id === currentTrack?.id) {
+    return false;
+  }
+  if (track.embeddable === false) {
+    return false;
+  }
+  if (track.source === 'youtube' && excludedVideoIds?.has(track.sourceId)) {
+    return false;
+  }
+  return true;
+}
+
 export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
   const {
     candidates,
@@ -223,14 +241,21 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
     recentHistory = [],
     currentTrack = null,
     behaviorSignals = [],
+    excludedVideoIds,
   } = input;
 
   if (candidates.length === 0) {
     return [];
   }
 
-  const maxLength = Math.min(config.maxQueueLength ?? DEFAULT_MAX_QUEUE, candidates.length);
-  const remaining = candidates.filter((track) => track.id !== currentTrack?.id);
+  const remaining = candidates.filter((track) =>
+    isPlayableCandidate(track, currentTrack, excludedVideoIds),
+  );
+  if (remaining.length === 0) {
+    return [];
+  }
+
+  const maxLength = Math.min(config.maxQueueLength ?? DEFAULT_MAX_QUEUE, remaining.length);
   const seededHistory: Track[] = [
     ...recentHistory,
     ...(currentTrack ? [currentTrack] : []),

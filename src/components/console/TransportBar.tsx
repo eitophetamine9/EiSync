@@ -14,6 +14,8 @@ interface TransportBarProps {
   onPrevious: () => void;
   onSeek: (positionMs: number) => void;
   onVolumeChange: (volume: number) => void;
+  onUnmuteAndResume: () => void;
+  onSkipToNextYouTube: () => void;
 }
 
 function formatTime(ms: number): string {
@@ -32,10 +34,25 @@ export function TransportBar({
   onPrevious,
   onSeek,
   onVolumeChange,
+  onUnmuteAndResume,
+  onSkipToNextYouTube,
 }: TransportBarProps) {
-  const { currentTrack, isPlaying, progressMs, durationMs, volume, activeSource, errorMessage } =
-    state;
+  const {
+    currentTrack,
+    isPlaying,
+    isAudioMuted,
+    progressMs,
+    durationMs,
+    volume,
+    activeSource,
+    providerStatus,
+    errorMessage,
+  } = state;
   const maxDuration = Math.max(durationMs, currentTrack?.durationMs ?? 0, 1);
+  const showSpotifyFallbackAction =
+    Boolean(errorMessage) &&
+    currentTrack?.source === 'spotify' &&
+    providerStatus.spotify !== 'ready';
 
   return (
     <footer
@@ -46,12 +63,31 @@ export function TransportBar({
       }`}
     >
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-3 sm:px-6">
+        {isAudioMuted ? (
+          <button
+            type="button"
+            onClick={onUnmuteAndResume}
+            className="w-full cursor-pointer rounded-[2px] border border-accent bg-accent/15 px-3 py-1.5 text-left font-mono text-xs text-accent transition-colors hover:bg-accent/25"
+          >
+            Click to unmute / resume audio
+          </button>
+        ) : null}
+
         {errorMessage ? (
           <div
             role="status"
-            className="rounded-[2px] border border-cue/50 bg-control px-2.5 py-1 text-xs text-cue"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-cue/50 bg-control px-2.5 py-1 text-xs text-cue"
           >
-            {errorMessage}
+            <span>{errorMessage}</span>
+            {showSpotifyFallbackAction ? (
+              <button
+                type="button"
+                onClick={onSkipToNextYouTube}
+                className="cursor-pointer rounded-[2px] border border-border bg-deck px-2 py-0.5 font-mono text-[11px] text-text transition-colors hover:border-accent"
+              >
+                Skip to YouTube track
+              </button>
+            ) : null}
           </div>
         ) : null}
 

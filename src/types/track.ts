@@ -23,6 +23,8 @@ export interface Track {
   source: TrackSource;
   sourceId: string;
   youtubeVideoId?: string | null;
+  spotifySourceId?: string | null;
+  embeddable?: boolean;
   isrc: string | null;
   moodTags: MoodTag[];
   energy: number | null;

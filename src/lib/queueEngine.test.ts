@@ -162,4 +162,37 @@ describe('buildDynamicQueue', () => {
 
     expect(queue[0]?.track.id).toBe('youtube:calm');
   });
+
+  it('excludes unembeddable tracks and excludedVideoIds from generated queues', () => {
+    const blocked = makeTrack({
+      id: 'youtube:blocked',
+      source: 'youtube',
+      sourceId: 'blocked',
+      artist: 'Blocked Artist',
+      moodTags: ['Late-Night'],
+    });
+    const flaggedFalse = makeTrack({
+      id: 'youtube:noembed',
+      source: 'youtube',
+      sourceId: 'noembed',
+      embeddable: false,
+      artist: 'NoEmbed Artist',
+      moodTags: ['Late-Night'],
+    });
+    const valid = makeTrack({
+      id: 'youtube:valid',
+      source: 'youtube',
+      sourceId: 'valid',
+      artist: 'Valid Artist',
+      moodTags: ['Late-Night'],
+    });
+
+    const queue = buildDynamicQueue({
+      candidates: [blocked, flaggedFalse, valid],
+      config: baseConfig,
+      excludedVideoIds: new Set(['blocked']),
+    });
+
+    expect(queue.map((item) => item.track.id)).toEqual(['youtube:valid']);
+  });
 });

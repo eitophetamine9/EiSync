@@ -6,8 +6,12 @@ interface YTPlayerInstance {
   loadVideoById(videoId: string): void;
   playVideo(): void;
   pauseVideo(): void;
+  unMute(): void;
+  mute(): void;
+  isMuted(): boolean;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   setVolume(volume: number): void;
+  getVolume(): number;
   getCurrentTime(): number;
   getDuration(): number;
   getPlayerState(): number;
@@ -29,11 +33,6 @@ interface YTGlobal {
       };
     },
   ) => YTPlayerInstance;
-  PlayerState?: {
-    ENDED: number;
-    PLAYING: number;
-    PAUSED: number;
-  };
 }
 
 declare global {
@@ -43,6 +42,7 @@ declare global {
   }
 }
 
+const STALL_TIMEOUT_MS = 5_000;
 let ytApiPromise: Promise<void> | null = null;
 
 function loadYouTubeIframeApi(): Promise<void> {
@@ -83,12 +83,43 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
   private player: YTPlayerInstance | null = null;
   private readyPromise: Promise<YTPlayerInstance> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private stallTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeVideoId: string | null = null;
+  private desiredVolumePercent = 85;
   private readonly getContainer: () => HTMLElement | null;
   private readonly callbacks: AdapterCallbacks;
 
   constructor(getContainer: () => HTMLElement | null, callbacks: AdapterCallbacks) {
     this.getContainer = getContainer;
     this.callbacks = callbacks;
+  }
+
+  private clearStallTimer(): void {
+    if (this.stallTimer) {
+      clearTimeout(this.stallTimer);
+      this.stallTimer = null;
+    }
+  }
+
+  private armStallTimer(videoId: string): void {
+    this.clearStallTimer();
+    this.stallTimer = setTimeout(() => {
+      if (this.activeVideoId !== videoId || !this.player) {
+        return;
+      }
+      const state = this.player.getPlayerState();
+      if (state === -1 || state === 3) {
+        this.callbacks.onStallTimeout?.(videoId);
+      }
+    }, STALL_TIMEOUT_MS);
+  }
+
+  private syncUnmuteAndVolume(player: YTPlayerInstance): void {
+    if (this.desiredVolumePercent > 0) {
+      player.unMute();
+    }
+    player.setVolume(this.desiredVolumePercent);
+    this.callbacks.onMuteStateChange?.(this.desiredVolumePercent > 0 && player.isMuted());
   }
 
   private async ensurePlayer(initialVideoId: string): Promise<YTPlayerInstance> {
@@ -120,7 +151,9 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
           playerVars: {
             autoplay: 1,
             controls: 0,
+            enablejsapi: 1,
             modestbranding: 1,
+            origin: window.location.origin,
             rel: 0,
             playsinline: 1,
           },
@@ -128,15 +161,30 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
             onReady: () => {
               clearTimeout(timeout);
               this.callbacks.onStatusChange('ready');
+              this.syncUnmuteAndVolume(created);
+              created.playVideo();
               resolve(created);
             },
             onStateChange: (event) => {
-              if (event.data === 0) {
+              if (event.data === 1) {
+                this.clearStallTimer();
+                this.syncUnmuteAndVolume(created);
+              } else if (event.data === 2) {
+                this.clearStallTimer();
+              } else if (event.data === 0) {
+                this.clearStallTimer();
                 this.callbacks.onTrackEnded();
+              } else if ((event.data === -1 || event.data === 3) && this.activeVideoId) {
+                this.armStallTimer(this.activeVideoId);
               }
             },
             onError: (event) => {
               clearTimeout(timeout);
+              this.clearStallTimer();
+              if (event.data === 150 || event.data === 101 || event.data === 100) {
+                this.callbacks.onEmbedBlocked?.(this.activeVideoId ?? initialVideoId, event.data);
+                return;
+              }
               this.callbacks.onStatusChange('error', `YouTube player error (${event.data})`);
             },
           },
@@ -168,20 +216,46 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
   }
 
   async loadAndPlay(track: Track): Promise<void> {
-    const hadPlayer = Boolean(this.player);
+    this.activeVideoId = track.sourceId;
+    if (this.player) {
+      this.armStallTimer(track.sourceId);
+      this.player.loadVideoById(track.sourceId);
+      this.syncUnmuteAndVolume(this.player);
+      this.player.playVideo();
+      return;
+    }
+
     const player = await this.ensurePlayer(track.sourceId);
-    if (hadPlayer) {
-      player.loadVideoById(track.sourceId);
+    if (this.activeVideoId === track.sourceId) {
+      this.armStallTimer(track.sourceId);
+      this.syncUnmuteAndVolume(player);
       player.playVideo();
     }
   }
 
   async pause(): Promise<void> {
+    this.clearStallTimer();
     this.player?.pauseVideo();
   }
 
   async resume(): Promise<void> {
-    this.player?.playVideo();
+    if (this.activeVideoId) {
+      this.armStallTimer(this.activeVideoId);
+    }
+    if (this.player) {
+      this.syncUnmuteAndVolume(this.player);
+      this.player.playVideo();
+    }
+  }
+
+  async unmuteAndResume(): Promise<void> {
+    if (!this.player) {
+      return;
+    }
+    this.player.unMute();
+    this.player.setVolume(this.desiredVolumePercent);
+    this.player.playVideo();
+    this.callbacks.onMuteStateChange?.(this.player.isMuted());
   }
 
   async seek(positionMs: number): Promise<void> {
@@ -190,10 +264,17 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
 
   async setVolume(volume: number): Promise<void> {
     const percent = Math.round(Math.min(1, Math.max(0, volume)) * 100);
-    this.player?.setVolume(percent);
+    this.desiredVolumePercent = percent;
+    if (this.player) {
+      if (percent > 0) {
+        this.player.unMute();
+      }
+      this.player.setVolume(percent);
+    }
   }
 
   destroy(): void {
+    this.clearStallTimer();
     if (this.pollTimer) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
@@ -201,5 +282,6 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
     this.player?.destroy();
     this.player = null;
     this.readyPromise = null;
+    this.activeVideoId = null;
   }
 }

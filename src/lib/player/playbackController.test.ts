@@ -10,13 +10,14 @@ function createMockAdapter(source: TrackSource) {
     loadAndPlay: vi.fn<PlaybackAdapter['loadAndPlay']>().mockResolvedValue(undefined),
     pause: vi.fn<PlaybackAdapter['pause']>().mockResolvedValue(undefined),
     resume: vi.fn<PlaybackAdapter['resume']>().mockResolvedValue(undefined),
+    unmuteAndResume: vi.fn<NonNullable<PlaybackAdapter['unmuteAndResume']>>().mockResolvedValue(undefined),
     seek: vi.fn<PlaybackAdapter['seek']>().mockResolvedValue(undefined),
     setVolume: vi.fn<PlaybackAdapter['setVolume']>().mockResolvedValue(undefined),
     destroy: vi.fn<PlaybackAdapter['destroy']>(),
   };
 }
 
-function makeTrack(source: TrackSource, id: string): Track {
+function makeTrack(source: TrackSource, id: string, overrides?: Partial<Track>): Track {
   return {
     id: `${source}:${id}`,
     title: `Track ${id}`,
@@ -29,6 +30,7 @@ function makeTrack(source: TrackSource, id: string): Track {
     moodTags: ['Late-Night'],
     energy: 0.5,
     bpm: 115,
+    ...overrides,
   };
 }
 
@@ -49,6 +51,7 @@ describe('PlaybackController', () => {
     const youtube = createMockAdapter('youtube');
     controller.registerAdapter(spotify);
     controller.registerAdapter(youtube);
+    controller.setProviderStatus('spotify', 'ready');
 
     const spotifyTrack = makeTrack('spotify', 'sp1');
     const youtubeTrack = makeTrack('youtube', 'yt1');
@@ -66,7 +69,7 @@ describe('PlaybackController', () => {
     expect(controller.getState().history.map((t) => t.id)).toEqual(['spotify:sp1']);
   });
 
-  it('toggles play/pause on the active adapter', async () => {
+  it('toggles play/pause and unmutes on the active adapter', async () => {
     const controller = new PlaybackController();
     const youtube = createMockAdapter('youtube');
     controller.registerAdapter(youtube);
@@ -79,7 +82,64 @@ describe('PlaybackController', () => {
     expect(controller.getState().isPlaying).toBe(false);
 
     await controller.togglePlayPause();
-    expect(youtube.resume).toHaveBeenCalledTimes(1);
+    expect(youtube.unmuteAndResume).toHaveBeenCalledTimes(1);
+    expect(controller.getState().isPlaying).toBe(true);
+  });
+
+  it('records unembeddable videoIds and skips to next playable track on embed block', async () => {
+    const controller = new PlaybackController();
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const blocked = makeTrack('youtube', 'blocked150');
+    const playable = makeTrack('youtube', 'ok1');
+    controller.setQueue([makeQueued(blocked), makeQueued(playable)]);
+
+    await controller.playTrack(blocked);
+    await controller.handleEmbedBlocked('blocked150');
+
+    expect(controller.getUnembeddableIds().has('blocked150')).toBe(true);
+    expect(controller.getState().currentTrack?.id).toBe('youtube:ok1');
+    expect(controller.getState().errorMessage).toBe(
+      'Embed blocked by uploader — skipped to next track',
+    );
+  });
+
+  it('switches to linked Spotify match when YouTube embed is blocked and Spotify is ready', async () => {
+    const controller = new PlaybackController();
+    const spotify = createMockAdapter('spotify');
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(spotify);
+    controller.registerAdapter(youtube);
+    controller.setProviderStatus('spotify', 'ready');
+
+    const ytWithSpotify = makeTrack('youtube', 'blocked101', {
+      spotifySourceId: 'spMatch99',
+    });
+    await controller.playTrack(ytWithSpotify);
+    await controller.handleEmbedBlocked('blocked101');
+
+    expect(controller.getState().currentTrack?.id).toBe('spotify:spMatch99');
+    expect(controller.getState().errorMessage).toBe(
+      'Embed blocked by uploader — switched to Spotify match',
+    );
+  });
+
+  it('shows clear notice on disconnected Spotify track and skips cleanly to next YouTube track', async () => {
+    const controller = new PlaybackController();
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const spTrack = makeTrack('spotify', 'spOnly');
+    const ytTrack = makeTrack('youtube', 'ytNext');
+    controller.setQueue([makeQueued(ytTrack)]);
+
+    await controller.playTrack(spTrack);
+    expect(controller.getState().isPlaying).toBe(false);
+    expect(controller.getState().errorMessage).toContain('Spotify device unavailable');
+
+    await controller.skipToNextYouTube();
+    expect(controller.getState().currentTrack?.id).toBe('youtube:ytNext');
     expect(controller.getState().isPlaying).toBe(true);
   });
 

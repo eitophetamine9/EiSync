@@ -20,6 +20,9 @@ export interface YouTubeVideoItem {
   contentDetails?: {
     duration?: string;
   };
+  status?: {
+    embeddable?: boolean;
+  };
 }
 
 interface CachedTrackRow {
@@ -46,6 +49,7 @@ function mapCachedRowToTrack(row: CachedTrackRow): Track {
     source: row.source,
     sourceId: row.source_id,
     youtubeVideoId: row.youtube_video_id,
+    embeddable: true,
     isrc: row.isrc,
     moodTags: row.mood_tags ?? [],
     energy: row.energy,
@@ -62,6 +66,7 @@ export function normalizeYouTubeVideo(video: YouTubeVideoItem): Track {
     video.snippet?.thumbnails?.default?.url ??
     null;
   const durationMs = parseIsoDurationToMs(video.contentDetails?.duration ?? '');
+  const embeddable = video.status?.embeddable !== false;
 
   return {
     id: buildCanonicalTrackId('youtube', video.id),
@@ -72,6 +77,7 @@ export function normalizeYouTubeVideo(video: YouTubeVideoItem): Track {
     source: 'youtube',
     sourceId: video.id,
     youtubeVideoId: video.id,
+    embeddable,
     isrc: null,
     moodTags: [],
     energy: null,
@@ -171,7 +177,7 @@ export async function fetchYouTubeVideosByIds(
   }
 
   const params = new URLSearchParams({
-    part: 'snippet,contentDetails',
+    part: 'snippet,contentDetails,status',
     id: videoIds.slice(0, 50).join(','),
   });
   if (!accessToken && apiKey) {
@@ -191,7 +197,9 @@ export async function fetchYouTubeVideosByIds(
   }
 
   const json = (await res.json()) as { items?: YouTubeVideoItem[] };
-  return (json.items ?? []).map(normalizeYouTubeVideo);
+  return (json.items ?? [])
+    .map(normalizeYouTubeVideo)
+    .filter((track) => track.embeddable !== false);
 }
 
 export async function searchYouTubeTracksWithCache(
@@ -221,6 +229,7 @@ export async function searchYouTubeTracksWithCache(
     part: 'id',
     type: 'video',
     videoCategoryId: '10',
+    videoEmbeddable: 'true',
     maxResults: String(safeLimit),
     q: query,
     key: apiKey,

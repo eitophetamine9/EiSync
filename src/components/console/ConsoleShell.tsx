@@ -84,6 +84,7 @@ export function ConsoleShell({
     cooldownTracks: defaultPreset.cooldownTracks,
   });
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
+  const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
     null,
@@ -147,6 +148,15 @@ export function ConsoleShell({
         },
         onStatusChange: (status, message) =>
           controller.setProviderStatus('youtube', status, message),
+        onEmbedBlocked: (videoId) => {
+          void controller.handleEmbedBlocked(videoId);
+        },
+        onStallTimeout: (videoId) => {
+          void controller.handleStallTimeout(videoId);
+        },
+        onMuteStateChange: (isMuted) => {
+          controller.setAudioMuted(isMuted);
+        },
       },
     );
 
@@ -157,16 +167,25 @@ export function ConsoleShell({
     const unsubscribe = controller.subscribe((nextState) => {
       setPlayerState(nextState);
     });
+    const unsubscribeUnembeddable = controller.subscribeUnembeddable((ids) => {
+      setUnembeddableIds(new Set(ids));
+    });
 
     return () => {
       unsubscribe();
+      unsubscribeUnembeddable();
       controller.destroy();
       controllerRef.current = null;
     };
   }, [initialSpotifyConnected, recordBehaviorSignal]);
 
   const rebuildQueue = useCallback(
-    (nextConfig: QueueConfig, nextPool: Track[], signals: BehaviorSignal[]) => {
+    (
+      nextConfig: QueueConfig,
+      nextPool: Track[],
+      signals: BehaviorSignal[],
+      blockedIds: ReadonlySet<string>,
+    ) => {
       const controller = controllerRef.current;
       const current = controller?.getState().currentTrack ?? null;
       const history = controller?.getState().history ?? [];
@@ -176,6 +195,7 @@ export function ConsoleShell({
         currentTrack: current,
         recentHistory: history,
         behaviorSignals: signals,
+        excludedVideoIds: blockedIds,
       });
       controller?.setQueue(built);
       setSelectedQueueIndex((prev) =>
@@ -186,8 +206,8 @@ export function ConsoleShell({
   );
 
   useEffect(() => {
-    rebuildQueue(config, poolTracks, behaviorSignals);
-  }, [config, poolTracks, behaviorSignals, rebuildQueue]);
+    rebuildQueue(config, poolTracks, behaviorSignals, unembeddableIds);
+  }, [config, poolTracks, behaviorSignals, unembeddableIds, rebuildQueue]);
 
   const handleCloseTour = () => {
     setTourOpenOverride(false);
@@ -372,8 +392,8 @@ export function ConsoleShell({
 
   const handleRerollQueue = useCallback(() => {
     const rotated = poolTracks.length > 1 ? [...poolTracks.slice(1), poolTracks[0]!] : poolTracks;
-    rebuildQueue(config, rotated, behaviorSignals);
-  }, [behaviorSignals, config, poolTracks, rebuildQueue]);
+    rebuildQueue(config, rotated, behaviorSignals, unembeddableIds);
+  }, [behaviorSignals, config, poolTracks, rebuildQueue, unembeddableIds]);
 
   const shortcutHandlers = useMemo(
     () => ({
@@ -507,6 +527,8 @@ export function ConsoleShell({
           onPrevious={handlePreviousWithBehavior}
           onSeek={(positionMs) => void controllerRef.current?.seek(positionMs)}
           onVolumeChange={(volume) => void controllerRef.current?.setVolume(volume)}
+          onUnmuteAndResume={() => void controllerRef.current?.unmuteAndResume()}
+          onSkipToNextYouTube={() => void controllerRef.current?.skipToNextYouTube()}
         />
       </div>
     </div>
