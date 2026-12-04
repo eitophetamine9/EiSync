@@ -12,7 +12,7 @@ const SHORTCUTS = [
 
 export default function GuidePage() {
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-text">
+    <div className="flex min-h-dvh flex-col bg-transparent text-text">
       <SiteHeader activePath="/guide" />
 
       <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">

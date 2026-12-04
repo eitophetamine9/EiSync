@@ -26,7 +26,7 @@ const WORKFLOW_STEPS = [
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-text">
+    <div className="flex min-h-dvh flex-col bg-transparent text-text">
       <SiteHeader activePath="/" />
 
       <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-10 px-4 py-6 sm:gap-16 sm:px-6 sm:py-14">
@@ -140,7 +140,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-border bg-canvas">
+      <footer className="border-t border-border bg-canvas/75 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 font-mono text-[11px] text-muted sm:px-6">
           <span>EISYNC AUDIO WORKSTATION</span>
           <div className="flex items-center gap-4">
