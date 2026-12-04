@@ -237,14 +237,20 @@ export function ConsoleShell({
     setActivePresetId(null);
     setLastIntentReasoning(intent.reasoning);
     setLastIntentProvider(intent.provider);
-    setConfig((prev) => ({
-      ...prev,
+    const nextConfig: QueueConfig = {
+      ...config,
       moodFilters: intent.moods,
       targetEnergy: intent.targetEnergy,
       energyTolerance: intent.energyBand,
       bpmRange: { min: intent.bpmFloor, max: intent.bpmCeiling },
       arcMode: intent.sessionArc,
-    }));
+    };
+    setConfig(nextConfig);
+    rebuildQueue(nextConfig, poolTracks, behaviorSignals, unembeddableIds);
+    const nextTopTrack = controllerRef.current?.getState().queue[0]?.track;
+    if (nextTopTrack) {
+      void controllerRef.current?.playTrack(nextTopTrack);
+    }
   };
 
   const handleSelectPreset = (preset: VibePreset) => {
@@ -391,9 +397,34 @@ export function ConsoleShell({
   );
 
   const handleRerollQueue = useCallback(() => {
-    const rotated = poolTracks.length > 1 ? [...poolTracks.slice(1), poolTracks[0]!] : poolTracks;
-    rebuildQueue(config, rotated, behaviorSignals, unembeddableIds);
-  }, [behaviorSignals, config, poolTracks, rebuildQueue, unembeddableIds]);
+    if (poolTracks.length <= 1) {
+      return;
+    }
+    const shuffled = [...poolTracks];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = shuffled[i]!;
+      shuffled[i] = shuffled[j]!;
+      shuffled[j] = tmp;
+    }
+    setPoolTracks(shuffled);
+    const controller = controllerRef.current;
+    const previousFirstId = controller?.getState().queue[0]?.track.id ?? null;
+    const built = buildDynamicQueue({
+      candidates: shuffled,
+      config,
+      currentTrack: controller?.getState().currentTrack ?? null,
+      recentHistory: controller?.getState().history ?? [],
+      behaviorSignals,
+      excludedVideoIds: unembeddableIds,
+    });
+    const nextQueue =
+      built.length > 1 && built[0]?.track.id === previousFirstId
+        ? [...built.slice(1), built[0]!]
+        : built;
+    controller?.setQueue(nextQueue);
+    setSelectedQueueIndex(0);
+  }, [behaviorSignals, config, poolTracks, unembeddableIds]);
 
   const shortcutHandlers = useMemo(
     () => ({
