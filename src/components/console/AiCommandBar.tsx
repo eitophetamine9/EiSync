@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Sparkles, Terminal } from 'lucide-react';
+import { inferIntentHeuristic } from '@/lib/ai/heuristics';
 import type { BehaviorSignal, IntentConfigResult, VibePreset } from '@/types/queue';
 
 interface AiCommandBarProps {
@@ -37,23 +38,33 @@ export function AiCommandBar({
 
     setLoading(true);
     setErrorMessage(null);
+    const recentSignals = behaviorSignals.slice(-10);
     try {
       const res = await fetch('/api/ai/intent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: trimmed,
-          behaviorSignals: behaviorSignals.slice(-10),
+          behaviorSignals: recentSignals,
         }),
       });
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
+        return;
+      }
       const data = (await res.json()) as IntentConfigResult & { error?: string };
       if (!res.ok) {
-        setErrorMessage(data.error ?? 'Could not parse session intent.');
+        if (res.status === 400 || res.status === 429) {
+          setErrorMessage(data.error ?? 'Could not parse session intent.');
+          return;
+        }
+        onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
         return;
       }
       onApplyIntent(data);
     } catch {
-      setErrorMessage('Network error while tuning session intent.');
+      onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
     } finally {
       setLoading(false);
     }
