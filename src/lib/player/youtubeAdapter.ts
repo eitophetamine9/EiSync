@@ -262,6 +262,21 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
     this.player?.seekTo(Math.max(0, positionMs / 1000), true);
   }
 
+  async syncState() {
+    if (!this.player) {
+      return null;
+    }
+    const state = this.player.getPlayerState();
+    const positionMs = Math.round(this.player.getCurrentTime() * 1000);
+    const durationMs = Math.round(this.player.getDuration() * 1000);
+    return {
+      isPlaying: state === 1,
+      positionMs: Number.isFinite(positionMs) ? Math.max(0, positionMs) : 0,
+      durationMs: Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0,
+      ended: state === 0,
+    };
+  }
+
   async setVolume(volume: number): Promise<void> {
     const percent = Math.round(Math.min(1, Math.max(0, volume)) * 100);
     this.desiredVolumePercent = percent;

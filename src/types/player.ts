@@ -17,12 +17,20 @@ export interface UnifiedPlayerState {
   errorMessage: string | null;
 }
 
+export interface AdapterSyncSnapshot {
+  isPlaying: boolean;
+  positionMs: number;
+  durationMs: number;
+  ended: boolean;
+}
+
 export interface PlaybackAdapter {
   readonly source: TrackSource;
   loadAndPlay(track: Track): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
   unmuteAndResume?(): Promise<void>;
+  syncState?(): Promise<AdapterSyncSnapshot | null>;
   seek(positionMs: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
   destroy(): void;

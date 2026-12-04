@@ -32,6 +32,79 @@ export class PlaybackController {
   private readonly listeners = new Set<Listener>();
   private readonly unembeddableIds = new Set<string>();
   private readonly unembeddableListeners = new Set<UnembeddableListener>();
+  private lastMediaTrackId: string | null = null;
+  private pendingTrackEndAdvance = false;
+  private visibilityListener: (() => void) | null = null;
+
+  constructor() {
+    this.attachBrowserIntegrations();
+  }
+
+  private attachBrowserIntegrations(): void {
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      const mediaSession = navigator.mediaSession;
+      try {
+        mediaSession.setActionHandler('play', () => {
+          void this.resumePlayback();
+        });
+        mediaSession.setActionHandler('pause', () => {
+          void this.pausePlayback();
+        });
+        mediaSession.setActionHandler('nexttrack', () => {
+          void this.next();
+        });
+        mediaSession.setActionHandler('previoustrack', () => {
+          void this.previous();
+        });
+      } catch {
+        return;
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      this.visibilityListener = () => {
+        if (document.visibilityState === 'visible') {
+          void this.reconcileVisibility();
+        }
+      };
+      document.addEventListener('visibilitychange', this.visibilityListener);
+    }
+  }
+
+  private syncMediaSession(): void {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return;
+    }
+
+    const mediaSession = navigator.mediaSession;
+    const track = this.state.currentTrack;
+
+    if (track && track.id !== this.lastMediaTrackId && typeof MediaMetadata !== 'undefined') {
+      this.lastMediaTrackId = track.id;
+      const artworkSrc = track.artworkUrl ?? '/icon.svg';
+      mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: track.artist,
+        album: track.source === 'spotify' ? 'Spotify' : 'YouTube',
+        artwork: [
+          {
+            src: artworkSrc,
+            sizes: track.artworkUrl ? '512x512' : 'any',
+            type: track.artworkUrl ? 'image/jpeg' : 'image/svg+xml',
+          },
+        ],
+      });
+    } else if (!track) {
+      this.lastMediaTrackId = null;
+      mediaSession.metadata = null;
+    }
+
+    mediaSession.playbackState = this.state.isPlaying
+      ? 'playing'
+      : track
+        ? 'paused'
+        : 'none';
+  }
 
   registerAdapter(adapter: PlaybackAdapter): void {
     this.adapters.set(adapter.source, adapter);
@@ -62,6 +135,7 @@ export class PlaybackController {
 
   private setState(patch: Partial<UnifiedPlayerState>): void {
     this.state = { ...this.state, ...patch };
+    this.syncMediaSession();
     for (const listener of this.listeners) {
       listener(this.state);
     }
@@ -126,10 +200,46 @@ export class PlaybackController {
     });
   }
 
+  markPendingTrackEnd(): void {
+    this.pendingTrackEndAdvance = true;
+  }
+
+  async reconcileVisibility(): Promise<void> {
+    if (this.pendingTrackEndAdvance) {
+      this.pendingTrackEndAdvance = false;
+      await this.next();
+      return;
+    }
+
+    const activeSource = this.state.activeSource;
+    if (!activeSource || !this.state.currentTrack) {
+      return;
+    }
+
+    const adapter = this.adapters.get(activeSource);
+    const snapshot = await adapter?.syncState?.();
+    if (!snapshot) {
+      return;
+    }
+
+    if (snapshot.ended) {
+      await this.next();
+      return;
+    }
+
+    this.setState({
+      isPlaying: snapshot.isPlaying,
+      progressMs: snapshot.positionMs,
+      durationMs: snapshot.durationMs > 0 ? snapshot.durationMs : this.state.durationMs,
+    });
+  }
+
   async playTrack(
     track: Track,
     options?: { pushCurrentToHistory?: boolean; statusNotice?: string | null },
   ): Promise<void> {
+    this.pendingTrackEndAdvance = false;
+
     if (track.source === 'youtube' && this.unembeddableIds.has(track.sourceId)) {
       await this.handleEmbedBlocked(track.sourceId);
       return;
@@ -318,6 +428,40 @@ export class PlaybackController {
     this.setState({ isAudioMuted: false, isPlaying: true });
   }
 
+  async pausePlayback(): Promise<void> {
+    const { activeSource, isPlaying } = this.state;
+    if (!activeSource || !isPlaying) {
+      return;
+    }
+    await this.adapters.get(activeSource)?.pause();
+    this.setState({ isPlaying: false });
+  }
+
+  async resumePlayback(): Promise<void> {
+    const { currentTrack, activeSource, isPlaying, queue } = this.state;
+    if (!currentTrack || !activeSource) {
+      const first = queue[0];
+      if (first) {
+        this.setState({ queue: queue.slice(1) });
+        await this.playTrack(first.track);
+      }
+      return;
+    }
+    if (isPlaying) {
+      return;
+    }
+    const adapter = this.adapters.get(activeSource);
+    if (!adapter) {
+      return;
+    }
+    if (adapter.unmuteAndResume) {
+      await adapter.unmuteAndResume();
+    } else {
+      await adapter.resume();
+    }
+    this.setState({ isPlaying: true, isAudioMuted: false });
+  }
+
   async togglePlayPause(): Promise<void> {
     const { currentTrack, activeSource, isPlaying, queue, isAudioMuted } = this.state;
 
@@ -335,30 +479,20 @@ export class PlaybackController {
       return;
     }
 
-    const adapter = this.adapters.get(activeSource);
-    if (!adapter) {
-      return;
-    }
-
     if (isPlaying && isAudioMuted) {
       await this.unmuteAndResume();
       return;
     }
 
     if (isPlaying) {
-      await adapter.pause();
-      this.setState({ isPlaying: false });
+      await this.pausePlayback();
     } else {
-      if (adapter.unmuteAndResume) {
-        await adapter.unmuteAndResume();
-      } else {
-        await adapter.resume();
-      }
-      this.setState({ isPlaying: true, isAudioMuted: false });
+      await this.resumePlayback();
     }
   }
 
   async next(): Promise<void> {
+    this.pendingTrackEndAdvance = false;
     const [nextItem, ...restQueue] = this.state.queue;
     if (!nextItem) {
       if (this.state.activeSource) {
@@ -422,6 +556,20 @@ export class PlaybackController {
   }
 
   destroy(): void {
+    if (typeof document !== 'undefined' && this.visibilityListener) {
+      document.removeEventListener('visibilitychange', this.visibilityListener);
+      this.visibilityListener = null;
+    }
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler('play', null);
+        navigator.mediaSession.setActionHandler('pause', null);
+        navigator.mediaSession.setActionHandler('nexttrack', null);
+        navigator.mediaSession.setActionHandler('previoustrack', null);
+      } catch {
+        return;
+      }
+    }
     for (const adapter of this.adapters.values()) {
       adapter.destroy();
     }

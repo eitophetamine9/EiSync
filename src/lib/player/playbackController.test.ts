@@ -11,6 +11,7 @@ function createMockAdapter(source: TrackSource) {
     pause: vi.fn<PlaybackAdapter['pause']>().mockResolvedValue(undefined),
     resume: vi.fn<PlaybackAdapter['resume']>().mockResolvedValue(undefined),
     unmuteAndResume: vi.fn<NonNullable<PlaybackAdapter['unmuteAndResume']>>().mockResolvedValue(undefined),
+    syncState: vi.fn<NonNullable<PlaybackAdapter['syncState']>>().mockResolvedValue(null),
     seek: vi.fn<PlaybackAdapter['seek']>().mockResolvedValue(undefined),
     setVolume: vi.fn<PlaybackAdapter['setVolume']>().mockResolvedValue(undefined),
     destroy: vi.fn<PlaybackAdapter['destroy']>(),
@@ -157,5 +158,27 @@ describe('PlaybackController', () => {
       'spotify:3',
       'spotify:1',
     ]);
+  });
+
+  it('reconciles ended state on visibility return and advances to next track', async () => {
+    const controller = new PlaybackController();
+    const youtube = createMockAdapter('youtube');
+    youtube.syncState.mockResolvedValue({
+      isPlaying: false,
+      positionMs: 180_000,
+      durationMs: 180_000,
+      ended: true,
+    });
+    controller.registerAdapter(youtube);
+
+    const first = makeTrack('youtube', 'ytFirst');
+    const second = makeTrack('youtube', 'ytSecond');
+    controller.setQueue([makeQueued(second)]);
+
+    await controller.playTrack(first);
+    await controller.reconcileVisibility();
+
+    expect(controller.getState().currentTrack?.id).toBe('youtube:ytSecond');
+    expect(controller.getState().isPlaying).toBe(true);
   });
 });
