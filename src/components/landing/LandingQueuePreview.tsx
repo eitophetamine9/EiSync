@@ -24,16 +24,20 @@ export function LandingQueuePreview() {
   }, [activePreset]);
 
   return (
-    <div className="rounded-[2px] border border-border bg-deck">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+    <div className="w-full overflow-hidden rounded-[2px] border border-border bg-deck">
+      <div className="flex flex-col gap-2.5 border-b border-border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-[2px] bg-accent" aria-hidden="true" />
+          <span className="h-2 w-2 rounded-[1px] bg-accent" aria-hidden="true" />
           <span className="font-mono text-[11px] font-medium tracking-wider text-text uppercase">
             Live Queue Simulation
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Preview vibe presets">
+        <div
+          className="grid grid-cols-3 gap-1 sm:flex sm:flex-wrap"
+          role="tablist"
+          aria-label="Preview vibe presets"
+        >
           {STARTER_VIBE_PRESETS.map((preset, index) => {
             const active = index === presetIndex;
             return (
@@ -43,7 +47,7 @@ export function LandingQueuePreview() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setPresetIndex(index)}
-                className={`min-h-8 cursor-pointer rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                className={`min-h-9 cursor-pointer truncate rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
                   active
                     ? 'border-accent bg-accent text-on-accent font-semibold'
                     : 'border-border bg-control text-muted hover:text-text'
@@ -56,15 +60,15 @@ export function LandingQueuePreview() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-control/50 px-4 py-2 font-mono text-[11px] text-muted">
-        <span>
+      <div className="grid grid-cols-3 gap-2 border-b border-border bg-control/60 px-3.5 py-2 font-mono text-[10px] text-muted sm:px-4 sm:text-[11px]">
+        <span className="truncate">
           ARC: <strong className="text-text uppercase">{activePreset.arcMode.replace('_', ' ')}</strong>
         </span>
-        <span className="tabular-nums">
-          ENERGY: <strong className="text-text">{activePreset.targetEnergy.toFixed(2)}</strong>
+        <span className="text-center tabular-nums">
+          E: <strong className="text-text">{activePreset.targetEnergy.toFixed(2)}</strong>
         </span>
-        <span className="tabular-nums">
-          BPM: <strong className="text-text">{activePreset.bpmMin}–{activePreset.bpmMax}</strong>
+        <span className="text-right tabular-nums">
+          <strong className="text-text">{activePreset.bpmMin}–{activePreset.bpmMax}</strong> BPM
         </span>
       </div>
 
@@ -72,7 +76,7 @@ export function LandingQueuePreview() {
         {previewQueue.map((item, idx) => (
           <li
             key={item.track.id}
-            className="flex items-center justify-between gap-3 px-4 py-3"
+            className="flex items-center justify-between gap-2.5 px-3.5 py-3 sm:gap-3 sm:px-4"
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -94,8 +98,8 @@ export function LandingQueuePreview() {
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] tabular-nums">
-              <span className="text-muted">
+            <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
+              <span className="hidden text-muted sm:inline">
                 {item.track.bpm ? `${Math.round(item.track.bpm)} BPM` : '--'}
               </span>
               <span className="rounded-[2px] border border-border bg-control px-1.5 py-0.5 text-accent">

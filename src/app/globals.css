@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --color-canvas: #0b0c0e;
-  --color-deck: #121419;
-  --color-control: #161920;
-  --color-border: #1f2229;
-  --color-text: #f2f0ec;
-  --color-muted: #8a8f98;
-  --color-accent: #ff4d00;
-  --color-on-accent: #0b0c0e;
-  --color-cue: #ff8a00;
-  --color-danger: #ef4444;
+  --color-canvas: #003135;
+  --color-deck: #024950;
+  --color-control: #013b40;
+  --color-border: #0e636b;
+  --color-text: #afdde5;
+  --color-muted: #7cb3bd;
+  --color-accent: #0fa4af;
+  --color-on-accent: #002427;
+  --color-cue: #964734;
+  --color-danger: #c45d44;
   --color-spotify: #1db954;
   --color-youtube: #ff0000;
 }
@@ -27,15 +27,27 @@
   --color-cue: var(--color-cue);
   --color-danger: var(--color-danger);
   --color-spotify: var(--color-spotify);
-  --color-youtube: #ff0000;
+  --color-youtube: var(--color-youtube);
   --font-sans: var(--font-space-grotesk), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 html {
   color-scheme: dark;
-  scroll-behavior: smooth;
-  scroll-padding-bottom: 8rem;
+  scroll-padding-bottom: 8.5rem;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
 }
 
 body {
@@ -43,6 +55,7 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
@@ -51,7 +64,8 @@ body {
 }
 
 .console-scroll {
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
   scrollbar-color: var(--color-border) transparent;
 }
@@ -71,10 +85,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   *,
   *::before,
   *::after {

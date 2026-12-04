@@ -1,5 +1,6 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Space_Grotesk } from 'next/font/google';
+import { SmoothScrollProvider } from '@/components/layout/SmoothScrollProvider';
 import './globals.css';
 
 const spaceGrotesk = Space_Grotesk({
@@ -22,6 +23,13 @@ export const metadata: Metadata = {
     'Unify YouTube and Spotify tracks into an intent-driven queue shaped by mood, energy curves, and BPM.',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#003135',
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -32,8 +40,8 @@ export default function RootLayout({
       lang="en"
       className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-canvas text-text flex flex-col">
-        {children}
+      <body className="min-h-dvh bg-canvas text-text flex flex-col">
+        <SmoothScrollProvider>{children}</SmoothScrollProvider>
       </body>
     </html>
   );

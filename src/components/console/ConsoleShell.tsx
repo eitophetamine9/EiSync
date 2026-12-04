@@ -406,8 +406,8 @@ export function ConsoleShell({
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-text">
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5">
+    <div className="flex min-h-dvh flex-col bg-canvas text-text">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-3.5 px-3.5 py-3.5 sm:gap-4 sm:px-6 sm:py-5">
         <TopBar
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}

@@ -278,7 +278,10 @@ export function TrackBrowser({
         </div>
       </form>
 
-      <ul className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/40 lg:max-h-[26rem] lg:overflow-y-auto">
+      <ul
+        data-lenis-prevent
+        className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/40 lg:max-h-[26rem] lg:overflow-y-auto"
+      >
         {displayedTracks.map((track) => {
           const isEditing = editingTrackId === track.id;
           const inPool = poolTracks.some((item) => item.id === track.id);

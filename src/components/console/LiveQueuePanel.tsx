@@ -57,7 +57,10 @@ export function LiveQueuePanel({
           No upcoming tracks match the current pool. Import a playlist or widen BPM bounds.
         </div>
       ) : (
-        <ol className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/40 lg:max-h-[34rem] lg:overflow-y-auto">
+        <ol
+          data-lenis-prevent
+          className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/40 lg:max-h-[34rem] lg:overflow-y-auto"
+        >
           {queue.map((item, index) => {
             const selected = index === selectedIndex;
             const energyPercent = Math.round((item.track.energy ?? item.targetEnergyAtSlot) * 100);

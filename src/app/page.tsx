@@ -26,21 +26,21 @@ const WORKFLOW_STEPS = [
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-text">
+    <div className="flex min-h-dvh flex-col bg-canvas text-text">
       <SiteHeader activePath="/" />
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-16 px-4 py-10 sm:px-6 sm:py-14">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 px-4 py-8 sm:gap-16 sm:px-6 sm:py-14">
         <section
           aria-label="EiSync Studio Overview"
           className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10"
         >
-          <div className="flex flex-col gap-6 lg:col-span-6">
+          <div className="flex flex-col gap-5 sm:gap-6 lg:col-span-6">
             <div className="inline-flex w-fit items-center gap-2 rounded-[2px] border border-border bg-deck px-2.5 py-1 font-mono text-[11px] tracking-wider text-muted uppercase">
               <span className="h-1.5 w-1.5 rounded-[1px] bg-accent" aria-hidden="true" />
               Cross-Platform Queue Workstation
             </div>
 
-            <h1 className="text-3xl font-semibold tracking-tight text-text sm:text-5xl sm:leading-[1.08]">
+            <h1 className="text-balance text-3xl font-semibold tracking-tight text-text sm:text-5xl sm:leading-[1.08]">
               One queue for YouTube and Spotify, shaped by energy and intent.
             </h1>
 
