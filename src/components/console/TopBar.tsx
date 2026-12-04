@@ -113,11 +113,11 @@ export function TopBar({
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
           <Link
             href="/"
-            className="inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-md bg-cream p-1 transition-opacity hover:opacity-90"
+            className="inline-flex h-10 w-11 shrink-0 items-center justify-center transition-opacity hover:opacity-90"
             aria-label="Back to EiSync overview"
           >
             <Image
-              src="/logo.png"
+              src="/logo.svg"
               alt="EiSync logo"
               width={44}
               height={40}
