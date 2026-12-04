@@ -76,7 +76,7 @@ export function TransportBar({
         {errorMessage ? (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-cue/50 bg-control px-2.5 py-1 text-xs text-cue"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-accent/50 bg-control px-2.5 py-1 text-xs text-accent"
           >
             <span>{errorMessage}</span>
             {showSpotifyFallbackAction ? (

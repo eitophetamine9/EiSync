@@ -185,7 +185,7 @@ export function TopBar({
               aria-expanded={showSpotifySettings}
               className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-2.5 py-1.5 font-mono text-[11px] text-text transition-colors hover:border-muted"
             >
-              <Settings2 className="h-3.5 w-3.5 text-cue" aria-hidden="true" />
+              <Settings2 className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
               SPOTIFY
             </button>
           )}
@@ -275,7 +275,7 @@ export function TopBar({
                 onClick={() => setShowSpotifySettings((prev) => !prev)}
                 className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-2.5 py-1.5 font-mono text-[11px] text-text"
               >
-                <Settings2 className="h-3.5 w-3.5 text-cue" aria-hidden="true" />
+                <Settings2 className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
                 SPOTIFY (OPTIONAL)
               </button>
             )}
@@ -412,7 +412,7 @@ export function TopBar({
             >
               {submitting ? 'Working…' : mode === 'signup' ? 'Create Account' : 'Sign In'}
             </button>
-            {authMessage ? <span className="text-xs text-cue">{authMessage}</span> : null}
+            {authMessage ? <span className="text-xs text-accent">{authMessage}</span> : null}
           </form>
         </div>
       ) : null}

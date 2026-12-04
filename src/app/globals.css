@@ -10,9 +10,6 @@
   --color-accent: #ff6b1a;
   --color-on-accent: #0c0d10;
   --color-cyan: #4dc9e6;
-  --color-teal: #4dc9e6;
-  --color-cream: #f5f3ee;
-  --color-cue: #ff6b1a;
   --color-danger: #ef4444;
   --color-spotify: #1db954;
   --color-youtube: #ff0000;
@@ -28,9 +25,6 @@
   --color-accent: var(--color-accent);
   --color-on-accent: var(--color-on-accent);
   --color-cyan: var(--color-cyan);
-  --color-teal: var(--color-teal);
-  --color-cream: var(--color-cream);
-  --color-cue: var(--color-cue);
   --color-danger: var(--color-danger);
   --color-spotify: var(--color-spotify);
   --color-youtube: var(--color-youtube);

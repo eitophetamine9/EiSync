@@ -27,7 +27,7 @@ export function LandingQueuePreview() {
     <div className="w-full min-w-0 overflow-hidden rounded-[2px] border border-border bg-deck">
       <div className="flex flex-col gap-2.5 border-b border-border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="h-2 w-2 shrink-0 rounded-[1px] bg-teal" aria-hidden="true" />
+          <span className="h-2 w-2 shrink-0 rounded-[1px] bg-cyan" aria-hidden="true" />
           <span className="truncate font-mono text-[11px] font-medium tracking-wider text-text uppercase">
             Live Queue Simulation
           </span>
