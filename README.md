@@ -1,17 +1,25 @@
-# EiSync
+<div align="center">
 
-[![Release](https://img.shields.io/badge/release-v0.1.0-0FA4AF?style=flat-square)](https://github.com/eitophetamine9/EiSync/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-FF4D00?style=flat-square)](./LICENSE)
-[![Next.js](https://img.shields.io/badge/Next.js-16.5-080A0B?style=flat-square&logo=nextdotjs&logoColor=EAF4F5)](https://nextjs.org/docs)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-0B1B1E?style=flat-square&logo=typescript&logoColor=EAF4F5)](https://www.typescriptlang.org/docs/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-0B1B1E?style=flat-square&logo=tailwindcss&logoColor=0FA4AF)](https://tailwindcss.com/docs)
-[![Neon Postgres](https://img.shields.io/badge/Neon-Postgres-0B1B1E?style=flat-square&logo=postgresql&logoColor=0FA4AF)](https://neon.tech/docs)
-[![Better Auth](https://img.shields.io/badge/Better_Auth-1.x-0B1B1E?style=flat-square)](https://www.better-auth.com/docs)
-[![Google Gemini](https://img.shields.io/badge/Google_Gemini-%40google%2Fgenai-0B1B1E?style=flat-square&logo=googlegemini&logoColor=0FA4AF)](https://ai.google.dev/gemini-api/docs)
-[![YouTube Data API](https://img.shields.io/badge/YouTube-Data_API_v3-0B1B1E?style=flat-square&logo=youtube&logoColor=FF0000)](https://developers.google.com/youtube/v3)
-[![Spotify Web API](https://img.shields.io/badge/Spotify-Web_API-0B1B1E?style=flat-square&logo=spotify&logoColor=1DB954)](https://developer.spotify.com/documentation/web-api)
+<img src="./public/logo.svg" alt="EiSync transparent logo" width="160" />
 
-Cross-platform mood, energy, and BPM queue workstation unifying YouTube and Spotify into a single deterministic playback arc.
+<h1>EiSync</h1>
+
+<p>Cross-platform mood, energy, and BPM queue workstation unifying YouTube and Spotify into a single deterministic playback arc.</p>
+
+<p>
+  <a href="https://github.com/eitophetamine9/EiSync/releases"><img src="https://img.shields.io/badge/release-v0.1.0-4DC9E6?style=flat-square&labelColor=111318" alt="Release" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF6B1A?style=flat-square&labelColor=111318" alt="License: MIT" /></a>
+  <a href="https://nextjs.org/docs"><img src="https://img.shields.io/badge/Next.js-16.5-111318?style=flat-square&logo=nextdotjs&logoColor=F2F0EC" alt="Next.js" /></a>
+  <a href="https://www.typescriptlang.org/docs/"><img src="https://img.shields.io/badge/TypeScript-5-111318?style=flat-square&logo=typescript&logoColor=4DC9E6" alt="TypeScript" /></a>
+  <a href="https://tailwindcss.com/docs"><img src="https://img.shields.io/badge/Tailwind_CSS-v4-111318?style=flat-square&logo=tailwindcss&logoColor=4DC9E6" alt="Tailwind CSS" /></a>
+  <a href="https://neon.tech/docs"><img src="https://img.shields.io/badge/Neon-Postgres-111318?style=flat-square&logo=postgresql&logoColor=4DC9E6" alt="Neon Postgres" /></a>
+  <a href="https://www.better-auth.com/docs"><img src="https://img.shields.io/badge/Better_Auth-1.x-111318?style=flat-square&logoColor=F2F0EC" alt="Better Auth" /></a>
+  <a href="https://ai.google.dev/gemini-api/docs"><img src="https://img.shields.io/badge/Google_Gemini-%40google%2Fgenai-111318?style=flat-square&logo=googlegemini&logoColor=4DC9E6" alt="Google Gemini" /></a>
+  <a href="https://developers.google.com/youtube/v3"><img src="https://img.shields.io/badge/YouTube-Data_API_v3-111318?style=flat-square&logo=youtube&logoColor=FF0000" alt="YouTube Data API" /></a>
+  <a href="https://developer.spotify.com/documentation/web-api"><img src="https://img.shields.io/badge/Spotify-Web_API-111318?style=flat-square&logo=spotify&logoColor=1DB954" alt="Spotify Web API" /></a>
+</p>
+
+</div>
 
 ## Overview
 
@@ -32,7 +40,7 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 |---|---|
 | Framework | Next.js 16.5 (App Router, Turbopack, Partial Prerendering) |
 | Language | TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`) |
-| Styling & Motion | Tailwind CSS v4, Lenis smooth scroll, Space Grotesk & JetBrains Mono |
+| Styling & Motion | Tailwind CSS v4, Lenis smooth scroll, Space Grotesk & Geist Mono |
 | Database | Neon Postgres (`pg` pool + SQL migrations in `db/migrations/`) |
 | Authentication | Better Auth (Email/Password + Google OAuth with `youtube.readonly`) |
 | AI Layer | `@google/genai` (`gemini-3.8-flash` for intent, `gemini-3.5-flash-lite` for autotagging) |
