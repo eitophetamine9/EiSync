@@ -24,17 +24,17 @@ export function LandingQueuePreview() {
   }, [activePreset]);
 
   return (
-    <div className="w-full overflow-hidden rounded-[2px] border border-border bg-deck">
+    <div className="w-full min-w-0 overflow-hidden rounded-[2px] border border-border bg-deck">
       <div className="flex flex-col gap-2.5 border-b border-border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-[1px] bg-teal" aria-hidden="true" />
-          <span className="font-mono text-[11px] font-medium tracking-wider text-text uppercase">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="h-2 w-2 shrink-0 rounded-[1px] bg-teal" aria-hidden="true" />
+          <span className="truncate font-mono text-[11px] font-medium tracking-wider text-text uppercase">
             Live Queue Simulation
           </span>
         </div>
 
         <div
-          className="grid grid-cols-3 gap-1 sm:flex sm:flex-wrap"
+          className="flex flex-wrap gap-1.5"
           role="tablist"
           aria-label="Preview vibe presets"
         >
@@ -47,7 +47,7 @@ export function LandingQueuePreview() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setPresetIndex(index)}
-                className={`min-h-9 cursor-pointer truncate rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                className={`min-h-9 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[10px] uppercase transition-colors ${
                   active
                     ? 'border-accent bg-accent text-on-accent font-semibold'
                     : 'border-border bg-control text-muted hover:text-text'

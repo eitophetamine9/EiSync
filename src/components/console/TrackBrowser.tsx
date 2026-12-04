@@ -165,7 +165,7 @@ export function TrackBrowser({
     <section
       data-tour="track-crate"
       aria-label="Track Crate, Playlist Import, and Search"
-      className={`flex flex-col gap-4 rounded-[2px] border bg-deck p-4 transition-colors ${
+      className={`flex w-full min-w-0 flex-col gap-4 rounded-[2px] border bg-deck p-3.5 sm:p-4 transition-colors ${
         highlighted ? 'border-accent' : 'border-border'
       }`}
     >

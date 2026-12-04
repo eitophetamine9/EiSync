@@ -59,7 +59,7 @@ export function SpotlightTour({
   return (
     <aside
       aria-label="Studio Walkthrough"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-accent bg-deck px-3.5 py-2.5"
+      className="flex w-full min-w-0 flex-wrap items-center justify-between gap-3 rounded-[2px] border border-accent bg-deck px-3.5 py-2.5"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">

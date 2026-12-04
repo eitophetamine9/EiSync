@@ -36,6 +36,9 @@
 
 html {
   color-scheme: dark;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   scroll-padding-bottom: 8.5rem;
 }
 
@@ -53,10 +56,12 @@ html.lenis body {
 }
 
 body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   background-color: var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-sans);
-  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -86,7 +91,58 @@ body {
   border-radius: 2px;
 }
 
+@keyframes smoke-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, 5%, 0) scale(1.08);
+  }
+}
+
+@keyframes smoke-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-7%, -4%, 0) scale(1.1);
+  }
+}
+
+@keyframes smoke-drift-c {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, 6%, 0) scale(0.94);
+  }
+}
+
+.smoke-layer-a {
+  animation: smoke-drift-a 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+.smoke-layer-b {
+  animation: smoke-drift-b 30s ease-in-out infinite;
+  will-change: transform;
+}
+
+.smoke-layer-c {
+  animation: smoke-drift-c 20s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .smoke-layer-a,
+  .smoke-layer-b,
+  .smoke-layer-c {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

@@ -107,9 +107,9 @@ export function TopBar({
   const spotifyReady = providerStatus.spotify === 'ready';
 
   return (
-    <header className="flex flex-col gap-3 border-b border-border pb-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <header className="flex w-full min-w-0 flex-col gap-3 border-b border-border pb-3">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
           <Link
             href="/"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-border bg-deck transition-colors hover:border-muted"
@@ -386,7 +386,7 @@ export function TopBar({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="you@domain.com"
-              className="min-h-10 min-w-48 flex-1 rounded-[2px] border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
+              className="min-h-10 min-w-0 flex-1 rounded-[2px] border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
             />
             <input
               type="password"
@@ -395,7 +395,7 @@ export function TopBar({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Password (8+ chars)"
-              className="min-h-10 min-w-40 rounded-[2px] border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
+              className="min-h-10 min-w-0 sm:min-w-40 rounded-[2px] border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
             />
             <button
               type="submit"

@@ -70,12 +70,12 @@ export function AiCommandBar({
     <section
       data-tour="ai-command"
       aria-label="AI Intent Command Bar"
-      className={`flex flex-col gap-2.5 rounded-[2px] border bg-deck p-3 transition-colors ${
+      className={`flex w-full min-w-0 flex-col gap-2.5 rounded-[2px] border bg-deck p-3 transition-colors ${
         highlighted ? 'border-accent' : 'border-border'
       }`}
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+      <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
           <Terminal
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-accent"
             aria-hidden="true"
@@ -114,7 +114,7 @@ export function AiCommandBar({
                 setPrompt(example);
                 void submitPrompt(example);
               }}
-              className="cursor-pointer rounded-[2px] border border-border bg-control px-2 py-1 text-[11px] text-muted transition-colors hover:border-muted hover:text-text"
+              className="max-w-full cursor-pointer rounded-[2px] border border-border bg-control px-2 py-1 text-left text-[11px] text-muted transition-colors hover:border-muted hover:text-text"
             >
               {example}
             </button>

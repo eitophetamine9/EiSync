@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Space_Grotesk } from 'next/font/google';
+import { AmbientSmoke } from '@/components/layout/AmbientSmoke';
 import { SmoothScrollProvider } from '@/components/layout/SmoothScrollProvider';
 import './globals.css';
 
@@ -40,8 +41,11 @@ export default function RootLayout({
       lang="en"
       className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-dvh bg-canvas text-text flex flex-col">
-        <SmoothScrollProvider>{children}</SmoothScrollProvider>
+      <body className="relative min-h-dvh bg-canvas text-text flex flex-col">
+        <AmbientSmoke />
+        <SmoothScrollProvider>
+          <div className="relative z-10 flex min-h-dvh flex-1 flex-col">{children}</div>
+        </SmoothScrollProvider>
       </body>
     </html>
   );

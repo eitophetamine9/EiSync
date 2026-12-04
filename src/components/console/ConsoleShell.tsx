@@ -406,8 +406,8 @@ export function ConsoleShell({
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-text">
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-3.5 px-3.5 py-3.5 sm:gap-4 sm:px-6 sm:py-5">
+    <div className="flex min-h-dvh w-full min-w-0 flex-col bg-transparent text-text">
+      <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-3.5 px-3.5 py-3.5 sm:gap-4 sm:px-6 sm:py-5">
         <TopBar
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}
@@ -463,8 +463,8 @@ export function ConsoleShell({
           })}
         </nav>
 
-        <main className="grid flex-1 gap-4 lg:grid-cols-12">
-          <div className={`${mobileTab === 'deck' ? 'block' : 'hidden'} lg:col-span-4 lg:block`}>
+        <main className="grid w-full min-w-0 flex-1 gap-4 lg:grid-cols-12">
+          <div className={`${mobileTab === 'deck' ? 'block' : 'hidden'} min-w-0 lg:col-span-4 lg:block`}>
             <MoodArcDeck
               config={config}
               presets={presets}
@@ -476,7 +476,7 @@ export function ConsoleShell({
             />
           </div>
 
-          <div className={`${mobileTab === 'pool' ? 'block' : 'hidden'} lg:col-span-4 lg:block`}>
+          <div className={`${mobileTab === 'pool' ? 'block' : 'hidden'} min-w-0 lg:col-span-4 lg:block`}>
             <TrackBrowser
               poolTracks={poolTracks}
               isAuthenticated={Boolean(userEmail)}
@@ -487,7 +487,7 @@ export function ConsoleShell({
             />
           </div>
 
-          <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} lg:col-span-4 lg:block`}>
+          <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-4 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
               selectedIndex={selectedQueueIndex}

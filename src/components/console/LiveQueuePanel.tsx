@@ -27,7 +27,7 @@ export function LiveQueuePanel({
     <section
       data-tour="explainable-queue"
       aria-label="Live Explainable Queue"
-      className={`flex flex-col gap-4 rounded-[2px] border bg-deck p-4 transition-colors ${
+      className={`flex w-full min-w-0 flex-col gap-4 rounded-[2px] border bg-deck p-3.5 sm:p-4 transition-colors ${
         highlighted ? 'border-accent' : 'border-border'
       }`}
     >
@@ -100,7 +100,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onMoveItem(index, index - 1);
                       }}
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-8 w-8 sm:h-10 sm:w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -112,7 +112,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onMoveItem(index, index + 1);
                       }}
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-8 w-8 sm:h-10 sm:w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -123,7 +123,7 @@ export function LiveQueuePanel({
                         event.stopPropagation();
                         onPlayQueueIndex(index);
                       }}
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent hover:border-accent"
+                      className="inline-flex h-8 w-8 sm:h-10 sm:w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent hover:border-accent"
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>

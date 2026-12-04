@@ -15,7 +15,7 @@ export default function GuidePage() {
     <div className="flex min-h-dvh flex-col bg-canvas text-text">
       <SiteHeader activePath="/guide" />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
+      <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
           <div>
             <p className="font-mono text-[11px] tracking-wider text-accent uppercase">
