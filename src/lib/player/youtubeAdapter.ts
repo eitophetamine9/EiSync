@@ -2,6 +2,15 @@ import type { PlaybackAdapter } from '@/types/player';
 import type { Track } from '@/types/track';
 import type { AdapterCallbacks } from './spotifyAdapter';
 
+const MAX_REASONABLE_DURATION_MS = 36_000_000;
+
+function sanitizeTimingMs(rawMs: number): number {
+  if (!Number.isFinite(rawMs) || rawMs <= 0 || rawMs > MAX_REASONABLE_DURATION_MS) {
+    return 0;
+  }
+  return Math.round(rawMs);
+}
+
 interface YTPlayerInstance {
   loadVideoById(videoId: string): void;
   playVideo(): void;
@@ -208,8 +217,8 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
         return;
       }
       if (this.player.getPlayerState() === 1) {
-        const positionMs = Math.round(this.player.getCurrentTime() * 1000);
-        const durationMs = Math.round(this.player.getDuration() * 1000);
+        const positionMs = sanitizeTimingMs(this.player.getCurrentTime() * 1000);
+        const durationMs = sanitizeTimingMs(this.player.getDuration() * 1000);
         this.callbacks.onProgress(positionMs, durationMs);
       }
     }, 400);
@@ -267,12 +276,12 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
       return null;
     }
     const state = this.player.getPlayerState();
-    const positionMs = Math.round(this.player.getCurrentTime() * 1000);
-    const durationMs = Math.round(this.player.getDuration() * 1000);
+    const positionMs = sanitizeTimingMs(this.player.getCurrentTime() * 1000);
+    const durationMs = sanitizeTimingMs(this.player.getDuration() * 1000);
     return {
       isPlaying: state === 1,
-      positionMs: Number.isFinite(positionMs) ? Math.max(0, positionMs) : 0,
-      durationMs: Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0,
+      positionMs,
+      durationMs,
       ended: state === 0,
     };
   }

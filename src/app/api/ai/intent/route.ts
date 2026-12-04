@@ -117,7 +117,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = (await request.json()) as IntentRequestBody;
+  let body: IntentRequestBody;
+  try {
+    body = (await request.json()) as IntentRequestBody;
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  }
   const rawPrompt = typeof body.prompt === 'string' ? body.prompt : '';
   const guard = sanitizeUserPrompt(rawPrompt, 400);
 
