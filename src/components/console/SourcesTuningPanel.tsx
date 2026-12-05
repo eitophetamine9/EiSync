@@ -1,15 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import { LyricsTelemetryPanel } from '@/components/console/LyricsTelemetryPanel';
 import { MoodArcDeck } from '@/components/console/MoodArcDeck';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
 import type { QueueConfig, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
 
-type PanelTab = 'sources' | 'tuning';
+type PanelTab = 'sources' | 'tuning' | 'lyrics';
 
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
+  currentTrack: Track | null;
   config: QueueConfig;
   presets: VibePreset[];
   activePresetId: string | null;
@@ -30,6 +32,7 @@ interface SourcesTuningPanelProps {
 
 export function SourcesTuningPanel({
   poolTracks,
+  currentTrack,
   config,
   presets,
   activePresetId,
@@ -80,6 +83,19 @@ export function SourcesTuningPanel({
           >
             Tuning
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'lyrics'}
+            onClick={() => setActiveTab('lyrics')}
+            className={`min-h-9 cursor-pointer rounded-[2px] border px-3 font-mono text-xs uppercase transition-colors ${
+              activeTab === 'lyrics'
+                ? 'border-accent bg-accent text-on-accent font-semibold'
+                : 'border-border bg-control text-muted hover:text-text'
+            }`}
+          >
+            Lyrics
+          </button>
         </div>
 
         <span className="font-mono text-[10px] text-cyan uppercase">
@@ -95,7 +111,7 @@ export function SourcesTuningPanel({
           onAddTracksToPool={onAddTracksToPool}
           onUpdateTrackMeta={onUpdateTrackMeta}
         />
-      ) : (
+      ) : activeTab === 'tuning' ? (
         <MoodArcDeck
           config={config}
           presets={presets}
@@ -105,6 +121,8 @@ export function SourcesTuningPanel({
           onSelectPreset={onSelectPreset}
           onSavePreset={onSavePreset}
         />
+      ) : (
+        <LyricsTelemetryPanel currentTrack={currentTrack} />
       )}
     </section>
   );

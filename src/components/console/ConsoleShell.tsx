@@ -625,6 +625,7 @@ export function ConsoleShell({
           <div className={`${mobileTab === 'sources' ? 'block' : 'hidden'} min-w-0 lg:col-span-5 lg:block`}>
             <SourcesTuningPanel
               poolTracks={poolTracks}
+              currentTrack={playerState.currentTrack}
               config={config}
               presets={presets}
               activePresetId={activePresetId}

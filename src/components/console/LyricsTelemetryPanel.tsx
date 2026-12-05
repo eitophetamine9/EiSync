@@ -1,0 +1,122 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { FileText } from 'lucide-react';
+import { SourceBadge } from '@/components/ui/SourceBadge';
+import type { Track } from '@/types/track';
+
+interface LyricsTelemetryPanelProps {
+  currentTrack: Track | null;
+}
+
+interface LyricsResponse {
+  plainLyrics?: string | null;
+  syncedLyrics?: string | null;
+}
+
+export function LyricsTelemetryPanel({ currentTrack }: LyricsTelemetryPanelProps) {
+  const [lyrics, setLyrics] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!currentTrack) {
+      setLyrics(null);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    const params = new URLSearchParams({
+      title: currentTrack.title,
+      artist: currentTrack.artist,
+    });
+
+    void fetch(`/api/tracks/lyrics?${params.toString()}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          return null;
+        }
+        return (await res.json()) as LyricsResponse;
+      })
+      .then((data) => {
+        if (!active) {
+          return;
+        }
+        const text = data?.plainLyrics?.trim() || null;
+        setLyrics(text);
+      })
+      .catch(() => {
+        if (active) {
+          setLyrics(null);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentTrack]);
+
+  if (!currentTrack) {
+    return (
+      <div className="rounded-[2px] border border-dashed border-border p-6 text-center text-xs text-muted">
+        Start playback on any track to inspect track telemetry and lyrics.
+      </div>
+    );
+  }
+
+  const energyPct =
+    currentTrack.energy !== null ? `${Math.round(currentTrack.energy * 100)}%` : '—';
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 rounded-[2px] border border-border bg-control p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-sm font-medium text-text">{currentTrack.title}</span>
+          <SourceBadge source={currentTrack.source} compact />
+        </div>
+        <p className="truncate text-xs text-muted">{currentTrack.artist}</p>
+        <div className="mt-1 flex flex-wrap gap-2 font-mono text-[11px] tabular-nums">
+          <span className="rounded-[2px] border border-border bg-deck px-2 py-0.5 text-cyan">
+            ENERGY {energyPct}
+          </span>
+          <span className="rounded-[2px] border border-border bg-deck px-2 py-0.5 text-accent">
+            BPM {currentTrack.bpm ?? '—'}
+          </span>
+          {currentTrack.moodTags.slice(0, 3).map((tag) => (
+            <span
+              key={tag}
+              className="rounded-[2px] border border-border bg-deck px-2 py-0.5 text-muted"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted uppercase">
+        <FileText className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+        <span>Lyrics</span>
+      </div>
+
+      <div
+        data-lenis-prevent
+        className="console-scroll max-h-96 overflow-y-auto rounded-[2px] border border-border bg-control/60 p-3 text-xs leading-relaxed whitespace-pre-wrap text-text"
+      >
+        {loading ? (
+          <span className="font-mono text-muted">Searching lyrics index...</span>
+        ) : lyrics ? (
+          lyrics
+        ) : (
+          <span className="text-muted">
+            No synced or plain lyrics found for this track (instrumental or unindexed upload).
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
