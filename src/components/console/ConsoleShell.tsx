@@ -346,7 +346,7 @@ export function ConsoleShell({
       for (const query of queries) {
         const encoded = encodeURIComponent(query);
         searchTasks.push(
-          fetch(`/api/youtube/search?q=${encoded}&limit=6`)
+          fetch(`/api/music/discover?q=${encoded}&limit=6`)
             .then(async (res) => {
               if (!res.ok) {
                 return [] as Track[];
