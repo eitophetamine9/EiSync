@@ -21,6 +21,7 @@ export interface IntentConfigResult {
   bpmCeiling: number;
   sessionArc: ArcMode;
   reasoning: string;
+  searchQueries: string[];
   provider: 'gemini' | 'heuristic';
 }
 

@@ -18,6 +18,26 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function buildHeuristicSearchQueries(prompt: string, moods: CoreMoodTag[]): string[] {
+  const cleaned = prompt
+    .replace(/\b(i want|give me|play|songs?|music|tracks?|playlist|vibes?|something|that feels?)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const queries: string[] = [];
+  if (cleaned.length >= 2) {
+    queries.push(`${cleaned} official audio`);
+    queries.push(`${cleaned} songs`);
+  }
+
+  const moodSeed = moods.slice(0, 2).join(' ').toLowerCase();
+  if (moodSeed) {
+    queries.push(`${moodSeed} music official audio`);
+  }
+
+  return Array.from(new Set(queries)).slice(0, 3);
+}
+
 export function inferIntentHeuristic(
   prompt: string,
   behaviorSignals: BehaviorSignal[] = [],
@@ -87,6 +107,7 @@ export function inferIntentHeuristic(
     bpmCeiling,
     sessionArc,
     reasoning: `Tuned ${moodList.join(' + ')} with ${sessionArc.replace('_', ' ')} energy around ${targetEnergy.toFixed(2)}.`,
+    searchQueries: buildHeuristicSearchQueries(prompt, moodList),
     provider: 'heuristic',
   };
 }

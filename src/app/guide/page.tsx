@@ -111,11 +111,24 @@ export default function GuidePage() {
               Native Spotify Web Playback SDK
             </h2>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              General visitors play every imported track through YouTube with zero Spotify OAuth
-              needed. If you have an allowlisted Spotify Premium account—or your own Spotify
-              Developer App Client ID—open the Spotify drawer in the Studio top bar to link native
-              playback and automatic cross-platform handoffs.
+              General visitors play tracks through YouTube for free with no login required. To
+              enable native Spotify playback and search alongside YouTube:
             </p>
+            <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-xs leading-relaxed text-muted sm:text-sm">
+              <li>
+                Ensure you have a <span className="text-text">Spotify Premium</span> account
+                (required by Spotify for browser Web Playback SDK streaming).
+              </li>
+              <li>
+                Open <span className="text-text">Sources &amp; Tuning → Sources</span> in the
+                Studio and click <span className="text-text">Connect Spotify</span>.
+              </li>
+              <li>
+                Optional (BYO Client ID): Create a free app in the Spotify Developer Dashboard, add{' '}
+                <code className="font-mono text-accent">/api/spotify/callback</code> as a Redirect
+                URI, paste your Client ID into Sources, and connect.
+              </li>
+            </ol>
           </article>
         </section>
       </main>
