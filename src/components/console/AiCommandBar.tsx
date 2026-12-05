@@ -12,7 +12,7 @@ interface AiCommandBarProps {
   lastIntentReasoning: string | null;
   lastIntentProvider: 'gemini' | 'heuristic' | null;
   highlighted?: boolean;
-  onApplyIntent: (intent: IntentConfigResult) => void;
+  onApplyIntent: (intent: IntentConfigResult) => Promise<void> | void;
   onSelectPreset: (preset: VibePreset) => void;
 }
 
@@ -50,7 +50,7 @@ export function AiCommandBar({
       });
       const contentType = res.headers.get('content-type') ?? '';
       if (!contentType.includes('application/json')) {
-        onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
+        await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
         return;
       }
       const data = (await res.json()) as IntentConfigResult & { error?: string };
@@ -59,12 +59,12 @@ export function AiCommandBar({
           setErrorMessage(data.error ?? 'Could not parse session intent.');
           return;
         }
-        onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
+        await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
         return;
       }
-      onApplyIntent(data);
+      await onApplyIntent(data);
     } catch {
-      onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
+      await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
     } finally {
       setLoading(false);
     }

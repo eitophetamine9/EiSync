@@ -8,6 +8,7 @@ describe('AI heuristic fallbacks', () => {
     expect(intent.moods).toContain('Focus');
     expect(intent.sessionArc).toBe('ramp_up');
     expect(intent.bpmFloor).toBeLessThan(intent.bpmCeiling);
+    expect(intent.searchQueries.length).toBeGreaterThan(0);
     expect(intent.provider).toBe('heuristic');
   });
 

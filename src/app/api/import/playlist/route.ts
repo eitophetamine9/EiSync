@@ -1,3 +1,4 @@
+import { checkBotId } from 'botid/server';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getCurrentUser, getGoogleAccessTokenForUser } from '@/lib/auth/session';
 import {
@@ -13,6 +14,13 @@ interface ImportPlaylistBody {
 }
 
 export async function POST(request: NextRequest) {
+  if (process.env.VERCEL === '1') {
+    const { isBot } = await checkBotId();
+    if (isBot) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
+  }
+
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Authentication required to import playlists' }, { status: 401 });

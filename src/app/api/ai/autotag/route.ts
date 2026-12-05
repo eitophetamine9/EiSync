@@ -1,4 +1,11 @@
-import { GoogleGenAI, Type, type Schema } from '@google/genai';
+import {
+  GoogleGenAI,
+  HarmBlockThreshold,
+  HarmCategory,
+  Type,
+  type Schema,
+} from '@google/genai';
+import { checkBotId } from 'botid/server';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   inferTrackAutotagHeuristic,
@@ -89,6 +96,13 @@ async function persistAutotagsToCache(
 }
 
 export async function POST(request: NextRequest) {
+  if (process.env.VERCEL === '1') {
+    const { isBot } = await checkBotId();
+    if (isBot) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
+  }
+
   const rate = checkAiRateLimit(getClientKey(request), 20, 60_000);
   if (!rate.allowed) {
     return NextResponse.json(
@@ -140,6 +154,24 @@ export async function POST(request: NextRequest) {
         systemInstruction: AUTOTAG_SYSTEM_INSTRUCTION,
         responseMimeType: 'application/json',
         responseSchema: AUTOTAG_SCHEMA,
+        safetySettings: [
+          {
+            category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+            threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+          },
+          {
+            category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+            threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+          },
+          {
+            category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+            threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+          },
+          {
+            category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+            threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+          },
+        ],
       },
     });
 
