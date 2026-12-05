@@ -233,7 +233,7 @@ export function ConsoleShell({
     setConfig(nextConfig);
   };
 
-  const handleApplyIntent = (intent: IntentConfigResult) => {
+  const handleApplyIntent = async (intent: IntentConfigResult) => {
     setActivePresetId(null);
     setLastIntentReasoning(intent.reasoning);
     setLastIntentProvider(intent.provider);
@@ -246,7 +246,74 @@ export function ConsoleShell({
       arcMode: intent.sessionArc,
     };
     setConfig(nextConfig);
-    rebuildQueue(nextConfig, poolTracks, behaviorSignals, unembeddableIds);
+
+    const queries = intent.searchQueries.slice(0, 3);
+    let nextPool = poolTracks;
+
+    if (queries.length > 0) {
+      const searchTasks: Array<Promise<Track[]>> = [];
+      for (const query of queries) {
+        const encoded = encodeURIComponent(query);
+        searchTasks.push(
+          fetch(`/api/youtube/search?q=${encoded}&limit=6`)
+            .then(async (res) => {
+              if (!res.ok) {
+                return [] as Track[];
+              }
+              const data = (await res.json()) as { tracks?: Track[] };
+              return Array.isArray(data.tracks) ? data.tracks : [];
+            })
+            .catch(() => [] as Track[]),
+        );
+        if (initialSpotifyConnected) {
+          searchTasks.push(
+            fetch(`/api/spotify/search?q=${encoded}&limit=6`)
+              .then(async (res) => {
+                if (!res.ok) {
+                  return [] as Track[];
+                }
+                const data = (await res.json()) as { tracks?: Track[] };
+                return Array.isArray(data.tracks) ? data.tracks : [];
+              })
+              .catch(() => [] as Track[]),
+          );
+        }
+      }
+
+      const batches = await Promise.all(searchTasks);
+      const midpointBpm = Math.round((intent.bpmFloor + intent.bpmCeiling) / 2);
+      const seen = new Set<string>();
+      const curated: Track[] = [];
+
+      for (const batch of batches) {
+        for (const track of batch) {
+          if (seen.has(track.id)) {
+            continue;
+          }
+          if (track.source === 'youtube' && unembeddableIds.has(track.sourceId)) {
+            continue;
+          }
+          seen.add(track.id);
+          curated.push({
+            ...track,
+            moodTags: track.moodTags.length > 0 ? track.moodTags : intent.moods,
+            energy: track.energy ?? intent.targetEnergy,
+            bpm: track.bpm ?? midpointBpm,
+          });
+        }
+      }
+
+      if (curated.length > 0) {
+        const starterIds = new Set(STARTER_TRACK_POOL.map((item) => item.id));
+        const customPool = poolTracks.filter(
+          (item) => !starterIds.has(item.id) && !seen.has(item.id),
+        );
+        nextPool = [...curated, ...customPool];
+        setPoolTracks(nextPool);
+      }
+    }
+
+    rebuildQueue(nextConfig, nextPool, behaviorSignals, unembeddableIds);
     const nextTopTrack = controllerRef.current?.getState().queue[0]?.track;
     if (nextTopTrack) {
       void controllerRef.current?.playTrack(nextTopTrack);
