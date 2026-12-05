@@ -636,6 +636,7 @@ export function ConsoleShell({
               poolTracks={poolTracks}
               currentTrack={playerState.currentTrack}
               config={config}
+              crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
               presets={presets}
               activePresetId={activePresetId}
               isAuthenticated={Boolean(userEmail)}
@@ -644,6 +645,7 @@ export function ConsoleShell({
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
               onConfigChange={handleConfigChange}
+              onCrossfadeChange={(seconds) => controllerRef.current?.setCrossfadeSeconds(seconds)}
               onSelectPreset={handleSelectPreset}
               onSavePreset={handleSavePreset}
             />

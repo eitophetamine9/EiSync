@@ -13,6 +13,7 @@ interface SourcesTuningPanelProps {
   poolTracks: Track[];
   currentTrack: Track | null;
   config: QueueConfig;
+  crossfadeSeconds: number;
   presets: VibePreset[];
   activePresetId: string | null;
   isAuthenticated: boolean;
@@ -26,6 +27,7 @@ interface SourcesTuningPanelProps {
     bpm: number | null,
   ) => Promise<void>;
   onConfigChange: (next: QueueConfig) => void;
+  onCrossfadeChange: (seconds: number) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
 }
@@ -34,6 +36,7 @@ export function SourcesTuningPanel({
   poolTracks,
   currentTrack,
   config,
+  crossfadeSeconds,
   presets,
   activePresetId,
   isAuthenticated,
@@ -42,6 +45,7 @@ export function SourcesTuningPanel({
   onAddTracksToPool,
   onUpdateTrackMeta,
   onConfigChange,
+  onCrossfadeChange,
   onSelectPreset,
   onSavePreset,
 }: SourcesTuningPanelProps) {
@@ -114,10 +118,12 @@ export function SourcesTuningPanel({
       ) : activeTab === 'tuning' ? (
         <MoodArcDeck
           config={config}
+          crossfadeSeconds={crossfadeSeconds}
           presets={presets}
           activePresetId={activePresetId}
           isAuthenticated={isAuthenticated}
           onConfigChange={onConfigChange}
+          onCrossfadeChange={onCrossfadeChange}
           onSelectPreset={onSelectPreset}
           onSavePreset={onSavePreset}
         />

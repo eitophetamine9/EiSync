@@ -14,10 +14,12 @@ import type { ArcMode, QueueConfig, VibePreset } from '@/types/queue';
 
 interface MoodArcDeckProps {
   config: QueueConfig;
+  crossfadeSeconds: number;
   presets: VibePreset[];
   activePresetId: string | null;
   isAuthenticated: boolean;
   onConfigChange: (next: QueueConfig) => void;
+  onCrossfadeChange: (seconds: number) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
 }
@@ -37,10 +39,12 @@ const ARC_MODES: Array<{
 
 export function MoodArcDeck({
   config,
+  crossfadeSeconds,
   presets,
   activePresetId,
   isAuthenticated,
   onConfigChange,
+  onCrossfadeChange,
   onSelectPreset,
   onSavePreset,
 }: MoodArcDeckProps) {
@@ -239,6 +243,17 @@ export function MoodArcDeck({
               value={config.cooldownTracks}
               displayValue={`${config.cooldownTracks} tracks`}
               onChange={(cooldownTracks) => onConfigChange({ ...config, cooldownTracks })}
+            />
+
+            <RangeSlider
+              id="crossfade-seconds"
+              label="Crossfade Transition"
+              min={0}
+              max={6}
+              step={1}
+              value={crossfadeSeconds}
+              displayValue={crossfadeSeconds === 0 ? 'Off' : `${crossfadeSeconds}s`}
+              onChange={onCrossfadeChange}
             />
           </div>
         ) : null}
