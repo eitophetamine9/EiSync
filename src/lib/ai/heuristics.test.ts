@@ -25,4 +25,18 @@ describe('AI heuristic fallbacks', () => {
     expect(tagged.energy).toBeLessThanOrEqual(1);
     expect(tagged.bpm).toBeGreaterThanOrEqual(60);
   });
+
+  it('steers energy and BPM relatively when sessionContext is provided', () => {
+    const faster = inferIntentHeuristic('make it faster', [], {
+      moods: ['Focus'],
+      targetEnergy: 0.4,
+      bpmFloor: 90,
+      bpmCeiling: 120,
+      arcMode: 'steady',
+    });
+
+    expect(faster.targetEnergy).toBeGreaterThan(0.4);
+    expect(faster.bpmFloor).toBeGreaterThan(90);
+    expect(faster.moods).toContain('Focus');
+  });
 });

@@ -1,4 +1,9 @@
-import type { ArcMode, BehaviorSignal, IntentConfigResult } from '@/types/queue';
+import type {
+  ArcMode,
+  BehaviorSignal,
+  IntentConfigResult,
+  IntentSessionContext,
+} from '@/types/queue';
 import { CORE_MOOD_TAGS, type CoreMoodTag } from '@/types/track';
 
 export interface AutotagCandidate {
@@ -41,6 +46,7 @@ function buildHeuristicSearchQueries(prompt: string, moods: CoreMoodTag[]): stri
 export function inferIntentHeuristic(
   prompt: string,
   behaviorSignals: BehaviorSignal[] = [],
+  sessionContext?: IntentSessionContext,
 ): IntentConfigResult {
   const lower = prompt.toLowerCase();
   const moods = new Set<CoreMoodTag>();
@@ -54,23 +60,48 @@ export function inferIntentHeuristic(
   if (/ambient|drone|space|pad|instrumental/.test(lower)) moods.add('Ambient');
   if (/drive|road|highway|cruise|car/.test(lower)) moods.add('Drive');
 
+  if (moods.size === 0 && sessionContext?.moods && sessionContext.moods.length > 0) {
+    for (const tag of sessionContext.moods) {
+      if ((CORE_MOOD_TAGS as readonly string[]).includes(tag)) {
+        moods.add(tag as CoreMoodTag);
+      }
+    }
+  }
+
   if (moods.size === 0) {
     moods.add('Focus');
     moods.add('Chill');
   }
 
-  let sessionArc: ArcMode = 'steady';
+  let sessionArc: ArcMode = sessionContext?.arcMode ?? 'steady';
   if (/build|ramp|warm up|start calm|escalate|gradually up/.test(lower)) {
     sessionArc = 'ramp_up';
   } else if (/cool|wind down|sleep|relax|slow down|taper/.test(lower)) {
     sessionArc = 'wind_down';
   }
 
-  let targetEnergy = 0.5;
-  let bpmFloor = 85;
-  let bpmCeiling = 132;
+  let targetEnergy = sessionContext?.targetEnergy ?? 0.5;
+  let bpmFloor = sessionContext?.bpmFloor ?? 85;
+  let bpmCeiling = sessionContext?.bpmCeiling ?? 132;
 
-  if (moods.has('Heavy') || moods.has('Upbeat')) {
+  const isRelativeFaster = /\b(faster|speed up|more energy|higher energy|pump|harder|boost)\b/.test(
+    lower,
+  );
+  const isRelativeSlower = /\b(slower|slow down|softer|less energy|lower energy|mellow)\b/.test(
+    lower,
+  );
+
+  if (sessionContext?.targetEnergy !== undefined && (isRelativeFaster || isRelativeSlower)) {
+    if (isRelativeFaster) {
+      targetEnergy = clamp(targetEnergy + 0.14, 0.15, 0.95);
+      bpmFloor = Math.min(160, bpmFloor + 12);
+      bpmCeiling = Math.min(190, bpmCeiling + 14);
+    } else {
+      targetEnergy = clamp(targetEnergy - 0.14, 0.12, 0.9);
+      bpmFloor = Math.max(55, bpmFloor - 12);
+      bpmCeiling = Math.max(bpmFloor + 15, bpmCeiling - 12);
+    }
+  } else if (moods.has('Heavy') || moods.has('Upbeat')) {
     targetEnergy = 0.78;
     bpmFloor = 115;
     bpmCeiling = 165;
@@ -82,6 +113,10 @@ export function inferIntentHeuristic(
     targetEnergy = 0.44;
     bpmFloor = 84;
     bpmCeiling = 126;
+  }
+
+  if (/no sad|no melanchol/.test(lower)) {
+    moods.delete('Melancholic');
   }
 
   if (/no heavy|soft|quiet|calm|gentle/.test(lower)) {

@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
     ? body.behaviorSignals.slice(-12)
     : [];
 
-  const fallback = inferIntentHeuristic(guard.sanitized, behaviorSignals);
+  const fallback = inferIntentHeuristic(guard.sanitized, behaviorSignals, body.sessionContext);
   const apiKey = process.env.GEMINI_API_KEY?.trim();
 
   if (!apiKey) {
