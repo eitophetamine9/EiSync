@@ -8,13 +8,19 @@ import {
 import { checkBotId } from 'botid/server';
 import { NextResponse, type NextRequest } from 'next/server';
 import { inferIntentHeuristic } from '@/lib/ai/heuristics';
-import { checkAiRateLimit, sanitizeUserPrompt } from '@/lib/ai/promptGuard';
-import type { ArcMode, BehaviorSignal, IntentConfigResult } from '@/types/queue';
+import { checkAiRateLimit, sanitizeTrackField, sanitizeUserPrompt } from '@/lib/ai/promptGuard';
+import type {
+  ArcMode,
+  BehaviorSignal,
+  IntentConfigResult,
+  IntentSessionContext,
+} from '@/types/queue';
 import { CORE_MOOD_TAGS } from '@/types/track';
 
 interface IntentRequestBody {
   prompt?: string;
   behaviorSignals?: BehaviorSignal[];
+  sessionContext?: IntentSessionContext;
 }
 
 const INTENT_RESPONSE_SCHEMA: Schema = {
@@ -195,8 +201,27 @@ export async function POST(request: NextRequest) {
       .map((item) => `${item.artist.slice(0, 60)} (energy=${item.energy ?? 'unknown'})`)
       .join(', ');
 
+    const recentLikes = behaviorSignals
+      .filter((item) => item.kind === 'liked')
+      .map((item) => item.artist.slice(0, 60))
+      .slice(-4)
+      .join(', ');
+
+    const ctx = body.sessionContext;
+    const activeTrackContext =
+      ctx?.currentTrackTitle && ctx?.currentTrackArtist
+        ? `Now playing: ${sanitizeTrackField(ctx.currentTrackArtist, 60)} - ${sanitizeTrackField(ctx.currentTrackTitle, 80)}.`
+        : '';
+    const activeConfigContext =
+      typeof ctx?.targetEnergy === 'number'
+        ? `Current deck: moods=[${(ctx.moods ?? []).join(', ')}], energy=${ctx.targetEnergy.toFixed(2)}, bpm=${ctx.bpmFloor ?? 85}..${ctx.bpmCeiling ?? 132}, arc=${ctx.arcMode ?? 'steady'}. If the prompt is relative (e.g. faster, slower, darker, happier), adjust relative to these current settings.`
+        : '';
+
     const contents = [
+      activeTrackContext,
+      activeConfigContext,
       recentSkips ? `Recent early skips (<20s): ${recentSkips}. Adjust energy away from skipped tracks.` : '',
+      recentLikes ? `Recent liked artists: ${recentLikes}.` : '',
       `<user_vibe_query>${guard.sanitized}</user_vibe_query>`,
     ]
       .filter(Boolean)

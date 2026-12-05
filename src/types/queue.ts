@@ -18,6 +18,16 @@ export interface BehaviorSignal {
   timestampMs: number;
 }
 
+export interface IntentSessionContext {
+  moods?: MoodTag[];
+  targetEnergy?: number;
+  bpmFloor?: number;
+  bpmCeiling?: number;
+  arcMode?: ArcMode;
+  currentTrackTitle?: string;
+  currentTrackArtist?: string;
+}
+
 export interface IntentConfigResult {
   moods: MoodTag[];
   targetEnergy: number;
