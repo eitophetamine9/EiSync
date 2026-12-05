@@ -181,4 +181,20 @@ describe('PlaybackController', () => {
     expect(controller.getState().currentTrack?.id).toBe('youtube:ytSecond');
     expect(controller.getState().isPlaying).toBe(true);
   });
+
+  it('auto-resolves Spotify track to YouTube fallback when Spotify is disconnected', async () => {
+    const resolveYouTubeMatch = vi.fn().mockResolvedValue('ytFallback99');
+    const controller = new PlaybackController({ resolveYouTubeMatch });
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const spotifyTrack = makeTrack('spotify', 'spNoLocalMatch');
+    await controller.playTrack(spotifyTrack);
+
+    expect(resolveYouTubeMatch).toHaveBeenCalledTimes(1);
+    expect(controller.getState().activeSource).toBe('youtube');
+    expect(controller.getState().currentTrack?.sourceId).toBe('ytFallback99');
+    expect(controller.getState().isPlaying).toBe(true);
+    expect(youtube.loadAndPlay).toHaveBeenCalledTimes(1);
+  });
 });
