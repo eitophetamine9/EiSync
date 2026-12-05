@@ -1,0 +1,167 @@
+import {
+  findCachedYouTubeMatchByTitleArtist,
+  readSearchCache,
+  writeSearchCache,
+} from '@/lib/providers/youtubeProvider';
+import type { Track } from '@/types/track';
+
+export interface ItunesSearchItem {
+  trackId?: number;
+  trackName?: string;
+  artistName?: string;
+  trackTimeMillis?: number;
+  artworkUrl100?: string;
+}
+
+export interface DeezerSearchItem {
+  id?: number;
+  title?: string;
+  duration?: number;
+  artist?: { name?: string };
+  album?: { cover_big?: string; cover_medium?: string };
+}
+
+export function cleanDiscoveryQuery(rawQuery: string): string {
+  return rawQuery
+    .replace(/\b(official\s+audio|official\s+video|lyric\s+video|music\s+video|topic|full\s+song|songs?)\b/gi, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
+export function normalizeItunesTrack(item: ItunesSearchItem): Track | null {
+  if (!item.trackId || !item.trackName || !item.artistName) {
+    return null;
+  }
+  const sourceId = `pending:itunes:${item.trackId}`;
+  const artwork = item.artworkUrl100
+    ? item.artworkUrl100.replace('100x100bb', '512x512bb')
+    : null;
+
+  return {
+    id: `youtube:${sourceId}`,
+    title: item.trackName.trim(),
+    artist: item.artistName.trim(),
+    durationMs:
+      typeof item.trackTimeMillis === 'number' && item.trackTimeMillis > 0
+        ? item.trackTimeMillis
+        : 210_000,
+    artworkUrl: artwork,
+    source: 'youtube',
+    sourceId,
+    youtubeVideoId: null,
+    isrc: null,
+    moodTags: [],
+    energy: null,
+    bpm: null,
+  };
+}
+
+export function normalizeDeezerTrack(item: DeezerSearchItem): Track | null {
+  if (!item.id || !item.title || !item.artist?.name) {
+    return null;
+  }
+  const sourceId = `pending:deezer:${item.id}`;
+  const artwork = item.album?.cover_big ?? item.album?.cover_medium ?? null;
+
+  return {
+    id: `youtube:${sourceId}`,
+    title: item.title.trim(),
+    artist: item.artist.name.trim(),
+    durationMs:
+      typeof item.duration === 'number' && item.duration > 0 ? item.duration * 1000 : 210_000,
+    artworkUrl: artwork,
+    source: 'youtube',
+    sourceId,
+    youtubeVideoId: null,
+    isrc: null,
+    moodTags: [],
+    energy: null,
+    bpm: null,
+  };
+}
+
+function trackDedupeKey(track: Track): string {
+  const title = track.title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 32);
+  const artist = track.artist.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
+  return `${artist}::${title}`;
+}
+
+export async function discoverTracksFree(query: string, limit = 12): Promise<Track[]> {
+  const cleaned = cleanDiscoveryQuery(query);
+  if (!cleaned) {
+    return [];
+  }
+
+  const safeLimit = Math.min(Math.max(1, limit), 20);
+  const cached = await readSearchCache('discover', cleaned);
+  if (cached.length >= Math.min(safeLimit, 5)) {
+    return cached.slice(0, safeLimit);
+  }
+
+  const perSource = Math.min(10, safeLimit);
+  const itunesUrl = `https://itunes.apple.com/search?media=music&entity=song&limit=${perSource}&term=${encodeURIComponent(cleaned)}`;
+  const deezerUrl = `https://api.deezer.com/search?limit=${perSource}&q=${encodeURIComponent(cleaned)}`;
+
+  const [itunesResult, deezerResult] = await Promise.all([
+    fetch(itunesUrl, { signal: AbortSignal.timeout(3500), cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) {
+          return [] as Track[];
+        }
+        const json = (await res.json()) as { results?: ItunesSearchItem[] };
+        return (json.results ?? [])
+          .map(normalizeItunesTrack)
+          .filter((item): item is Track => item !== null);
+      })
+      .catch(() => [] as Track[]),
+    fetch(deezerUrl, { signal: AbortSignal.timeout(3500), cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) {
+          return [] as Track[];
+        }
+        const json = (await res.json()) as { data?: DeezerSearchItem[] };
+        return (json.data ?? [])
+          .map(normalizeDeezerTrack)
+          .filter((item): item is Track => item !== null);
+      })
+      .catch(() => [] as Track[]),
+  ]);
+
+  const seen = new Set<string>();
+  const combined: Track[] = [];
+  for (const track of [...deezerResult, ...itunesResult]) {
+    const key = trackDedupeKey(track);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    combined.push(track);
+    if (combined.length >= safeLimit) {
+      break;
+    }
+  }
+
+  const enriched = await Promise.all(
+    combined.map(async (track) => {
+      const cachedYt = await findCachedYouTubeMatchByTitleArtist(track.title, track.artist);
+      if (!cachedYt) {
+        return track;
+      }
+      return {
+        ...track,
+        id: cachedYt.id,
+        sourceId: cachedYt.sourceId,
+        youtubeVideoId: cachedYt.sourceId,
+        artworkUrl: track.artworkUrl ?? cachedYt.artworkUrl,
+      };
+    }),
+  );
+
+  if (enriched.length > 0) {
+    await writeSearchCache('discover', cleaned, enriched);
+  }
+
+  return enriched;
+}
