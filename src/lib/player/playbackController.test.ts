@@ -197,4 +197,19 @@ describe('PlaybackController', () => {
     expect(controller.getState().isPlaying).toBe(true);
     expect(youtube.loadAndPlay).toHaveBeenCalledTimes(1);
   });
+
+  it('lazily resolves pending discovered catalog tracks to YouTube before playing', async () => {
+    const resolveYouTubeMatch = vi.fn().mockResolvedValue('ytLazyResolved1');
+    const controller = new PlaybackController({ resolveYouTubeMatch });
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const pendingTrack = makeTrack('youtube', 'pending:deezer:42');
+    await controller.playTrack(pendingTrack);
+
+    expect(resolveYouTubeMatch).toHaveBeenCalledTimes(1);
+    expect(controller.getState().currentTrack?.sourceId).toBe('ytLazyResolved1');
+    expect(controller.getState().isPlaying).toBe(true);
+    expect(youtube.loadAndPlay).toHaveBeenCalledTimes(1);
+  });
 });
