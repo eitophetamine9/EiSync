@@ -1,27 +1,34 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ListMusic, Play, RotateCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, ListMusic, Play, RotateCw, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
-import type { QueuedTrack } from '@/types/queue';
+import type { BehaviorSignalKind, QueuedTrack } from '@/types/queue';
+import type { Track } from '@/types/track';
 
 interface LiveQueuePanelProps {
   queue: QueuedTrack[];
   selectedIndex: number;
   highlighted?: boolean;
+  likedTrackIds?: ReadonlySet<string>;
+  dislikedTrackIds?: ReadonlySet<string>;
   onSelectIndex: (index: number) => void;
   onPlayQueueIndex: (index: number) => void;
   onMoveItem: (fromIndex: number, toIndex: number) => void;
   onRerollQueue: () => void;
+  onSignalTrack?: (track: Track, kind: BehaviorSignalKind) => void;
 }
 
 export function LiveQueuePanel({
   queue,
   selectedIndex,
   highlighted = false,
+  likedTrackIds,
+  dislikedTrackIds,
   onSelectIndex,
   onPlayQueueIndex,
   onMoveItem,
   onRerollQueue,
+  onSignalTrack,
 }: LiveQueuePanelProps) {
   return (
     <section
@@ -95,6 +102,40 @@ export function LiveQueuePanel({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
+                    {onSignalTrack ? (
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`Like ${item.track.title}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onSignalTrack(item.track, 'liked');
+                          }}
+                          className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
+                            likedTrackIds?.has(item.track.id)
+                              ? 'border-cyan text-cyan'
+                              : 'text-muted hover:text-text'
+                          }`}
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Dislike ${item.track.title}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onSignalTrack(item.track, 'disliked');
+                          }}
+                          className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
+                            dislikedTrackIds?.has(item.track.id)
+                              ? 'border-accent text-accent'
+                              : 'text-muted hover:text-text'
+                          }`}
+                        >
+                          <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </>
+                    ) : null}
                     <button
                       type="button"
                       aria-label={`Move ${item.track.title} up`}

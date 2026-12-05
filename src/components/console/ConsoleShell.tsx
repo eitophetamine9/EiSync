@@ -101,19 +101,56 @@ export function ConsoleShell({
   const controllerRef = useRef<PlaybackController | null>(null);
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const recordBehaviorSignal = useCallback((track: Track, kind: BehaviorSignalKind) => {
-    setBehaviorSignals((prev) => [
-      ...prev.slice(-19),
-      {
-        trackId: track.id,
-        artist: track.artist,
-        moodTags: track.moodTags,
-        energy: track.energy,
-        kind,
-        timestampMs: Date.now(),
-      },
-    ]);
-  }, []);
+  const recordBehaviorSignal = useCallback(
+    (track: Track, kind: BehaviorSignalKind) => {
+      setBehaviorSignals((prev) => [
+        ...prev.slice(-39),
+        {
+          trackId: track.id,
+          artist: track.artist,
+          moodTags: track.moodTags,
+          energy: track.energy,
+          kind,
+          timestampMs: Date.now(),
+        },
+      ]);
+      if (userEmail) {
+        void fetch('/api/signals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            trackId: track.id,
+            artist: track.artist,
+            kind,
+            energy: track.energy,
+            moodTags: track.moodTags,
+          }),
+        }).catch(() => undefined);
+      }
+    },
+    [userEmail],
+  );
+
+  useEffect(() => {
+    if (!userEmail) {
+      return;
+    }
+    let active = true;
+    void fetch('/api/signals')
+      .then(async (res) => {
+        if (!res.ok) {
+          return;
+        }
+        const data = (await res.json()) as { signals?: BehaviorSignal[] };
+        if (active && Array.isArray(data.signals) && data.signals.length > 0) {
+          setBehaviorSignals(data.signals.slice(-40));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [userEmail]);
 
   useEffect(() => {
     const controller = new PlaybackController();
@@ -520,6 +557,22 @@ export function ConsoleShell({
     controllerRef.current?.setProviderStatus('spotify', 'disconnected');
   };
 
+  const likedTrackIds = useMemo(
+    () =>
+      new Set(
+        behaviorSignals.filter((item) => item.kind === 'liked').map((item) => item.trackId),
+      ),
+    [behaviorSignals],
+  );
+
+  const dislikedTrackIds = useMemo(
+    () =>
+      new Set(
+        behaviorSignals.filter((item) => item.kind === 'disliked').map((item) => item.trackId),
+      ),
+    [behaviorSignals],
+  );
+
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
   return (
@@ -559,10 +612,13 @@ export function ConsoleShell({
               queue={playerState.queue}
               selectedIndex={selectedQueueIndex}
               highlighted={activeTourStepId === 'explainable-queue'}
+              likedTrackIds={likedTrackIds}
+              dislikedTrackIds={dislikedTrackIds}
               onSelectIndex={setSelectedQueueIndex}
               onPlayQueueIndex={handlePlayQueueIndex}
               onMoveItem={handleMoveQueueItem}
               onRerollQueue={handleRerollQueue}
+              onSignalTrack={recordBehaviorSignal}
             />
           </div>
 
