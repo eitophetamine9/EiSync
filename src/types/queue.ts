@@ -2,7 +2,12 @@ import type { MoodTag, Track } from './track';
 
 export type ArcMode = 'steady' | 'ramp_up' | 'wind_down';
 
-export type BehaviorSignalKind = 'skipped_early' | 'completed' | 'replayed';
+export type BehaviorSignalKind =
+  | 'skipped_early'
+  | 'completed'
+  | 'replayed'
+  | 'liked'
+  | 'disliked';
 
 export interface BehaviorSignal {
   trackId: string;
@@ -11,6 +16,16 @@ export interface BehaviorSignal {
   energy: number | null;
   kind: BehaviorSignalKind;
   timestampMs: number;
+}
+
+export interface IntentSessionContext {
+  moods?: MoodTag[];
+  targetEnergy?: number;
+  bpmFloor?: number;
+  bpmCeiling?: number;
+  arcMode?: ArcMode;
+  currentTrackTitle?: string;
+  currentTrackArtist?: string;
 }
 
 export interface IntentConfigResult {

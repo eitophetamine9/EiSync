@@ -15,6 +15,7 @@ export interface UnifiedPlayerState {
   activeSource: TrackSource | null;
   providerStatus: Record<TrackSource, ProviderConnectionStatus>;
   errorMessage: string | null;
+  crossfadeSeconds?: number;
 }
 
 export interface AdapterSyncSnapshot {
@@ -33,5 +34,6 @@ export interface PlaybackAdapter {
   syncState?(): Promise<AdapterSyncSnapshot | null>;
   seek(positionMs: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
+  rampVolume?(targetPercent: number, durationMs: number): Promise<void>;
   destroy(): void;
 }

@@ -104,6 +104,20 @@ function scoreBehaviorAdjustment(
       ) {
         delta -= 0.14;
       }
+    } else if (signal.kind === 'liked') {
+      if (signal.trackId === candidate.id) {
+        delta += 0.18;
+        positiveBoost = true;
+      } else if (candidateArtist && normalizeArtist(signal.artist) === candidateArtist) {
+        delta += 0.08;
+        positiveBoost = true;
+      }
+    } else if (signal.kind === 'disliked') {
+      if (signal.trackId === candidate.id) {
+        delta -= 0.65;
+      } else if (candidateArtist && normalizeArtist(signal.artist) === candidateArtist) {
+        delta -= 0.25;
+      }
     } else if (signal.kind === 'completed' || signal.kind === 'replayed') {
       const overlap = signal.moodTags.filter((mood) =>
         candidateMoods.has(normalizeTag(mood)),
@@ -116,8 +130,8 @@ function scoreBehaviorAdjustment(
   }
 
   return {
-    delta: clamp(delta, -0.5, 0.16),
-    label: positiveBoost && delta > 0.04 ? 'Flow affinity' : null,
+    delta: clamp(delta, -0.75, 0.24),
+    label: positiveBoost && delta > 0.04 ? 'Taste affinity' : null,
   };
 }
 

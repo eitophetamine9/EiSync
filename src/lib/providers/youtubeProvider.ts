@@ -265,3 +265,39 @@ export async function searchYouTubeTracksWithCache(
     cachedCount: 0,
   };
 }
+
+export async function queryCachedTracksByMoodAndBpm(
+  moods: string[],
+  minBpm: number,
+  maxBpm: number,
+  excludeTrackIds: string[] = [],
+  limit = 6,
+): Promise<Track[]> {
+  if (!isDatabaseConfigured()) {
+    return [];
+  }
+
+  const safeLimit = Math.min(Math.max(1, limit), 15);
+  try {
+    const rows = await queryDb<CachedTrackRow>(
+      `SELECT source, source_id, youtube_video_id, title, artist, duration_ms,
+              artwork_url, isrc, mood_tags, energy, bpm
+       FROM public.tracks_cache
+       WHERE source = 'youtube'
+         AND expires_at > now()
+         AND ($1::text[] = '{}' OR mood_tags && $1::text[])
+         AND (bpm IS NULL OR (bpm >= $2 AND bpm <= $3))
+       ORDER BY cached_at DESC
+       LIMIT $4`,
+      [moods, Math.round(minBpm), Math.round(maxBpm), safeLimit * 2],
+    );
+
+    const excluded = new Set(excludeTrackIds);
+    return rows
+      .map(mapCachedRowToTrack)
+      .filter((track) => !excluded.has(track.id))
+      .slice(0, safeLimit);
+  } catch {
+    return [];
+  }
+}

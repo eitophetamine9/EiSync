@@ -69,13 +69,15 @@ export default function GuidePage() {
             </h2>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               Type a session prompt in the AI Command Bar such as &ldquo;2am coding in the rain,
-              start calm and build focus&rdquo;. EiSync translates your prompt into moods, BPM
-              bounds, and an energy arc.
+              start calm and build focus&rdquo;, or steer live playback with follow-ups like
+              &ldquo;faster&rdquo; or &ldquo;more 90s R&amp;B&rdquo;. EiSync dynamically curates
+              matching tracks and switches the deck immediately.
             </p>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Skipping a track under 20 seconds signals an early skip: the queue engine penalizes
-              that artist and nudges target energy away from the skipped bracket without touching a
-              single slider. Open Fine-Tune Parameters whenever you want manual fader control.
+              Like or dislike tracks directly in the queue, inspect live Lyrics &amp; Telemetry in
+              the side panel, and enable 0–6s Crossfade transitions inside Fine-Tune Parameters.
+              Skipping under 20s automatically nudges energy away from skipped styles, and signed-in
+              taste signals persist across sessions.
             </p>
           </article>
 

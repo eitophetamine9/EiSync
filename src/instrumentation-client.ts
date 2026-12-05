@@ -4,5 +4,6 @@ initBotId({
   protect: [
     { path: '/api/ai/*', method: 'POST' },
     { path: '/api/import/*', method: 'POST' },
+    { path: '/api/youtube/prefetch', method: 'POST' },
   ],
 });

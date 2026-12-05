@@ -1,16 +1,19 @@
 'use client';
 
 import { useState } from 'react';
+import { LyricsTelemetryPanel } from '@/components/console/LyricsTelemetryPanel';
 import { MoodArcDeck } from '@/components/console/MoodArcDeck';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
 import type { QueueConfig, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
 
-type PanelTab = 'sources' | 'tuning';
+type PanelTab = 'sources' | 'tuning' | 'lyrics';
 
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
+  currentTrack: Track | null;
   config: QueueConfig;
+  crossfadeSeconds: number;
   presets: VibePreset[];
   activePresetId: string | null;
   isAuthenticated: boolean;
@@ -24,13 +27,16 @@ interface SourcesTuningPanelProps {
     bpm: number | null,
   ) => Promise<void>;
   onConfigChange: (next: QueueConfig) => void;
+  onCrossfadeChange: (seconds: number) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
 }
 
 export function SourcesTuningPanel({
   poolTracks,
+  currentTrack,
   config,
+  crossfadeSeconds,
   presets,
   activePresetId,
   isAuthenticated,
@@ -39,6 +45,7 @@ export function SourcesTuningPanel({
   onAddTracksToPool,
   onUpdateTrackMeta,
   onConfigChange,
+  onCrossfadeChange,
   onSelectPreset,
   onSavePreset,
 }: SourcesTuningPanelProps) {
@@ -80,6 +87,19 @@ export function SourcesTuningPanel({
           >
             Tuning
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'lyrics'}
+            onClick={() => setActiveTab('lyrics')}
+            className={`min-h-9 cursor-pointer rounded-[2px] border px-3 font-mono text-xs uppercase transition-colors ${
+              activeTab === 'lyrics'
+                ? 'border-accent bg-accent text-on-accent font-semibold'
+                : 'border-border bg-control text-muted hover:text-text'
+            }`}
+          >
+            Lyrics
+          </button>
         </div>
 
         <span className="font-mono text-[10px] text-cyan uppercase">
@@ -95,16 +115,20 @@ export function SourcesTuningPanel({
           onAddTracksToPool={onAddTracksToPool}
           onUpdateTrackMeta={onUpdateTrackMeta}
         />
-      ) : (
+      ) : activeTab === 'tuning' ? (
         <MoodArcDeck
           config={config}
+          crossfadeSeconds={crossfadeSeconds}
           presets={presets}
           activePresetId={activePresetId}
           isAuthenticated={isAuthenticated}
           onConfigChange={onConfigChange}
+          onCrossfadeChange={onCrossfadeChange}
           onSelectPreset={onSelectPreset}
           onSavePreset={onSavePreset}
         />
+      ) : (
+        <LyricsTelemetryPanel currentTrack={currentTrack} />
       )}
     </section>
   );

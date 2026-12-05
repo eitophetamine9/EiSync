@@ -195,4 +195,50 @@ describe('buildDynamicQueue', () => {
 
     expect(queue.map((item) => item.track.id)).toEqual(['youtube:valid']);
   });
+
+  it('boosts liked tracks and deprioritizes disliked tracks', () => {
+    const likedTrack = makeTrack({
+      id: 'youtube:liked1',
+      artist: 'Artist Alpha',
+      moodTags: ['Late-Night'],
+    });
+    const dislikedTrack = makeTrack({
+      id: 'youtube:disliked1',
+      artist: 'Artist Beta',
+      moodTags: ['Late-Night'],
+    });
+    const neutralTrack = makeTrack({
+      id: 'youtube:neutral1',
+      artist: 'Artist Gamma',
+      moodTags: ['Late-Night'],
+    });
+
+    const signals: BehaviorSignal[] = [
+      {
+        trackId: likedTrack.id,
+        artist: likedTrack.artist,
+        moodTags: likedTrack.moodTags,
+        energy: 0.5,
+        kind: 'liked',
+        timestampMs: Date.now() - 1000,
+      },
+      {
+        trackId: dislikedTrack.id,
+        artist: dislikedTrack.artist,
+        moodTags: dislikedTrack.moodTags,
+        energy: 0.5,
+        kind: 'disliked',
+        timestampMs: Date.now() - 500,
+      },
+    ];
+
+    const queue = buildDynamicQueue({
+      candidates: [dislikedTrack, neutralTrack, likedTrack],
+      config: baseConfig,
+      behaviorSignals: signals,
+    });
+
+    expect(queue[0]?.track.id).toBe('youtube:liked1');
+    expect(queue[queue.length - 1]?.track.id).toBe('youtube:disliked1');
+  });
 });

@@ -24,7 +24,15 @@ export const INITIAL_PLAYER_STATE: UnifiedPlayerState = {
     youtube: 'ready',
   },
   errorMessage: null,
+  crossfadeSeconds: 0,
 };
+
+export interface PlaybackControllerOptions {
+  resolveYouTubeMatch?: (
+    track: Track,
+    excludedIds: ReadonlySet<string>,
+  ) => Promise<string | null>;
+}
 
 export class PlaybackController {
   private state: UnifiedPlayerState = { ...INITIAL_PLAYER_STATE };
@@ -32,12 +40,49 @@ export class PlaybackController {
   private readonly listeners = new Set<Listener>();
   private readonly unembeddableIds = new Set<string>();
   private readonly unembeddableListeners = new Set<UnembeddableListener>();
+  private readonly resolvedYouTubeIds = new Map<string, string>();
+  private readonly resolveYouTubeMatchFn: (
+    track: Track,
+    excludedIds: ReadonlySet<string>,
+  ) => Promise<string | null>;
   private lastMediaTrackId: string | null = null;
   private pendingTrackEndAdvance = false;
+  private crossfadeTriggeredForTrackId: string | null = null;
   private visibilityListener: (() => void) | null = null;
 
-  constructor() {
+  constructor(options?: PlaybackControllerOptions) {
+    this.resolveYouTubeMatchFn = options?.resolveYouTubeMatch ?? PlaybackController.defaultResolveYouTube;
     this.attachBrowserIntegrations();
+  }
+
+  private static async defaultResolveYouTube(
+    track: Track,
+    excludedIds: ReadonlySet<string>,
+  ): Promise<string | null> {
+    if (typeof fetch !== 'function') {
+      return null;
+    }
+    try {
+      const res = await fetch('/api/tracks/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceId: track.sourceId,
+          title: track.title,
+          artist: track.artist,
+          excludeIds: Array.from(excludedIds),
+        }),
+      });
+      if (!res.ok) {
+        return null;
+      }
+      const data = (await res.json()) as { youtubeVideoId?: string | null };
+      return typeof data.youtubeVideoId === 'string' && data.youtubeVideoId.length > 0
+        ? data.youtubeVideoId
+        : null;
+    } catch {
+      return null;
+    }
   }
 
   private attachBrowserIntegrations(): void {
@@ -193,10 +238,47 @@ export class PlaybackController {
     this.setState({ queue });
   }
 
+  setCrossfadeSeconds(seconds: number): void {
+    const clamped = Math.min(6, Math.max(0, Math.round(seconds)));
+    this.setState({ crossfadeSeconds: clamped });
+  }
+
   updateProgress(progressMs: number, durationMs?: number): void {
+    const nextDuration =
+      durationMs && durationMs > 0 ? durationMs : this.state.durationMs;
     this.setState({
       progressMs: Math.max(0, progressMs),
-      durationMs: durationMs && durationMs > 0 ? durationMs : this.state.durationMs,
+      durationMs: nextDuration,
+    });
+
+    const crossfadeMs = (this.state.crossfadeSeconds ?? 0) * 1000;
+    const activeTrack = this.state.currentTrack;
+    if (
+      crossfadeMs > 0 &&
+      activeTrack &&
+      nextDuration > 15_000 &&
+      progressMs >= nextDuration - crossfadeMs &&
+      this.crossfadeTriggeredForTrackId !== activeTrack.id &&
+      this.state.queue.length > 0
+    ) {
+      this.crossfadeTriggeredForTrackId = activeTrack.id;
+      void this.performCrossfadeAdvance(crossfadeMs);
+    }
+  }
+
+  private async performCrossfadeAdvance(crossfadeMs: number): Promise<void> {
+    const activeSource = this.state.activeSource;
+    const activeAdapter = activeSource ? this.adapters.get(activeSource) : null;
+    if (activeAdapter?.rampVolume) {
+      await activeAdapter.rampVolume(0.05, Math.round(crossfadeMs * 0.5)).catch(() => undefined);
+    }
+    const nextTrack = this.state.queue[0]?.track;
+    if (!nextTrack) {
+      return;
+    }
+    await this.playTrack(nextTrack, {
+      pushCurrentToHistory: true,
+      fadeInMs: Math.round(crossfadeMs * 0.5),
     });
   }
 
@@ -236,9 +318,10 @@ export class PlaybackController {
 
   async playTrack(
     track: Track,
-    options?: { pushCurrentToHistory?: boolean; statusNotice?: string | null },
+    options?: { pushCurrentToHistory?: boolean; statusNotice?: string | null; fadeInMs?: number },
   ): Promise<void> {
     this.pendingTrackEndAdvance = false;
+    this.crossfadeTriggeredForTrackId = null;
 
     if (track.source === 'youtube' && this.unembeddableIds.has(track.sourceId)) {
       await this.handleEmbedBlocked(track.sourceId);
@@ -246,16 +329,29 @@ export class PlaybackController {
     }
 
     if (track.source === 'spotify' && this.state.providerStatus.spotify !== 'ready') {
-      if (track.youtubeVideoId && !this.unembeddableIds.has(track.youtubeVideoId)) {
+      const cachedMatch = this.resolvedYouTubeIds.get(track.sourceId);
+      const directMatch =
+        track.youtubeVideoId && !this.unembeddableIds.has(track.youtubeVideoId)
+          ? track.youtubeVideoId
+          : cachedMatch && !this.unembeddableIds.has(cachedMatch)
+            ? cachedMatch
+            : await this.resolveYouTubeMatchFn(track, this.unembeddableIds);
+
+      if (directMatch && !this.unembeddableIds.has(directMatch)) {
+        this.resolvedYouTubeIds.set(track.sourceId, directMatch);
         await this.playTrack(
           {
             ...track,
-            id: `youtube:${track.youtubeVideoId}`,
+            id: `youtube:${directMatch}`,
             source: 'youtube',
-            sourceId: track.youtubeVideoId,
+            sourceId: directMatch,
+            youtubeVideoId: directMatch,
             spotifySourceId: track.sourceId,
           },
-          options,
+          {
+            ...options,
+            statusNotice: options?.statusNotice ?? 'Spotify disconnected — playing YouTube match',
+          },
         );
         return;
       }
@@ -310,8 +406,14 @@ export class PlaybackController {
     }
 
     try {
-      void adapter.setVolume(this.state.volume).catch(() => undefined);
-      await adapter.loadAndPlay(track);
+      if (options?.fadeInMs && options.fadeInMs > 0 && adapter.rampVolume) {
+        void adapter.setVolume(0.06).catch(() => undefined);
+        await adapter.loadAndPlay(track);
+        void adapter.rampVolume(this.state.volume, options.fadeInMs).catch(() => undefined);
+      } else {
+        void adapter.setVolume(this.state.volume).catch(() => undefined);
+        await adapter.loadAndPlay(track);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Playback start failed';
       this.setState({
