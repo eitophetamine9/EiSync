@@ -26,18 +26,61 @@ export const INITIAL_PLAYER_STATE: UnifiedPlayerState = {
   errorMessage: null,
 };
 
+export interface PlaybackControllerOptions {
+  resolveYouTubeMatch?: (
+    track: Track,
+    excludedIds: ReadonlySet<string>,
+  ) => Promise<string | null>;
+}
+
 export class PlaybackController {
   private state: UnifiedPlayerState = { ...INITIAL_PLAYER_STATE };
   private readonly adapters = new Map<TrackSource, PlaybackAdapter>();
   private readonly listeners = new Set<Listener>();
   private readonly unembeddableIds = new Set<string>();
   private readonly unembeddableListeners = new Set<UnembeddableListener>();
+  private readonly resolvedYouTubeIds = new Map<string, string>();
+  private readonly resolveYouTubeMatchFn: (
+    track: Track,
+    excludedIds: ReadonlySet<string>,
+  ) => Promise<string | null>;
   private lastMediaTrackId: string | null = null;
   private pendingTrackEndAdvance = false;
   private visibilityListener: (() => void) | null = null;
 
-  constructor() {
+  constructor(options?: PlaybackControllerOptions) {
+    this.resolveYouTubeMatchFn = options?.resolveYouTubeMatch ?? PlaybackController.defaultResolveYouTube;
     this.attachBrowserIntegrations();
+  }
+
+  private static async defaultResolveYouTube(
+    track: Track,
+    excludedIds: ReadonlySet<string>,
+  ): Promise<string | null> {
+    if (typeof fetch !== 'function') {
+      return null;
+    }
+    try {
+      const res = await fetch('/api/tracks/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceId: track.sourceId,
+          title: track.title,
+          artist: track.artist,
+          excludeIds: Array.from(excludedIds),
+        }),
+      });
+      if (!res.ok) {
+        return null;
+      }
+      const data = (await res.json()) as { youtubeVideoId?: string | null };
+      return typeof data.youtubeVideoId === 'string' && data.youtubeVideoId.length > 0
+        ? data.youtubeVideoId
+        : null;
+    } catch {
+      return null;
+    }
   }
 
   private attachBrowserIntegrations(): void {
@@ -246,16 +289,29 @@ export class PlaybackController {
     }
 
     if (track.source === 'spotify' && this.state.providerStatus.spotify !== 'ready') {
-      if (track.youtubeVideoId && !this.unembeddableIds.has(track.youtubeVideoId)) {
+      const cachedMatch = this.resolvedYouTubeIds.get(track.sourceId);
+      const directMatch =
+        track.youtubeVideoId && !this.unembeddableIds.has(track.youtubeVideoId)
+          ? track.youtubeVideoId
+          : cachedMatch && !this.unembeddableIds.has(cachedMatch)
+            ? cachedMatch
+            : await this.resolveYouTubeMatchFn(track, this.unembeddableIds);
+
+      if (directMatch && !this.unembeddableIds.has(directMatch)) {
+        this.resolvedYouTubeIds.set(track.sourceId, directMatch);
         await this.playTrack(
           {
             ...track,
-            id: `youtube:${track.youtubeVideoId}`,
+            id: `youtube:${directMatch}`,
             source: 'youtube',
-            sourceId: track.youtubeVideoId,
+            sourceId: directMatch,
+            youtubeVideoId: directMatch,
             spotifySourceId: track.sourceId,
           },
-          options,
+          {
+            ...options,
+            statusNotice: options?.statusNotice ?? 'Spotify disconnected — playing YouTube match',
+          },
         );
         return;
       }
