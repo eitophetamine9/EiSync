@@ -1,6 +1,96 @@
+import { createHash } from 'node:crypto';
 import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 import { buildCanonicalTrackId, parseIsoDurationToMs } from '@/lib/providers/types';
 import type { Track, TrackSearchResult } from '@/types/track';
+
+function buildQueryCacheKey(provider: 'youtube' | 'discover', query: string): string {
+  const normalized = query.trim().toLowerCase().replace(/\s+/g, ' ');
+  return createHash('sha256').update(`${provider}:${normalized}`).digest('hex');
+}
+
+export async function readSearchCache(
+  provider: 'youtube' | 'discover',
+  query: string,
+): Promise<Track[]> {
+  if (!isDatabaseConfigured() || !query.trim()) {
+    return [];
+  }
+  try {
+    const key = buildQueryCacheKey(provider, query);
+    const rows = await queryDb<{ tracks_json: Track[] | null }>(
+      `SELECT tracks_json
+       FROM public.search_cache
+       WHERE query_hash = $1 AND expires_at > now()
+       LIMIT 1`,
+      [key],
+    );
+    const list = rows[0]?.tracks_json;
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function writeSearchCache(
+  provider: 'youtube' | 'discover',
+  query: string,
+  tracks: Track[],
+): Promise<void> {
+  if (!isDatabaseConfigured() || !query.trim() || tracks.length === 0) {
+    return;
+  }
+  try {
+    const key = buildQueryCacheKey(provider, query);
+    const trimmed = query.trim().slice(0, 300);
+    await queryDb(
+      `INSERT INTO public.search_cache (query_hash, provider, query_text, tracks_json, cached_at, expires_at)
+       VALUES ($1, $2, $3, $4::jsonb, now(), now() + INTERVAL '7 days')
+       ON CONFLICT (query_hash)
+       DO UPDATE SET
+         tracks_json = EXCLUDED.tracks_json,
+         cached_at = now(),
+         expires_at = EXCLUDED.expires_at`,
+      [key, provider, trimmed, JSON.stringify(tracks.slice(0, 20))],
+    );
+  } catch {
+    return;
+  }
+}
+
+export async function findCachedYouTubeMatchByTitleArtist(
+  title: string,
+  artist: string,
+  excludedIds: ReadonlySet<string> = new Set(),
+): Promise<Track | null> {
+  if (!isDatabaseConfigured() || !title.trim()) {
+    return null;
+  }
+  try {
+    const titlePattern = `%${title.replace(/[%_]/g, '').trim().slice(0, 80)}%`;
+    const artistPattern = `%${artist.replace(/[%_]/g, '').trim().slice(0, 60)}%`;
+    const rows = await queryDb<CachedTrackRow>(
+      `SELECT source, source_id, youtube_video_id, title, artist, duration_ms,
+              artwork_url, isrc, mood_tags, energy, bpm
+       FROM public.tracks_cache
+       WHERE source = 'youtube'
+         AND expires_at > now()
+         AND title ILIKE $1
+         AND ($2 = '%%' OR artist ILIKE $2 OR title ILIKE $2)
+       ORDER BY cached_at DESC
+       LIMIT 5`,
+      [titlePattern, artistPattern],
+    );
+    for (const row of rows) {
+      const mapped = mapCachedRowToTrack(row);
+      if (!excludedIds.has(mapped.sourceId)) {
+        return mapped;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 interface YouTubeSearchItem {
   id?: { videoId?: string };
@@ -207,6 +297,15 @@ export async function searchYouTubeTracksWithCache(
   limit = 10,
 ): Promise<TrackSearchResult> {
   const safeLimit = Math.min(Math.max(1, limit), 20);
+  const queryCached = await readSearchCache('youtube', query);
+  if (queryCached.length >= Math.min(safeLimit, 4)) {
+    return {
+      tracks: queryCached.slice(0, safeLimit),
+      source: 'youtube',
+      cachedCount: queryCached.length,
+    };
+  }
+
   const cached = await readCachedYouTubeTracks(query, safeLimit);
   if (cached.length >= Math.min(safeLimit, 5)) {
     return {
@@ -257,7 +356,10 @@ export async function searchYouTubeTracksWithCache(
   }
 
   const freshTracks = await fetchYouTubeVideosByIds(videoIds);
-  await upsertTracksCache(freshTracks);
+  await Promise.all([
+    upsertTracksCache(freshTracks),
+    writeSearchCache('youtube', query, freshTracks),
+  ]);
 
   return {
     tracks: freshTracks,
