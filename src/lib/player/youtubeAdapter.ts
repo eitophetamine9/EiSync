@@ -1,6 +1,7 @@
 import type { PlaybackAdapter } from '@/types/player';
 import type { Track } from '@/types/track';
 import type { AdapterCallbacks } from './spotifyAdapter';
+import { rampVolumeSteps } from './volumeRamp';
 
 const MAX_REASONABLE_DURATION_MS = 36_000_000;
 
@@ -295,6 +296,19 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
       }
       this.player.setVolume(percent);
     }
+  }
+
+  async rampVolume(targetNormalized: number, durationMs: number): Promise<void> {
+    const current = (this.player?.getVolume() ?? this.desiredVolumePercent) / 100;
+    await rampVolumeSteps(current, targetNormalized, durationMs, (val) => {
+      const percent = Math.round(val * 100);
+      if (this.player) {
+        if (percent > 0) {
+          this.player.unMute();
+        }
+        this.player.setVolume(percent);
+      }
+    });
   }
 
   destroy(): void {

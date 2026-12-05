@@ -1,5 +1,6 @@
 import type { PlaybackAdapter } from '@/types/player';
 import type { Track } from '@/types/track';
+import { rampVolumeSteps } from './volumeRamp';
 
 interface SpotifySdkPlayer {
   connect(): Promise<boolean>;
@@ -253,9 +254,20 @@ export class SpotifyPlaybackAdapter implements PlaybackAdapter {
     await this.player?.seek(Math.max(0, Math.round(positionMs)));
   }
 
+  private lastVolumeNormalized = 0.85;
+
   async setVolume(volume: number): Promise<void> {
     const normalized = Math.min(1, Math.max(0, volume));
+    this.lastVolumeNormalized = normalized;
     await this.player?.setVolume(normalized);
+  }
+
+  async rampVolume(targetNormalized: number, durationMs: number): Promise<void> {
+    const start = this.lastVolumeNormalized;
+    this.lastVolumeNormalized = Math.min(1, Math.max(0, targetNormalized));
+    await rampVolumeSteps(start, this.lastVolumeNormalized, durationMs, (val) =>
+      this.player?.setVolume(val),
+    );
   }
 
   destroy(): void {
