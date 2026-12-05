@@ -100,6 +100,8 @@ export function ConsoleShell({
 
   const controllerRef = useRef<PlaybackController | null>(null);
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
+  const prefetchInFlightRef = useRef(false);
+  const lastPrefetchAtRef = useRef(0);
 
   const recordBehaviorSignal = useCallback(
     (track: Track, kind: BehaviorSignalKind) => {
@@ -245,6 +247,58 @@ export function ConsoleShell({
   useEffect(() => {
     rebuildQueue(config, poolTracks, behaviorSignals, unembeddableIds);
   }, [config, poolTracks, behaviorSignals, unembeddableIds, rebuildQueue]);
+
+  useEffect(() => {
+    if (playerState.queue.length >= 4 || poolTracks.length === 0) {
+      return;
+    }
+    const now = Date.now();
+    if (prefetchInFlightRef.current || now - lastPrefetchAtRef.current < 30_000) {
+      return;
+    }
+    prefetchInFlightRef.current = true;
+    lastPrefetchAtRef.current = now;
+    const excludeIds = poolTracks.map((track) => track.id).slice(0, 60);
+
+    void fetch('/api/youtube/prefetch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        moods: config.moodFilters,
+        bpmFloor: config.bpmRange.min,
+        bpmCeiling: config.bpmRange.max,
+        excludeIds,
+        limit: 6,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          return;
+        }
+        const data = (await res.json()) as { tracks?: Track[] };
+        const incoming = Array.isArray(data.tracks) ? data.tracks : [];
+        if (incoming.length === 0) {
+          return;
+        }
+        const midpointBpm = Math.round((config.bpmRange.min + config.bpmRange.max) / 2);
+        setPoolTracks((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          const additions = incoming
+            .filter((item) => !seen.has(item.id) && !unembeddableIds.has(item.sourceId))
+            .map((item) => ({
+              ...item,
+              moodTags: item.moodTags.length > 0 ? item.moodTags : config.moodFilters,
+              energy: item.energy ?? config.targetEnergy,
+              bpm: item.bpm ?? midpointBpm,
+            }));
+          return additions.length > 0 ? [...prev, ...additions] : prev;
+        });
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        prefetchInFlightRef.current = false;
+      });
+  }, [config, playerState.queue.length, poolTracks, unembeddableIds]);
 
   const handleCloseTour = () => {
     setTourOpenOverride(false);
