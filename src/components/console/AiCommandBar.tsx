@@ -3,10 +3,16 @@
 import { useState } from 'react';
 import { Sparkles, Terminal } from 'lucide-react';
 import { inferIntentHeuristic } from '@/lib/ai/heuristics';
-import type { BehaviorSignal, IntentConfigResult, VibePreset } from '@/types/queue';
+import type {
+  BehaviorSignal,
+  IntentConfigResult,
+  IntentSessionContext,
+  VibePreset,
+} from '@/types/queue';
 
 interface AiCommandBarProps {
   behaviorSignals: BehaviorSignal[];
+  sessionContext?: IntentSessionContext;
   presets: VibePreset[];
   activePresetId: string | null;
   lastIntentReasoning: string | null;
@@ -18,6 +24,7 @@ interface AiCommandBarProps {
 
 export function AiCommandBar({
   behaviorSignals,
+  sessionContext,
   presets,
   activePresetId,
   lastIntentReasoning,
@@ -46,11 +53,12 @@ export function AiCommandBar({
         body: JSON.stringify({
           prompt: trimmed,
           behaviorSignals: recentSignals,
+          sessionContext,
         }),
       });
       const contentType = res.headers.get('content-type') ?? '';
       if (!contentType.includes('application/json')) {
-        await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
+        await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals, sessionContext));
         return;
       }
       const data = (await res.json()) as IntentConfigResult & { error?: string };
@@ -59,12 +67,12 @@ export function AiCommandBar({
           setErrorMessage(data.error ?? 'Could not parse session intent.');
           return;
         }
-        await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
+        await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals, sessionContext));
         return;
       }
       await onApplyIntent(data);
     } catch {
-      await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals));
+      await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals, sessionContext));
     } finally {
       setLoading(false);
     }

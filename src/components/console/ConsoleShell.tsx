@@ -597,6 +597,15 @@ export function ConsoleShell({
 
         <AiCommandBar
           behaviorSignals={behaviorSignals}
+          sessionContext={{
+            moods: config.moodFilters,
+            targetEnergy: config.targetEnergy,
+            bpmFloor: config.bpmRange.min,
+            bpmCeiling: config.bpmRange.max,
+            arcMode: config.arcMode,
+            currentTrackTitle: playerState.currentTrack?.title,
+            currentTrackArtist: playerState.currentTrack?.artist,
+          }}
           presets={presets}
           activePresetId={activePresetId}
           lastIntentReasoning={lastIntentReasoning}
