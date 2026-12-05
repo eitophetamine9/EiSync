@@ -14,18 +14,21 @@ interface LyricsResponse {
   syncedLyrics?: string | null;
 }
 
+interface LyricsRecordState {
+  trackId: string;
+  text: string | null;
+}
+
 export function LyricsTelemetryPanel({ currentTrack }: LyricsTelemetryPanelProps) {
-  const [lyrics, setLyrics] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [lyricsState, setLyricsState] = useState<LyricsRecordState | null>(null);
 
   useEffect(() => {
     if (!currentTrack) {
-      setLyrics(null);
       return;
     }
 
     let active = true;
-    setLoading(true);
+    const trackId = currentTrack.id;
     const params = new URLSearchParams({
       title: currentTrack.title,
       artist: currentTrack.artist,
@@ -42,17 +45,14 @@ export function LyricsTelemetryPanel({ currentTrack }: LyricsTelemetryPanelProps
         if (!active) {
           return;
         }
-        const text = data?.plainLyrics?.trim() || null;
-        setLyrics(text);
+        setLyricsState({
+          trackId,
+          text: data?.plainLyrics?.trim() || null,
+        });
       })
       .catch(() => {
         if (active) {
-          setLyrics(null);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
+          setLyricsState({ trackId, text: null });
         }
       });
 
@@ -69,6 +69,8 @@ export function LyricsTelemetryPanel({ currentTrack }: LyricsTelemetryPanelProps
     );
   }
 
+  const loading = lyricsState?.trackId !== currentTrack.id;
+  const lyrics = !loading ? lyricsState?.text ?? null : null;
   const energyPct =
     currentTrack.energy !== null ? `${Math.round(currentTrack.energy * 100)}%` : '—';
 
