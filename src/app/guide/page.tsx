@@ -70,8 +70,8 @@ export default function GuidePage() {
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               Type a session prompt in the AI Command Bar such as &ldquo;2am coding in the rain,
               start calm and build focus&rdquo;, or steer live playback with follow-ups like
-              &ldquo;faster&rdquo; or &ldquo;more 90s R&amp;B&rdquo;. EiSync dynamically curates
-              matching tracks and switches the deck immediately.
+              &ldquo;faster&rdquo; or &ldquo;more 90s R&amp;B&rdquo;. EiSync curates studio tracks
+              via zero-quota catalog discovery and resolves streams lazily on playback.
             </p>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               Like or dislike tracks directly in the queue, inspect live Lyrics &amp; Telemetry in

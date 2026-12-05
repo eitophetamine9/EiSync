@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { sanitizeTrackField } from '@/lib/ai/promptGuard';
 import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
-import { searchYouTubeTracksWithCache } from '@/lib/providers/youtubeProvider';
+import {
+  findCachedYouTubeMatchByTitleArtist,
+  searchYouTubeTracksWithCache,
+} from '@/lib/providers/youtubeProvider';
 
 interface ResolveBody {
   sourceId?: string;
@@ -31,6 +34,14 @@ export async function POST(request: NextRequest) {
   );
 
   try {
+    const cachedMatch = await findCachedYouTubeMatchByTitleArtist(title, artist, excluded);
+    if (cachedMatch) {
+      return NextResponse.json({
+        youtubeVideoId: cachedMatch.sourceId,
+        track: cachedMatch,
+      });
+    }
+
     const query = artist ? `${artist} ${title} official audio` : `${title} official audio`;
     const result = await searchYouTubeTracksWithCache(query, 5);
     const match = result.tracks.find(

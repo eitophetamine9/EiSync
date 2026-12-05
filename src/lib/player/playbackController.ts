@@ -316,6 +316,23 @@ export class PlaybackController {
     });
   }
 
+  private async resolveYouTubeFallbackId(track: Track): Promise<string | null> {
+    const cacheKey = track.id;
+    const cachedMatch = this.resolvedYouTubeIds.get(cacheKey);
+    if (track.youtubeVideoId && !this.unembeddableIds.has(track.youtubeVideoId)) {
+      return track.youtubeVideoId;
+    }
+    if (cachedMatch && !this.unembeddableIds.has(cachedMatch)) {
+      return cachedMatch;
+    }
+    const resolved = await this.resolveYouTubeMatchFn(track, this.unembeddableIds);
+    if (resolved && !this.unembeddableIds.has(resolved)) {
+      this.resolvedYouTubeIds.set(cacheKey, resolved);
+      return resolved;
+    }
+    return null;
+  }
+
   async playTrack(
     track: Track,
     options?: { pushCurrentToHistory?: boolean; statusNotice?: string | null; fadeInMs?: number },
@@ -328,17 +345,36 @@ export class PlaybackController {
       return;
     }
 
-    if (track.source === 'spotify' && this.state.providerStatus.spotify !== 'ready') {
-      const cachedMatch = this.resolvedYouTubeIds.get(track.sourceId);
-      const directMatch =
-        track.youtubeVideoId && !this.unembeddableIds.has(track.youtubeVideoId)
-          ? track.youtubeVideoId
-          : cachedMatch && !this.unembeddableIds.has(cachedMatch)
-            ? cachedMatch
-            : await this.resolveYouTubeMatchFn(track, this.unembeddableIds);
+    if (track.source === 'youtube' && track.sourceId.startsWith('pending:')) {
+      const resolvedId = await this.resolveYouTubeFallbackId(track);
+      if (resolvedId) {
+        await this.playTrack(
+          {
+            ...track,
+            id: `youtube:${resolvedId}`,
+            sourceId: resolvedId,
+            youtubeVideoId: resolvedId,
+          },
+          options,
+        );
+        return;
+      }
 
-      if (directMatch && !this.unembeddableIds.has(directMatch)) {
-        this.resolvedYouTubeIds.set(track.sourceId, directMatch);
+      const remaining = this.state.queue.filter((item) => item.track.id !== track.id);
+      this.setState({
+        queue: remaining,
+        errorMessage: 'Stream unavailable for track — skipped',
+      });
+      if (remaining[0]?.track) {
+        await this.next();
+      }
+      return;
+    }
+
+    if (track.source === 'spotify' && this.state.providerStatus.spotify !== 'ready') {
+      const directMatch = await this.resolveYouTubeFallbackId(track);
+
+      if (directMatch) {
         await this.playTrack(
           {
             ...track,

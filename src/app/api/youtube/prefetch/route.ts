@@ -1,10 +1,8 @@
 import { checkBotId } from 'botid/server';
 import { NextResponse, type NextRequest } from 'next/server';
 import { checkAiRateLimit } from '@/lib/ai/promptGuard';
-import {
-  queryCachedTracksByMoodAndBpm,
-  searchYouTubeTracksWithCache,
-} from '@/lib/providers/youtubeProvider';
+import { discoverTracksFree } from '@/lib/providers/discoverProvider';
+import { queryCachedTracksByMoodAndBpm } from '@/lib/providers/youtubeProvider';
 import { CORE_MOOD_TAGS } from '@/types/track';
 
 interface PrefetchBody {
@@ -63,13 +61,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const query = `${validMoods.slice(0, 2).join(' ')} music official audio`.trim();
-    const live = await searchYouTubeTracksWithCache(query, limit);
+    const query = `${validMoods.slice(0, 2).join(' ')}`.trim();
+    const discovered = await discoverTracksFree(query, limit);
     const excluded = new Set(excludeIds);
     const merged = [...cached];
     const seen = new Set(cached.map((item) => item.id));
 
-    for (const track of live.tracks) {
+    for (const track of discovered) {
       if (!excluded.has(track.id) && !seen.has(track.id)) {
         seen.add(track.id);
         merged.push(track);
@@ -78,7 +76,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       tracks: merged.slice(0, limit),
-      source: live.cachedCount > 0 ? 'cache' : 'youtube',
+      source: merged.length > cached.length ? 'discover' : 'cache',
     });
   } catch {
     return NextResponse.json({ tracks: cached, source: 'cache' });
