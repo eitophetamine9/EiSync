@@ -7,7 +7,7 @@
 <p>Cross-platform mood, energy, and BPM queue workstation unifying YouTube and Spotify into a single deterministic playback arc.</p>
 
 <p>
-  <a href="https://github.com/eitophetamine9/EiSync/releases"><img src="https://img.shields.io/badge/release-v0.1.0-4DC9E6?style=flat-square&labelColor=111318" alt="Release" /></a>
+  <a href="https://github.com/eitophetamine9/EiSync/releases"><img src="https://img.shields.io/badge/release-v1.2.0-4DC9E6?style=flat-square&labelColor=111318" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF6B1A?style=flat-square&labelColor=111318" alt="License: MIT" /></a>
   <a href="https://nextjs.org/docs"><img src="https://img.shields.io/badge/Next.js-16.5-111318?style=flat-square&logo=nextdotjs&logoColor=F2F0EC" alt="Next.js" /></a>
   <a href="https://www.typescriptlang.org/docs/"><img src="https://img.shields.io/badge/TypeScript-5-111318?style=flat-square&logo=typescript&logoColor=4DC9E6" alt="TypeScript" /></a>
@@ -31,7 +31,7 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 - **Zero-Friction AI Intent & Batch Profiling:** Describe a session in plain language (e.g., `2am coding in the rain, start calm and build focus`). Server-side Gemini endpoints translate intent into mood filters, energy targets, BPM bounds, and session arcs, and automatically profile newly imported playlists for mood, energy, and BPM.
 - **Prompt Security Guard & Rate Limiting:** All AI endpoints sanitize inputs, strip control characters, block prompt-injection and secret-exfiltration patterns, isolate system instructions, and enforce per-IP sliding-window rate limits.
 - **Implicit Behavior Adaptation:** Early skips (`< 20s`), track completions, and replays feed back into the deterministic queue scorer to penalize skipped artists/energy brackets and reinforce preferred vibes without manual slider adjustments.
-- **Explainable Queue & Keyboard Control:** Every queued track displays its match score, energy meter, and human-readable selection reason. Full keyboard support includes `Space` (play/pause), `N` (next), `J`/`K` (reorder), and `R` (re-roll).
+- **Explainable Queue, History & Keyboard Control:** Every queued track displays its match score, energy meter, and selection reason. Full keyboard support includes `Space` (play/pause), `N` (next), `J`/`K` (reorder), `R` (re-roll), `/` (AI prompt focus), and `?` (shortcut map), plus session history replay and one-click `/deck?vibe=...` share links.
 - **Optional Native Spotify Playback:** Allowlisted Spotify Premium accounts or power users with a bring-your-own `SPOTIFY_CLIENT_ID` can enable direct Spotify Web Playback SDK handoffs alongside the embedded YouTube IFrame player.
 
 ## Tech Stack
@@ -53,7 +53,7 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 
 | Route | Purpose |
 |---|---|
-| `/` | Editorial overview with live interactive queue simulation and compatibility breakdown |
+| `/` | Sonic stage hero overview with animated music smoke, manual stage switcher, 4-column capability strip, and sculpted footer |
 | `/deck` | Tactile audio workstation with AI Command Bar, Track Crate, Explainable Queue, Transport Bar, and 4-step Spotlight Tour |
 | `/guide` | Operator manual covering playlist imports, AI autopilot vs. manual faders, keyboard shortcuts, and Spotify Connect |
 
