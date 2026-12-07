@@ -6,27 +6,6 @@ import { SiteHeader } from '@/components/layout/SiteHeader';
 import { WaveDivider } from '@/components/layout/WaveDivider';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 
-const WORKFLOW_STEPS = [
-  {
-    index: '01',
-    title: 'Paste any playlist or search',
-    detail:
-      'Drop a public YouTube, YouTube Music, or Spotify playlist URL. Tracks are matched, cached, and auto-profiled for mood, energy, and BPM.',
-  },
-  {
-    index: '02',
-    title: 'State your intent or let skips steer',
-    detail:
-      'Type what you are doing in plain language or skip tracks early. The queue engine adapts energy curves and artist cooldowns in real time.',
-  },
-  {
-    index: '03',
-    title: 'Continuous cross-platform playback',
-    detail:
-      'Listen immediately in the browser via embedded YouTube playback, or link an allowlisted Spotify Premium account for native SDK handoffs.',
-  },
-] as const;
-
 export default function LandingPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-transparent text-text">
@@ -84,44 +63,51 @@ export default function LandingPage() {
           <FeatureQuadStrip />
 
           <section
-            aria-label="Playback compatibility"
-            className="grid gap-4 rounded-[2px] border border-border bg-deck p-5 sm:grid-cols-3"
+            aria-label="Session signal pipeline"
+            className="grid gap-6 rounded-[4px] border border-border bg-deck/90 p-6 lg:grid-cols-12"
           >
-            <div className="flex items-start gap-3">
-              <Unplug className="mt-0.5 h-4 w-4 shrink-0 text-youtube" aria-hidden="true" />
-              <div>
-                <h2 className="text-xs font-semibold tracking-wide text-text">
-                  Instant Browser Playback
+            <div className="flex flex-col justify-between gap-4 lg:col-span-5">
+              <div className="flex flex-col gap-2">
+                <h2 className="text-xl font-semibold tracking-tight text-text">
+                  Built for uninterrupted sessions without quota walls
                 </h2>
-                <p className="mt-1 text-xs text-muted">
-                  Every visitor can search, import public playlists, and stream immediately through
-                  the integrated YouTube player with no Spotify login required.
+                <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                  Every vibe prompt curates studio tracks through zero-quota music catalogs first,
+                  checks Neon Postgres cache in milliseconds, and resolves playback streams only when
+                  queued tracks reach the deck.
                 </p>
               </div>
+              <Link
+                href="/deck"
+                className="inline-flex min-h-10 w-fit items-center gap-2 rounded-[2px] border border-border bg-control px-4 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
+              >
+                Open Live Studio
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </div>
 
-            <div className="flex items-start gap-3">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-              <div>
-                <h2 className="text-xs font-semibold tracking-wide text-text">
-                  Zero-Friction Profiling
-                </h2>
-                <p className="mt-1 text-xs text-muted">
-                  Imported tracks are automatically analyzed for mood, energy, and tempo so new
-                  playlists slot directly into your queue arc.
+            <div className="grid gap-4 sm:grid-cols-3 lg:col-span-7">
+              <div className="flex flex-col gap-2 rounded-[2px] border border-border bg-control p-4">
+                <Unplug className="h-4 w-4 text-youtube" aria-hidden="true" />
+                <h3 className="text-xs font-semibold text-text">Instant YouTube Audio</h3>
+                <p className="text-xs leading-relaxed text-muted">
+                  Automatic Error 150/101 recovery and lazy resolution keep playback moving cleanly.
                 </p>
               </div>
-            </div>
 
-            <div className="flex items-start gap-3">
-              <SlidersHorizontal className="mt-0.5 h-4 w-4 shrink-0 text-spotify" aria-hidden="true" />
-              <div>
-                <h2 className="text-xs font-semibold tracking-wide text-text">
-                  Optional Spotify Connect
-                </h2>
-                <p className="mt-1 text-xs text-muted">
-                  Allowlisted Spotify Premium accounts—or power users with their own Client ID—can
-                  enable direct Spotify Web Playback SDK handoffs.
+              <div className="flex flex-col gap-2 rounded-[2px] border border-border bg-control p-4">
+                <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+                <h3 className="text-xs font-semibold text-text">Postgres Taste Memory</h3>
+                <p className="text-xs leading-relaxed text-muted">
+                  Likes, dislikes, and early skips shape your queue order across signed-in sessions.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2 rounded-[2px] border border-border bg-control p-4">
+                <SlidersHorizontal className="h-4 w-4 text-spotify" aria-hidden="true" />
+                <h3 className="text-xs font-semibold text-text">Optional Spotify SDK</h3>
+                <p className="text-xs leading-relaxed text-muted">
+                  Connect Spotify Premium or bring your own Client ID for direct deck handoffs.
                 </p>
               </div>
             </div>
