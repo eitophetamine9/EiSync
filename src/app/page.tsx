@@ -15,7 +15,7 @@ export default function LandingPage() {
       <main className="flex w-full min-w-0 flex-1 flex-col">
         <section
           aria-label="EiSync Sonic Stage"
-          className="relative overflow-hidden border-b border-border/50 pb-6 pt-8 sm:pb-10 sm:pt-14"
+          className="relative overflow-hidden border-b border-border/50 pb-4 pt-6 sm:pb-8 sm:pt-12"
         >
           <SonicFiligree
             side="left"

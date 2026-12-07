@@ -189,7 +189,7 @@ export function HeroStageSwitcher() {
         </button>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-cyan/35 bg-deck/90 px-4 py-3 shadow-[0_0_30px_rgba(77,201,230,0.12)] backdrop-blur sm:mx-14">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-cyan/35 bg-deck/90 px-4 py-3 shadow-[0_0_30px_rgba(77,201,230,0.12)] backdrop-blur sm:mx-[60px]">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-text">
             EiSync v1.2 — Sonic Queue Workstation
