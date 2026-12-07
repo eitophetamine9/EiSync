@@ -192,13 +192,8 @@ export function AiCommandBar({
       </div>
 
       {lastIntentReasoning ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-cyan pl-3 text-xs">
+        <div className="border-l-2 border-cyan pl-3 text-xs text-muted">
           <span className="text-text">{lastIntentReasoning}</span>
-          {lastIntentProvider ? (
-            <span className="font-mono text-[10px] text-muted uppercase">
-              {lastIntentProvider}
-            </span>
-          ) : null}
         </div>
       ) : null}
 
