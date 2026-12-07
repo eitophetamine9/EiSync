@@ -2,7 +2,15 @@ import Link from 'next/link';
 import { ArrowRight, SlidersHorizontal, Sparkles, Unplug } from 'lucide-react';
 import { FeatureQuadStrip } from '@/components/landing/FeatureQuadStrip';
 import { HeroStageSwitcher } from '@/components/landing/HeroStageSwitcher';
+import { VinylMedallion } from '@/components/landing/VinylMedallion';
 import { SiteFooter } from '@/components/layout/SiteFooter';
+
+const QUICK_VIBE_CHIPS = [
+  { label: '90s R&B Rainy Night', query: '90s R&B rainy night vocals&moods=Late-Night,Drive&energy=0.45' },
+  { label: '2 AM Coding', query: '2am coding focus ambient&moods=Focus,Late-Night&energy=0.42' },
+  { label: 'Late Drive Synth', query: 'night drive synthwave vocal&moods=Drive,Upbeat&energy=0.66' },
+  { label: 'Indie Acoustic', query: 'melancholic indie folk acoustic&moods=Chill,Melancholic&energy=0.38' },
+] as const;
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { WaveDivider } from '@/components/layout/WaveDivider';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
@@ -28,6 +36,8 @@ export default function LandingPage() {
 
           <div className="stage-enter mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-8 px-4 sm:px-6">
             <div className="mx-auto flex max-w-3xl flex-col items-center gap-4 text-center">
+              <VinylMedallion />
+
               <h1 className="text-balance text-3xl leading-[1.1] font-semibold tracking-tight text-text sm:text-5xl sm:leading-[1.06]">
                 One queue for YouTube and Spotify, shaped by energy and intent.
               </h1>
@@ -40,7 +50,7 @@ export default function LandingPage() {
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 <Link
                   href="/deck"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-accent px-5 text-xs font-semibold tracking-wide text-on-accent transition-opacity hover:opacity-90"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-accent px-5 text-xs font-semibold tracking-wide text-on-accent shadow-[0_0_24px_rgba(255,107,26,0.28)] transition-opacity hover:opacity-90"
                 >
                   Launch Studio
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -52,6 +62,18 @@ export default function LandingPage() {
                 >
                   How It Works
                 </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                {QUICK_VIBE_CHIPS.map((chip) => (
+                  <Link
+                    key={chip.label}
+                    href={`/deck?vibe=${chip.query}`}
+                    className="rounded-full border border-border/80 bg-deck/80 px-3 py-1 font-mono text-[11px] text-cyan transition-colors hover:border-cyan hover:bg-cyan/10"
+                  >
+                    {chip.label}
+                  </Link>
+                ))}
               </div>
             </div>
 

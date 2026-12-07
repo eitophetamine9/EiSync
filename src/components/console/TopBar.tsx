@@ -140,35 +140,28 @@ export function TopBar({
           </div>
         </div>
 
-        <div className="hidden items-center gap-3 xl:flex" aria-label="Keyboard shortcuts">
-          <Keycap label="Space" description="Play" />
-          <Keycap label="N" description="Next" />
+        <div className="hidden items-center gap-3 xl:flex" aria-label="Quick shortcuts">
+          <Keycap label="/" description="AI" />
+          <Keycap label="P" description="Playlist" />
           <Keycap label="?" description="Keys" />
-          <Keycap label="J/K" description="Move" />
-          <Keycap label="R" description="Re-roll" />
         </div>
 
         <div className="hidden items-center gap-2 lg:flex">
           <button
             type="button"
             onClick={onOpenTour}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-deck px-2.5 py-1.5 font-mono text-[11px] text-text transition-colors hover:border-accent"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-2.5 py-1 font-mono text-[11px] text-text transition-colors hover:border-accent"
           >
             <HelpCircle className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            ? Guide
+            Tour
           </button>
 
           <Link
             href="/guide"
-            className="inline-flex min-h-10 items-center rounded-[2px] border border-border bg-deck px-2.5 py-1.5 font-mono text-[11px] text-muted transition-colors hover:text-text"
+            className="inline-flex min-h-9 items-center rounded-[2px] border border-border bg-control px-2.5 py-1 font-mono text-[11px] text-muted transition-colors hover:text-text"
           >
-            MANUAL
+            Manual
           </Link>
-
-          <span className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-border bg-deck px-2.5 py-1.5 font-mono text-[11px] text-text">
-            <span className="h-2 w-2 rounded-[1px] bg-youtube" aria-hidden="true" />
-            YT READY
-          </span>
 
           {spotifyReady ? (
             <button

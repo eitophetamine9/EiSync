@@ -1,7 +1,8 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import Image from 'next/image';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import type { UnifiedPlayerState } from '@/types/player';
@@ -10,6 +11,7 @@ interface TransportBarProps {
   state: UnifiedPlayerState;
   youtubeContainerRef: RefObject<HTMLDivElement | null>;
   highlighted?: boolean;
+  isCurrentSaved?: boolean;
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -17,6 +19,7 @@ interface TransportBarProps {
   onVolumeChange: (volume: number) => void;
   onUnmuteAndResume: () => void;
   onSkipToNextYouTube: () => void;
+  onToggleSaveCurrent?: () => void;
 }
 
 function formatTime(ms: number): string {
@@ -30,6 +33,7 @@ export function TransportBar({
   state,
   youtubeContainerRef,
   highlighted = false,
+  isCurrentSaved = false,
   onTogglePlayPause,
   onNext,
   onPrevious,
@@ -37,6 +41,7 @@ export function TransportBar({
   onVolumeChange,
   onUnmuteAndResume,
   onSkipToNextYouTube,
+  onToggleSaveCurrent,
 }: TransportBarProps) {
   const {
     currentTrack,
@@ -95,14 +100,23 @@ export function TransportBar({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div
-              className={`relative h-12 w-20 shrink-0 overflow-hidden rounded-[2px] border bg-canvas ${
+              className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-[2px] border bg-canvas sm:w-14 ${
                 activeSource === 'youtube' ? 'border-accent' : 'border-border'
               }`}
             >
               <div ref={youtubeContainerRef} className="h-full w-full" />
-              {activeSource !== 'youtube' ? (
+              {currentTrack?.artworkUrl ? (
+                <Image
+                  src={currentTrack.artworkUrl}
+                  alt={`${currentTrack.title} cover`}
+                  width={56}
+                  height={48}
+                  unoptimized
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                />
+              ) : activeSource !== 'youtube' ? (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-control font-mono text-[10px] text-muted">
-                  {activeSource === 'spotify' ? 'AUDIO' : 'IDLE'}
+                  <Disc3 className="h-4 w-4 text-cyan" aria-hidden="true" />
                 </div>
               ) : null}
             </div>
@@ -144,7 +158,7 @@ export function TransportBar({
               type="button"
               aria-label={isPlaying ? 'Pause playback' : 'Start playback'}
               onClick={onTogglePlayPause}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] bg-accent text-on-accent transition-opacity hover:opacity-90"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_0_20px_rgba(255,107,26,0.3)] transition-transform hover:scale-105"
             >
               {isPlaying ? (
                 <Pause className="h-5 w-5" aria-hidden="true" />
@@ -161,6 +175,26 @@ export function TransportBar({
             >
               <SkipForward className="h-4 w-4" aria-hidden="true" />
             </button>
+
+            {currentTrack && onToggleSaveCurrent ? (
+              <button
+                type="button"
+                aria-label={isCurrentSaved ? 'Remove from Playlist (P)' : 'Keep in Playlist (P)'}
+                title={isCurrentSaved ? 'Remove from Playlist (P)' : 'Keep in Playlist (P)'}
+                onClick={onToggleSaveCurrent}
+                className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border bg-control transition-colors ${
+                  isCurrentSaved
+                    ? 'border-cyan text-cyan'
+                    : 'border-border text-muted hover:border-cyan hover:text-text'
+                }`}
+              >
+                {isCurrentSaved ? (
+                  <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Bookmark className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
           </div>
 
           <div className="hidden items-center gap-2 sm:flex">
@@ -196,7 +230,7 @@ export function TransportBar({
             step={500}
             value={Math.min(progressMs, maxDuration)}
             onChange={(event) => onSeek(Number(event.target.value))}
-            className="h-1.5 flex-1 cursor-pointer appearance-none rounded-[2px] bg-control accent-accent"
+            className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-control accent-accent"
           />
           <span className="w-10 font-mono text-[11px] tabular-nums text-muted">
             {formatTime(durationMs || (currentTrack?.durationMs ?? 0))}

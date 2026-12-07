@@ -28,6 +28,11 @@ export interface IntentSessionContext {
   currentTrackArtist?: string;
 }
 
+export interface RecommendedTrackSeed {
+  title: string;
+  artist: string;
+}
+
 export interface IntentConfigResult {
   moods: MoodTag[];
   targetEnergy: number;
@@ -37,6 +42,7 @@ export interface IntentConfigResult {
   sessionArc: ArcMode;
   reasoning: string;
   searchQueries: string[];
+  recommendedTracks?: RecommendedTrackSeed[];
   provider: 'gemini' | 'heuristic';
 }
 

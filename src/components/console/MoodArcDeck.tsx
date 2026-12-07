@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { RangeSlider } from '@/components/ui/RangeSlider';
+import { DJ_TONE_PROFILES, type DjToneProfile } from '@/lib/djToneProfiles';
 import type { ArcMode, QueueConfig, VibePreset } from '@/types/queue';
 
 interface MoodArcDeckProps {
@@ -20,6 +21,7 @@ interface MoodArcDeckProps {
   isAuthenticated: boolean;
   onConfigChange: (next: QueueConfig) => void;
   onCrossfadeChange: (seconds: number) => void;
+  onApplyToneProfile?: (profile: DjToneProfile) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
 }
@@ -45,6 +47,7 @@ export function MoodArcDeck({
   isAuthenticated,
   onConfigChange,
   onCrossfadeChange,
+  onApplyToneProfile,
   onSelectPreset,
   onSavePreset,
 }: MoodArcDeckProps) {
@@ -82,6 +85,32 @@ export function MoodArcDeck({
         <span className="text-cyan">
           E:{config.targetEnergy.toFixed(2)} · {config.bpmRange.min}–{config.bpmRange.max} BPM
         </span>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="font-mono text-[11px] text-muted uppercase">DJ Tone Character</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          {DJ_TONE_PROFILES.map((profile) => {
+            const selected =
+              Math.abs(config.targetEnergy - profile.targetEnergy) <= 0.04 &&
+              config.arcMode === profile.arcMode;
+            return (
+              <button
+                key={profile.id}
+                type="button"
+                onClick={() => onApplyToneProfile?.(profile)}
+                className={`flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-[2px] border px-3 py-2 text-left transition-colors ${
+                  selected
+                    ? 'border-accent bg-accent/15 text-text'
+                    : 'border-border bg-control text-muted hover:border-cyan hover:text-text'
+                }`}
+              >
+                <span className="text-xs font-semibold text-text">{profile.label}</span>
+                <span className="text-[10px] text-muted">{profile.subtitle}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -162,6 +191,29 @@ export function MoodArcDeck({
         </div>
       ) : null}
 
+      <div className="grid gap-3 rounded-[2px] border border-border bg-control/60 p-3 sm:grid-cols-2">
+        <RangeSlider
+          id="target-energy-quick"
+          label="Energy Level"
+          min={0.05}
+          max={0.95}
+          step={0.01}
+          value={config.targetEnergy}
+          displayValue={`${Math.round(config.targetEnergy * 100)}%`}
+          onChange={(targetEnergy) => onConfigChange({ ...config, targetEnergy })}
+        />
+        <RangeSlider
+          id="crossfade-seconds-quick"
+          label="Crossfade Blend"
+          min={0}
+          max={6}
+          step={1}
+          value={crossfadeSeconds}
+          displayValue={crossfadeSeconds === 0 ? 'Off' : `${crossfadeSeconds}s`}
+          onChange={onCrossfadeChange}
+        />
+      </div>
+
       <div className="border-t border-border pt-3">
         <button
           type="button"
@@ -179,17 +231,6 @@ export function MoodArcDeck({
 
         {fineTuneOpen ? (
           <div className="mt-3 flex flex-col gap-4 border-t border-border pt-4">
-            <RangeSlider
-              id="target-energy"
-              label="Target Energy"
-              min={0.05}
-              max={0.95}
-              step={0.01}
-              value={config.targetEnergy}
-              displayValue={config.targetEnergy.toFixed(2)}
-              onChange={(targetEnergy) => onConfigChange({ ...config, targetEnergy })}
-            />
-
             <RangeSlider
               id="energy-tolerance"
               label="Energy Band (±)"
@@ -243,17 +284,6 @@ export function MoodArcDeck({
               value={config.cooldownTracks}
               displayValue={`${config.cooldownTracks} tracks`}
               onChange={(cooldownTracks) => onConfigChange({ ...config, cooldownTracks })}
-            />
-
-            <RangeSlider
-              id="crossfade-seconds"
-              label="Crossfade Transition"
-              min={0}
-              max={6}
-              step={1}
-              value={crossfadeSeconds}
-              displayValue={crossfadeSeconds === 0 ? 'Off' : `${crossfadeSeconds}s`}
-              onChange={onCrossfadeChange}
             />
           </div>
         ) : null}

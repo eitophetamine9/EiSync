@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
       .join('\n');
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
+      model: 'gemini-2.5-flash-lite',
       contents: `<track_list>\n${promptLines}\n</track_list>`,
       config: {
         systemInstruction: AUTOTAG_SYSTEM_INSTRUCTION,

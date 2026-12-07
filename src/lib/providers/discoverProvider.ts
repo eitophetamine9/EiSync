@@ -3,6 +3,7 @@ import {
   readSearchCache,
   writeSearchCache,
 } from '@/lib/providers/youtubeProvider';
+import type { RecommendedTrackSeed } from '@/types/queue';
 import type { Track } from '@/types/track';
 
 export interface ItunesSearchItem {
@@ -164,4 +165,38 @@ export async function discoverTracksFree(query: string, limit = 12): Promise<Tra
   }
 
   return enriched;
+}
+
+export async function resolveRecommendedTracks(
+  seeds: RecommendedTrackSeed[],
+): Promise<Track[]> {
+  if (seeds.length === 0) {
+    return [];
+  }
+
+  const trimmed = seeds
+    .filter((seed) => seed.title.trim().length > 0 && seed.artist.trim().length > 0)
+    .slice(0, 8);
+
+  const batches = await Promise.all(
+    trimmed.map((seed) => discoverTracksFree(`${seed.artist} ${seed.title}`, 2)),
+  );
+
+  const seen = new Set<string>();
+  const resolved: Track[] = [];
+
+  for (const batch of batches) {
+    const match = batch[0];
+    if (!match) {
+      continue;
+    }
+    const key = trackDedupeKey(match);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    resolved.push(match);
+  }
+
+  return resolved;
 }

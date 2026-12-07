@@ -38,5 +38,6 @@ describe('AI heuristic fallbacks', () => {
     expect(faster.targetEnergy).toBeGreaterThan(0.4);
     expect(faster.bpmFloor).toBeGreaterThan(90);
     expect(faster.moods).toContain('Focus');
+    expect(faster.recommendedTracks?.length).toBeGreaterThan(0);
   });
 });

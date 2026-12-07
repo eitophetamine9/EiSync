@@ -164,6 +164,28 @@ body {
   }
 }
 
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-spin {
+  animation: vinyl-spin 22s linear infinite;
+  will-change: transform;
+}
+
+.rim-cyan {
+  box-shadow: 0 0 0 1px rgba(77, 201, 230, 0.25), 0 12px 36px rgba(77, 201, 230, 0.10);
+}
+
+.rim-orange {
+  box-shadow: 0 0 0 1px rgba(255, 107, 26, 0.28), 0 12px 36px rgba(255, 107, 26, 0.12);
+}
+
 .smoke-layer-a {
   animation: smoke-drift-a 22s ease-in-out infinite;
   will-change: transform;
@@ -212,6 +234,7 @@ body {
   .smoke-layer-c,
   .smoke-ribbon,
   .smoke-ribbon-counter,
+  .vinyl-spin,
   .eq-bar,
   .stage-enter {
     animation: none !important;

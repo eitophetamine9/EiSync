@@ -39,8 +39,8 @@ export function AmbientSmoke({ variant }: AmbientSmokeProps) {
       />
 
       <svg
-        className={`smoke-ribbon absolute -left-[4%] top-[4%] h-[62vh] w-[108%] ${
-          prominent ? 'opacity-90' : 'opacity-55'
+        className={`smoke-ribbon absolute -left-[4%] top-[4%] h-[64vh] w-[108%] ${
+          prominent ? 'opacity-95' : 'opacity-70'
         }`}
         viewBox="0 0 1440 560"
         preserveAspectRatio="none"
@@ -70,21 +70,21 @@ export function AmbientSmoke({ variant }: AmbientSmokeProps) {
           d="M-80 240 C 180 40, 410 410, 740 185 C 1020 -10, 1250 340, 1520 130"
           fill="none"
           stroke="#4dc9e6"
-          strokeOpacity="0.62"
-          strokeWidth="2.2"
+          strokeOpacity="0.72"
+          strokeWidth="2.4"
         />
         <path
           d="M-60 340 C 240 175, 480 480, 820 250 C 1100 65, 1310 385, 1500 245"
           fill="none"
           stroke="#ff6b1a"
-          strokeOpacity="0.54"
-          strokeWidth="2"
+          strokeOpacity="0.65"
+          strokeWidth="2.2"
         />
       </svg>
 
       <svg
-        className={`smoke-ribbon-counter absolute -left-[4%] bottom-[2%] h-[52vh] w-[108%] ${
-          prominent ? 'opacity-80' : 'opacity-45'
+        className={`smoke-ribbon-counter absolute -left-[4%] bottom-[2%] h-[54vh] w-[108%] ${
+          prominent ? 'opacity-85' : 'opacity-60'
         }`}
         viewBox="0 0 1440 420"
         preserveAspectRatio="none"

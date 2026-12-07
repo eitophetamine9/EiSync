@@ -8,7 +8,9 @@ import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
 import { TopBar } from '@/components/console/TopBar';
 import { TransportBar } from '@/components/console/TransportBar';
+import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
+import { applyDjToneProfile } from '@/lib/djToneProfiles';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
@@ -28,6 +30,7 @@ import type { Track } from '@/types/track';
 type MobileDeckTab = 'queue' | 'sources';
 
 const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
+const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
 
 function subscribeTourStorage(callback: () => void): () => void {
@@ -87,6 +90,7 @@ export function ConsoleShell({
     cooldownTracks: defaultPreset.cooldownTracks,
   });
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
+  const [savedPlaylist, setSavedPlaylist] = useState<Track[]>([]);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
@@ -184,6 +188,81 @@ export function ConsoleShell({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) {
+        return;
+      }
+      try {
+        const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Track[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setSavedPlaylist(parsed);
+          }
+        }
+      } catch {
+        return;
+      }
+    });
+
+    if (userEmail) {
+      void fetch('/api/playlist')
+        .then(async (res) => {
+          if (!res.ok) {
+            return;
+          }
+          const data = (await res.json()) as { tracks?: Track[] };
+          if (active && Array.isArray(data.tracks) && data.tracks.length > 0) {
+            setSavedPlaylist(data.tracks);
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [userEmail]);
+
+  const handleToggleSaveTrack = useCallback(
+    (track: Track) => {
+      let removed = false;
+      setSavedPlaylist((prev) => {
+        const exists = prev.some((item) => item.id === track.id);
+        removed = exists;
+        const next = exists ? prev.filter((item) => item.id !== track.id) : [track, ...prev];
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next.slice(0, 200)));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+
+      if (userEmail) {
+        if (removed) {
+          void fetch(`/api/playlist?trackId=${encodeURIComponent(track.id)}`, {
+            method: 'DELETE',
+          }).catch(() => undefined);
+        } else {
+          void fetch('/api/playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ track }),
+          }).catch(() => undefined);
+        }
+      }
+    },
+    [userEmail],
+  );
+
+  const savedPlaylistIds = useMemo(
+    () => new Set(savedPlaylist.map((item) => item.id)),
+    [savedPlaylist],
+  );
 
   useEffect(() => {
     if (!userEmail) {
@@ -391,24 +470,28 @@ export function ConsoleShell({
     setConfig(nextConfig);
 
     const queries = intent.searchQueries.slice(0, 3);
+    const recommendedTracks = intent.recommendedTracks ?? [];
     let nextPool = poolTracks;
 
-    if (queries.length > 0) {
-      const searchTasks: Array<Promise<Track[]>> = [];
-      for (const query of queries) {
-        const encoded = encodeURIComponent(query);
-        searchTasks.push(
-          fetch(`/api/music/discover?q=${encoded}&limit=6`)
-            .then(async (res) => {
-              if (!res.ok) {
-                return [] as Track[];
-              }
-              const data = (await res.json()) as { tracks?: Track[] };
-              return Array.isArray(data.tracks) ? data.tracks : [];
-            })
-            .catch(() => [] as Track[]),
-        );
-        if (initialSpotifyConnected) {
+    if (queries.length > 0 || recommendedTracks.length > 0) {
+      const searchTasks: Array<Promise<Track[]>> = [
+        fetch('/api/music/discover', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recommendedTracks, searchQueries: queries }),
+        })
+          .then(async (res) => {
+            if (!res.ok) {
+              return [] as Track[];
+            }
+            const data = (await res.json()) as { tracks?: Track[] };
+            return Array.isArray(data.tracks) ? data.tracks : [];
+          })
+          .catch(() => [] as Track[]),
+      ];
+      if (initialSpotifyConnected) {
+        for (const query of queries.slice(0, 2)) {
+          const encoded = encodeURIComponent(query);
           searchTasks.push(
             fetch(`/api/spotify/search?q=${encoded}&limit=6`)
               .then(async (res) => {
@@ -657,8 +740,23 @@ export function ConsoleShell({
         input?.focus();
       },
       onToggleShortcuts: () => setShortcutsOpen((prev) => !prev),
+      onToggleSavePlaylist: () => {
+        const active =
+          controllerRef.current?.getState().currentTrack ??
+          controllerRef.current?.getState().queue[selectedQueueIndex]?.track ??
+          null;
+        if (active) {
+          handleToggleSaveTrack(active);
+        }
+      },
     }),
-    [handleMoveQueueItem, handleNextWithBehavior, handleRerollQueue, selectedQueueIndex],
+    [
+      handleMoveQueueItem,
+      handleNextWithBehavior,
+      handleRerollQueue,
+      handleToggleSaveTrack,
+      selectedQueueIndex,
+    ],
   );
 
   usePlaybackShortcuts(shortcutHandlers);
@@ -687,8 +785,16 @@ export function ConsoleShell({
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
   return (
-    <div className="relative flex min-h-dvh w-full min-w-0 flex-col bg-transparent text-text">
-      <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
+    <div className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text">
+      <SonicFiligree
+        side="left"
+        className="pointer-events-none fixed -left-16 top-20 z-0 hidden h-80 w-52 opacity-65 xl:block"
+      />
+      <SonicFiligree
+        side="right"
+        className="pointer-events-none fixed -right-16 top-28 z-0 hidden h-80 w-52 opacity-65 xl:block"
+      />
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
         <TopBar
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}
@@ -742,11 +848,13 @@ export function ConsoleShell({
               highlighted={activeTourStepId === 'explainable-queue'}
               likedTrackIds={likedTrackIds}
               dislikedTrackIds={dislikedTrackIds}
+              savedPlaylistIds={savedPlaylistIds}
               onSelectIndex={setSelectedQueueIndex}
               onPlayQueueIndex={handlePlayQueueIndex}
               onMoveItem={handleMoveQueueItem}
               onRerollQueue={handleRerollQueue}
               onSignalTrack={recordBehaviorSignal}
+              onToggleSaveTrack={handleToggleSaveTrack}
               onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
             />
           </div>
@@ -754,6 +862,7 @@ export function ConsoleShell({
           <div className={`${mobileTab === 'sources' ? 'block' : 'hidden'} min-w-0 lg:col-span-5 lg:block`}>
             <SourcesTuningPanel
               poolTracks={poolTracks}
+              savedPlaylist={savedPlaylist}
               currentTrack={playerState.currentTrack}
               config={config}
               crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
@@ -766,8 +875,26 @@ export function ConsoleShell({
               onUpdateTrackMeta={handleUpdateTrackMeta}
               onConfigChange={handleConfigChange}
               onCrossfadeChange={(seconds) => controllerRef.current?.setCrossfadeSeconds(seconds)}
+              onApplyToneProfile={(profile) => {
+                setActivePresetId(null);
+                setLastIntentReasoning(`DJ Tone: ${profile.label} (${profile.subtitle})`);
+                setConfig((prev) => applyDjToneProfile(prev, profile));
+                controllerRef.current?.setCrossfadeSeconds(profile.crossfadeSeconds);
+              }}
               onSelectPreset={handleSelectPreset}
               onSavePreset={handleSavePreset}
+              onToggleSaveTrack={handleToggleSaveTrack}
+              onLoadSavedPlaylist={() => {
+                if (savedPlaylist.length === 0) {
+                  return;
+                }
+                setPoolTracks((prev) => {
+                  const seen = new Set(savedPlaylist.map((item) => item.id));
+                  const rest = prev.filter((item) => !seen.has(item.id));
+                  return [...savedPlaylist, ...rest];
+                });
+                void controllerRef.current?.playTrack(savedPlaylist[0]!);
+              }}
             />
           </div>
         </main>
@@ -808,6 +935,9 @@ export function ConsoleShell({
           state={playerState}
           youtubeContainerRef={youtubeContainerRef}
           highlighted={activeTourStepId === 'transport-deck'}
+          isCurrentSaved={
+            playerState.currentTrack ? savedPlaylistIds.has(playerState.currentTrack.id) : false
+          }
           onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
           onNext={handleNextWithBehavior}
           onPrevious={handlePreviousWithBehavior}
@@ -815,6 +945,11 @@ export function ConsoleShell({
           onVolumeChange={(volume) => void controllerRef.current?.setVolume(volume)}
           onUnmuteAndResume={() => void controllerRef.current?.unmuteAndResume()}
           onSkipToNextYouTube={() => void controllerRef.current?.skipToNextYouTube()}
+          onToggleSaveCurrent={() => {
+            if (playerState.currentTrack) {
+              handleToggleSaveTrack(playerState.currentTrack);
+            }
+          }}
         />
       </div>
     </div>

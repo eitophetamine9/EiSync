@@ -3,14 +3,17 @@
 import { useState } from 'react';
 import { LyricsTelemetryPanel } from '@/components/console/LyricsTelemetryPanel';
 import { MoodArcDeck } from '@/components/console/MoodArcDeck';
+import { SavedPlaylistPanel } from '@/components/console/SavedPlaylistPanel';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
+import type { DjToneProfile } from '@/lib/djToneProfiles';
 import type { QueueConfig, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
 
-type PanelTab = 'sources' | 'tuning' | 'lyrics';
+type PanelTab = 'sources' | 'tuning' | 'playlist' | 'lyrics';
 
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
+  savedPlaylist: Track[];
   currentTrack: Track | null;
   config: QueueConfig;
   crossfadeSeconds: number;
@@ -28,12 +31,16 @@ interface SourcesTuningPanelProps {
   ) => Promise<void>;
   onConfigChange: (next: QueueConfig) => void;
   onCrossfadeChange: (seconds: number) => void;
+  onApplyToneProfile: (profile: DjToneProfile) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
+  onToggleSaveTrack: (track: Track) => void;
+  onLoadSavedPlaylist: () => void;
 }
 
 export function SourcesTuningPanel({
   poolTracks,
+  savedPlaylist,
   currentTrack,
   config,
   crossfadeSeconds,
@@ -46,8 +53,11 @@ export function SourcesTuningPanel({
   onUpdateTrackMeta,
   onConfigChange,
   onCrossfadeChange,
+  onApplyToneProfile,
   onSelectPreset,
   onSavePreset,
+  onToggleSaveTrack,
+  onLoadSavedPlaylist,
 }: SourcesTuningPanelProps) {
   const [activeTab, setActiveTab] = useState<PanelTab>('sources');
 
@@ -60,13 +70,13 @@ export function SourcesTuningPanel({
       }`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="flex gap-1" role="tablist" aria-label="Sources and Tuning tabs">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Sources and Tuning tabs">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'sources'}
             onClick={() => setActiveTab('sources')}
-            className={`min-h-9 cursor-pointer rounded-[2px] border px-3 font-mono text-xs uppercase transition-colors ${
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
               activeTab === 'sources'
                 ? 'border-accent bg-accent text-on-accent font-semibold'
                 : 'border-border bg-control text-muted hover:text-text'
@@ -79,7 +89,7 @@ export function SourcesTuningPanel({
             role="tab"
             aria-selected={activeTab === 'tuning'}
             onClick={() => setActiveTab('tuning')}
-            className={`min-h-9 cursor-pointer rounded-[2px] border px-3 font-mono text-xs uppercase transition-colors ${
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
               activeTab === 'tuning'
                 ? 'border-accent bg-accent text-on-accent font-semibold'
                 : 'border-border bg-control text-muted hover:text-text'
@@ -90,9 +100,22 @@ export function SourcesTuningPanel({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'playlist'}
+            onClick={() => setActiveTab('playlist')}
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
+              activeTab === 'playlist'
+                ? 'border-cyan bg-cyan text-canvas font-semibold'
+                : 'border-border bg-control text-muted hover:text-text'
+            }`}
+          >
+            Playlist ({savedPlaylist.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'lyrics'}
             onClick={() => setActiveTab('lyrics')}
-            className={`min-h-9 cursor-pointer rounded-[2px] border px-3 font-mono text-xs uppercase transition-colors ${
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
               activeTab === 'lyrics'
                 ? 'border-accent bg-accent text-on-accent font-semibold'
                 : 'border-border bg-control text-muted hover:text-text'
@@ -124,8 +147,16 @@ export function SourcesTuningPanel({
           isAuthenticated={isAuthenticated}
           onConfigChange={onConfigChange}
           onCrossfadeChange={onCrossfadeChange}
+          onApplyToneProfile={onApplyToneProfile}
           onSelectPreset={onSelectPreset}
           onSavePreset={onSavePreset}
+        />
+      ) : activeTab === 'playlist' ? (
+        <SavedPlaylistPanel
+          tracks={savedPlaylist}
+          onPlayTrack={onPlayTrack}
+          onRemoveTrack={onToggleSaveTrack}
+          onLoadAllToDeck={onLoadSavedPlaylist}
         />
       ) : (
         <LyricsTelemetryPanel currentTrack={currentTrack} />
