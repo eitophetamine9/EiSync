@@ -10,6 +10,8 @@ const SHORTCUTS = [
   { key: 'J', action: 'Move the selected upcoming track one slot lower in the queue' },
   { key: 'K', action: 'Move the selected upcoming track one slot higher in the queue' },
   { key: 'R', action: 'Re-roll the unplayed queue using current intent and behavior signals' },
+  { key: '/', action: 'Focus the AI Command Bar immediately from anywhere on the deck' },
+  { key: '?', action: 'Toggle the quick keyboard shortcut reference overlay' },
 ] as const;
 
 export default function GuidePage() {
@@ -79,8 +81,9 @@ export default function GuidePage() {
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               Like or dislike tracks directly in the queue, inspect live Lyrics &amp; Telemetry in
               the side panel, and enable 0–6s Crossfade transitions inside Fine-Tune Parameters.
-              Skipping under 20s automatically nudges energy away from skipped styles, and signed-in
-              taste signals persist across sessions.
+              Skipping under 20s automatically nudges energy away from skipped styles, signed-in
+              taste signals persist across sessions, and Share Vibe copies a `/deck?vibe=...` link
+              while History lets you replay past tracks.
             </p>
           </article>
 
