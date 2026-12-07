@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import {
   ArrowDown,
   ArrowUp,
+  Disc3,
   History,
   ListMusic,
   Play,
@@ -141,32 +143,52 @@ export function LiveQueuePanel({
         >
           {queue.map((item, index) => {
             const selected = index === selectedIndex;
-            const energyPercent = Math.round((item.track.energy ?? item.targetEnergyAtSlot) * 100);
 
             return (
               <li
                 key={item.track.id}
                 onClick={() => onSelectIndex(index)}
-                className={`flex cursor-pointer flex-col gap-2 p-3 transition-colors ${
+                className={`group flex cursor-pointer flex-col gap-1.5 px-3 py-2.5 transition-colors ${
                   selected
-                    ? 'bg-deck ring-1 ring-inset ring-accent'
-                    : 'hover:bg-deck/60'
+                    ? 'bg-deck/90 ring-1 ring-inset ring-accent'
+                    : 'hover:bg-deck/65'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] tabular-nums text-muted">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <SourceBadge source={item.track.source} compact />
-                      <span className="truncate text-sm font-medium text-text">
-                        {item.track.title}
-                      </span>
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span className="w-5 shrink-0 font-mono text-[11px] tabular-nums text-muted">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-[2px] border border-border bg-deck">
+                      {item.track.artworkUrl ? (
+                        <Image
+                          src={item.track.artworkUrl}
+                          alt={`${item.track.title} cover`}
+                          width={36}
+                          height={36}
+                          unoptimized
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted">
+                          <Disc3 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </div>
+                      )}
                     </div>
-                    <p className="mt-0.5 truncate pl-6 text-xs text-muted">
-                      {item.track.artist}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <SourceBadge source={item.track.source} compact />
+                        <span className="truncate text-sm font-medium text-text">
+                          {item.track.title}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+                        <span className="truncate">{item.track.artist}</span>
+                        <span className="hidden truncate text-[11px] text-cyan sm:inline">
+                          {item.matchSummary}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
@@ -239,23 +261,7 @@ export function LiveQueuePanel({
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pl-6">
-                  <span className="text-[11px] text-cyan">{item.matchSummary}</span>
-
-                  <div className="flex items-center gap-2">
-                    <div
-                      aria-label={`Track energy ${energyPercent}%`}
-                      className="h-1.5 w-16 overflow-hidden rounded-[2px] bg-deck"
-                    >
-                      <div
-                        className="h-full bg-cyan transition-all"
-                        style={{ width: `${energyPercent}%` }}
-                      />
-                    </div>
-                    <span className="font-mono text-[10px] tabular-nums text-accent">
+                    <span className="ml-1 hidden font-mono text-[10px] tabular-nums text-accent sm:inline">
                       {Math.round(item.score * 100)}%
                     </span>
                   </div>

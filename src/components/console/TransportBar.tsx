@@ -2,6 +2,7 @@
 
 import type { RefObject } from 'react';
 import { Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import Image from 'next/image';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import type { UnifiedPlayerState } from '@/types/player';
@@ -101,9 +102,12 @@ export function TransportBar({
             >
               <div ref={youtubeContainerRef} className="h-full w-full" />
               {currentTrack?.artworkUrl ? (
-                <img
+                <Image
                   src={currentTrack.artworkUrl}
                   alt={`${currentTrack.title} cover`}
+                  width={56}
+                  height={48}
+                  unoptimized
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                 />
               ) : activeSource !== 'youtube' ? (
