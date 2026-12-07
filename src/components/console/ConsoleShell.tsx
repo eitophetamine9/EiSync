@@ -737,6 +737,7 @@ export function ConsoleShell({
           <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-7 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
+              history={playerState.history}
               selectedIndex={selectedQueueIndex}
               highlighted={activeTourStepId === 'explainable-queue'}
               likedTrackIds={likedTrackIds}
@@ -746,6 +747,7 @@ export function ConsoleShell({
               onMoveItem={handleMoveQueueItem}
               onRerollQueue={handleRerollQueue}
               onSignalTrack={recordBehaviorSignal}
+              onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
             />
           </div>
 
