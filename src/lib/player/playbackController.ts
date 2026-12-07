@@ -551,6 +551,13 @@ export class PlaybackController {
     await this.playTrack(target.track, { pushCurrentToHistory: true });
   }
 
+  async replayFromHistory(track: Track): Promise<void> {
+    await this.playTrack(track, {
+      pushCurrentToHistory: true,
+      statusNotice: `Replaying "${track.title}" from history`,
+    });
+  }
+
   async unmuteAndResume(): Promise<void> {
     const activeSource = this.state.activeSource;
     if (!activeSource) {
