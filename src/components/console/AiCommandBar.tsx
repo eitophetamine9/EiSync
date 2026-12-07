@@ -113,8 +113,14 @@ export function AiCommandBar({
             onChange={(event) => setPrompt(event.target.value)}
             placeholder="Describe your session (e.g. 2am coding in the rain, start calm and build focus)"
             maxLength={400}
-            className="min-h-12 w-full rounded-[2px] border border-border bg-deck pl-10 pr-4 text-sm text-text placeholder:text-muted transition-colors focus:border-accent"
+            className="min-h-12 w-full rounded-[2px] border border-border bg-deck/90 pl-10 pr-10 text-sm text-text placeholder:text-muted backdrop-blur transition-colors focus:border-accent focus:shadow-[0_0_20px_rgba(255,107,26,0.16)]"
           />
+          <kbd
+            aria-hidden="true"
+            className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-[2px] border border-border bg-control px-1.5 py-0.5 font-mono text-[10px] text-muted sm:inline"
+          >
+            /
+          </kbd>
         </div>
 
         <button
