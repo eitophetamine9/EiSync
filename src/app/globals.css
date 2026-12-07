@@ -92,20 +92,20 @@ body {
 @keyframes smoke-drift-a {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
   50% {
-    transform: translate3d(6%, 5%, 0) scale(1.08);
+    transform: translate3d(7%, 5%, 0) scale(1.1) rotate(3deg);
   }
 }
 
 @keyframes smoke-drift-b {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
   50% {
-    transform: translate3d(-7%, -4%, 0) scale(1.1);
+    transform: translate3d(-7%, -5%, 0) scale(1.12) rotate(-4deg);
   }
 }
 
@@ -115,30 +115,92 @@ body {
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(-4%, 6%, 0) scale(0.94);
+    transform: translate3d(-5%, 7%, 0) scale(0.92);
+  }
+}
+
+@keyframes smoke-ribbon-sway {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scaleX(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(2%, -1.5%, 0) scaleX(1.04);
+    opacity: 0.94;
+  }
+}
+
+@keyframes eq-bar-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes stage-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .smoke-layer-a {
-  animation: smoke-drift-a 24s ease-in-out infinite;
+  animation: smoke-drift-a 22s ease-in-out infinite;
   will-change: transform;
 }
 
 .smoke-layer-b {
-  animation: smoke-drift-b 30s ease-in-out infinite;
+  animation: smoke-drift-b 28s ease-in-out infinite;
   will-change: transform;
 }
 
 .smoke-layer-c {
-  animation: smoke-drift-c 20s ease-in-out infinite;
+  animation: smoke-drift-c 18s ease-in-out infinite;
   will-change: transform;
+}
+
+.smoke-ribbon {
+  animation: smoke-ribbon-sway 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.eq-bar {
+  transform-origin: bottom center;
+  animation: eq-bar-pulse 0.9s ease-in-out infinite;
+}
+
+.stage-enter {
+  animation: stage-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card-lift {
+  transition: transform 180ms ease, border-color 180ms ease;
+}
+
+.card-lift:hover {
+  transform: translateY(-2px);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .smoke-layer-a,
   .smoke-layer-b,
-  .smoke-layer-c {
+  .smoke-layer-c,
+  .smoke-ribbon,
+  .eq-bar,
+  .stage-enter {
     animation: none !important;
+  }
+
+  .card-lift:hover {
+    transform: none !important;
   }
 
   *,
