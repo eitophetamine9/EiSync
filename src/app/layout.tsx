@@ -22,6 +22,16 @@ export const metadata: Metadata = {
   title: 'EiSync — Cross-Platform Audio Queue Workstation',
   description:
     'Unify YouTube and Spotify tracks into an intent-driven queue shaped by mood, energy curves, and BPM.',
+  openGraph: {
+    title: 'EiSync — Cross-Platform Audio Queue Workstation',
+    description:
+      'Describe any vibe, curate free vocal tracks across genres, and shape one seamless deck arc.',
+    type: 'website',
+  },
+  other: {
+    'page-type': 'software',
+    'site-kind': 'software',
+  },
 };
 
 export const viewport: Viewport = {
@@ -39,6 +49,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-type="software"
       className={`${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="relative min-h-dvh bg-canvas text-text flex flex-col">
