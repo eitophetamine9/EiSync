@@ -392,24 +392,28 @@ export function ConsoleShell({
     setConfig(nextConfig);
 
     const queries = intent.searchQueries.slice(0, 3);
+    const recommendedTracks = intent.recommendedTracks ?? [];
     let nextPool = poolTracks;
 
-    if (queries.length > 0) {
-      const searchTasks: Array<Promise<Track[]>> = [];
-      for (const query of queries) {
-        const encoded = encodeURIComponent(query);
-        searchTasks.push(
-          fetch(`/api/music/discover?q=${encoded}&limit=6`)
-            .then(async (res) => {
-              if (!res.ok) {
-                return [] as Track[];
-              }
-              const data = (await res.json()) as { tracks?: Track[] };
-              return Array.isArray(data.tracks) ? data.tracks : [];
-            })
-            .catch(() => [] as Track[]),
-        );
-        if (initialSpotifyConnected) {
+    if (queries.length > 0 || recommendedTracks.length > 0) {
+      const searchTasks: Array<Promise<Track[]>> = [
+        fetch('/api/music/discover', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recommendedTracks, searchQueries: queries }),
+        })
+          .then(async (res) => {
+            if (!res.ok) {
+              return [] as Track[];
+            }
+            const data = (await res.json()) as { tracks?: Track[] };
+            return Array.isArray(data.tracks) ? data.tracks : [];
+          })
+          .catch(() => [] as Track[]),
+      ];
+      if (initialSpotifyConnected) {
+        for (const query of queries.slice(0, 2)) {
+          const encoded = encodeURIComponent(query);
           searchTasks.push(
             fetch(`/api/spotify/search?q=${encoded}&limit=6`)
               .then(async (res) => {
