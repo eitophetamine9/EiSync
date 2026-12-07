@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
+import { ShortcutOverlay } from '@/components/console/ShortcutOverlay';
 import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
 import { TopBar } from '@/components/console/TopBar';
@@ -69,6 +70,7 @@ export function ConsoleShell({
     readTourServerSnapshot,
   );
   const [tourOpenOverride, setTourOpenOverride] = useState<boolean | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const tourOpen = tourOpenOverride ?? !tourDismissed;
   const [tourStepIndex, setTourStepIndex] = useState(0);
   const [presets, setPresets] = useState<VibePreset[]>(mergedPresets);
@@ -650,6 +652,11 @@ export function ConsoleShell({
         }
       },
       onRerollQueue: handleRerollQueue,
+      onFocusCommandBar: () => {
+        const input = document.getElementById('ai-intent-input');
+        input?.focus();
+      },
+      onToggleShortcuts: () => setShortcutsOpen((prev) => !prev),
     }),
     [handleMoveQueueItem, handleNextWithBehavior, handleRerollQueue, selectedQueueIndex],
   );
@@ -698,6 +705,8 @@ export function ConsoleShell({
           onStepChange={handleTourStepChange}
           onClose={handleCloseTour}
         />
+
+        <ShortcutOverlay open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
         <AiCommandBar
           behaviorSignals={behaviorSignals}
