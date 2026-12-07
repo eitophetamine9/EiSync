@@ -13,6 +13,7 @@ import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
+import { decodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
 import type {
   BehaviorSignal,
@@ -132,6 +133,55 @@ export function ConsoleShell({
     },
     [userEmail],
   );
+
+  useEffect(() => {
+    const decoded = decodeVibeSearchParams(window.location.search);
+    if (!decoded) {
+      return;
+    }
+
+    let active = true;
+    const nextPatch = decoded.configPatch;
+
+    if (decoded.prompt) {
+      void fetch(`/api/music/discover?q=${encodeURIComponent(decoded.prompt)}&limit=8`)
+        .then(async (res) => {
+          if (!res.ok) {
+            return [] as Track[];
+          }
+          const data = (await res.json()) as { tracks?: Track[] };
+          return Array.isArray(data.tracks) ? data.tracks : [];
+        })
+        .then((tracks) => {
+          if (!active) {
+            return;
+          }
+          setActivePresetId(null);
+          setLastIntentReasoning(`Loaded shared vibe: "${decoded.prompt}"`);
+          setConfig((prev) => ({ ...prev, ...nextPatch }));
+          if (tracks.length > 0) {
+            setPoolTracks((prev) => {
+              const starterIds = new Set(STARTER_TRACK_POOL.map((item) => item.id));
+              const custom = prev.filter((item) => !starterIds.has(item.id));
+              return [...tracks, ...custom];
+            });
+          }
+        })
+        .catch(() => undefined);
+    } else {
+      void Promise.resolve().then(() => {
+        if (!active) {
+          return;
+        }
+        setActivePresetId(null);
+        setConfig((prev) => ({ ...prev, ...nextPatch }));
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!userEmail) {
