@@ -54,7 +54,7 @@ export function HeroStageSwitcher() {
           <ChevronLeft className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <div className="min-w-0 flex-1 rounded-[4px] border border-border/90 bg-canvas/85 p-3 shadow-[0_20px_60px_rgba(0,0,0,0.65)] backdrop-blur-md sm:p-5">
+        <div className="rim-cyan min-w-0 flex-1 rounded-[4px] border border-cyan/35 bg-canvas/80 p-3 backdrop-blur-md sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
             <div className="flex items-center gap-2">
               <EqualizerBars active />

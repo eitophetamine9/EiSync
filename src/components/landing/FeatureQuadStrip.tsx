@@ -63,7 +63,11 @@ export function FeatureQuadStrip() {
       {FEATURE_COLUMNS.map(({ label, headline, description, ctaLabel, href, accent, Icon }) => (
         <article
           key={label}
-          className="card-lift flex flex-col justify-between gap-4 rounded-[4px] border border-border bg-deck/95 p-5"
+          className={`card-lift flex flex-col justify-between gap-4 rounded-[4px] border bg-deck/90 p-5 backdrop-blur-md ${
+            accent === 'orange'
+              ? 'border-accent/30 hover:border-accent/70'
+              : 'border-cyan/30 hover:border-cyan/70'
+          }`}
         >
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
