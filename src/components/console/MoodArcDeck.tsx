@@ -191,6 +191,29 @@ export function MoodArcDeck({
         </div>
       ) : null}
 
+      <div className="grid gap-3 rounded-[2px] border border-border bg-control/60 p-3 sm:grid-cols-2">
+        <RangeSlider
+          id="target-energy-quick"
+          label="Energy Level"
+          min={0.05}
+          max={0.95}
+          step={0.01}
+          value={config.targetEnergy}
+          displayValue={`${Math.round(config.targetEnergy * 100)}%`}
+          onChange={(targetEnergy) => onConfigChange({ ...config, targetEnergy })}
+        />
+        <RangeSlider
+          id="crossfade-seconds-quick"
+          label="Crossfade Blend"
+          min={0}
+          max={6}
+          step={1}
+          value={crossfadeSeconds}
+          displayValue={crossfadeSeconds === 0 ? 'Off' : `${crossfadeSeconds}s`}
+          onChange={onCrossfadeChange}
+        />
+      </div>
+
       <div className="border-t border-border pt-3">
         <button
           type="button"
@@ -208,17 +231,6 @@ export function MoodArcDeck({
 
         {fineTuneOpen ? (
           <div className="mt-3 flex flex-col gap-4 border-t border-border pt-4">
-            <RangeSlider
-              id="target-energy"
-              label="Target Energy"
-              min={0.05}
-              max={0.95}
-              step={0.01}
-              value={config.targetEnergy}
-              displayValue={config.targetEnergy.toFixed(2)}
-              onChange={(targetEnergy) => onConfigChange({ ...config, targetEnergy })}
-            />
-
             <RangeSlider
               id="energy-tolerance"
               label="Energy Band (±)"
@@ -272,17 +284,6 @@ export function MoodArcDeck({
               value={config.cooldownTracks}
               displayValue={`${config.cooldownTracks} tracks`}
               onChange={(cooldownTracks) => onConfigChange({ ...config, cooldownTracks })}
-            />
-
-            <RangeSlider
-              id="crossfade-seconds"
-              label="Crossfade Transition"
-              min={0}
-              max={6}
-              step={1}
-              value={crossfadeSeconds}
-              displayValue={crossfadeSeconds === 0 ? 'Off' : `${crossfadeSeconds}s`}
-              onChange={onCrossfadeChange}
             />
           </div>
         ) : null}
