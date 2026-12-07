@@ -59,7 +59,7 @@ export function TransportBar({
     <footer
       data-tour="transport-deck"
       aria-label="Unified Playback Transport"
-      className={`border-t bg-deck/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors ${
+      className={`border-t bg-deck/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors ${
         highlighted ? 'border-accent' : 'border-border'
       }`}
     >
