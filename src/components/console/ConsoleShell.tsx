@@ -630,7 +630,7 @@ export function ConsoleShell({
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
   return (
-    <div className="flex min-h-dvh w-full min-w-0 flex-col bg-transparent text-text">
+    <div className="relative flex min-h-dvh w-full min-w-0 flex-col bg-transparent text-text">
       <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
         <TopBar
           userEmail={userEmail}
