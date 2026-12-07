@@ -1,7 +1,7 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
 import Image from 'next/image';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
@@ -11,6 +11,7 @@ interface TransportBarProps {
   state: UnifiedPlayerState;
   youtubeContainerRef: RefObject<HTMLDivElement | null>;
   highlighted?: boolean;
+  isCurrentSaved?: boolean;
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -18,6 +19,7 @@ interface TransportBarProps {
   onVolumeChange: (volume: number) => void;
   onUnmuteAndResume: () => void;
   onSkipToNextYouTube: () => void;
+  onToggleSaveCurrent?: () => void;
 }
 
 function formatTime(ms: number): string {
@@ -31,6 +33,7 @@ export function TransportBar({
   state,
   youtubeContainerRef,
   highlighted = false,
+  isCurrentSaved = false,
   onTogglePlayPause,
   onNext,
   onPrevious,
@@ -38,6 +41,7 @@ export function TransportBar({
   onVolumeChange,
   onUnmuteAndResume,
   onSkipToNextYouTube,
+  onToggleSaveCurrent,
 }: TransportBarProps) {
   const {
     currentTrack,
@@ -171,6 +175,26 @@ export function TransportBar({
             >
               <SkipForward className="h-4 w-4" aria-hidden="true" />
             </button>
+
+            {currentTrack && onToggleSaveCurrent ? (
+              <button
+                type="button"
+                aria-label={isCurrentSaved ? 'Remove from Playlist (P)' : 'Keep in Playlist (P)'}
+                title={isCurrentSaved ? 'Remove from Playlist (P)' : 'Keep in Playlist (P)'}
+                onClick={onToggleSaveCurrent}
+                className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border bg-control transition-colors ${
+                  isCurrentSaved
+                    ? 'border-cyan text-cyan'
+                    : 'border-border text-muted hover:border-cyan hover:text-text'
+                }`}
+              >
+                {isCurrentSaved ? (
+                  <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Bookmark className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
           </div>
 
           <div className="hidden items-center gap-2 sm:flex">

@@ -847,11 +847,13 @@ export function ConsoleShell({
               highlighted={activeTourStepId === 'explainable-queue'}
               likedTrackIds={likedTrackIds}
               dislikedTrackIds={dislikedTrackIds}
+              savedPlaylistIds={savedPlaylistIds}
               onSelectIndex={setSelectedQueueIndex}
               onPlayQueueIndex={handlePlayQueueIndex}
               onMoveItem={handleMoveQueueItem}
               onRerollQueue={handleRerollQueue}
               onSignalTrack={recordBehaviorSignal}
+              onToggleSaveTrack={handleToggleSaveTrack}
               onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
             />
           </div>
@@ -913,6 +915,9 @@ export function ConsoleShell({
           state={playerState}
           youtubeContainerRef={youtubeContainerRef}
           highlighted={activeTourStepId === 'transport-deck'}
+          isCurrentSaved={
+            playerState.currentTrack ? savedPlaylistIds.has(playerState.currentTrack.id) : false
+          }
           onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
           onNext={handleNextWithBehavior}
           onPrevious={handlePreviousWithBehavior}
@@ -920,6 +925,11 @@ export function ConsoleShell({
           onVolumeChange={(volume) => void controllerRef.current?.setVolume(volume)}
           onUnmuteAndResume={() => void controllerRef.current?.unmuteAndResume()}
           onSkipToNextYouTube={() => void controllerRef.current?.skipToNextYouTube()}
+          onToggleSaveCurrent={() => {
+            if (playerState.currentTrack) {
+              handleToggleSaveTrack(playerState.currentTrack);
+            }
+          }}
         />
       </div>
     </div>

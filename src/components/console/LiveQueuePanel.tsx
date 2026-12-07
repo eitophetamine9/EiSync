@@ -5,6 +5,8 @@ import Image from 'next/image';
 import {
   ArrowDown,
   ArrowUp,
+  Bookmark,
+  BookmarkCheck,
   Disc3,
   History,
   ListMusic,
@@ -24,11 +26,13 @@ interface LiveQueuePanelProps {
   highlighted?: boolean;
   likedTrackIds?: ReadonlySet<string>;
   dislikedTrackIds?: ReadonlySet<string>;
+  savedPlaylistIds?: ReadonlySet<string>;
   onSelectIndex: (index: number) => void;
   onPlayQueueIndex: (index: number) => void;
   onMoveItem: (fromIndex: number, toIndex: number) => void;
   onRerollQueue: () => void;
   onSignalTrack?: (track: Track, kind: BehaviorSignalKind) => void;
+  onToggleSaveTrack?: (track: Track) => void;
   onReplayHistory?: (track: Track) => void;
 }
 
@@ -39,11 +43,13 @@ export function LiveQueuePanel({
   highlighted = false,
   likedTrackIds,
   dislikedTrackIds,
+  savedPlaylistIds,
   onSelectIndex,
   onPlayQueueIndex,
   onMoveItem,
   onRerollQueue,
   onSignalTrack,
+  onToggleSaveTrack,
   onReplayHistory,
 }: LiveQueuePanelProps) {
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
@@ -192,6 +198,31 @@ export function LiveQueuePanel({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
+                    {onToggleSaveTrack ? (
+                      <button
+                        type="button"
+                        aria-label={
+                          savedPlaylistIds?.has(item.track.id)
+                            ? `Remove ${item.track.title} from playlist`
+                            : `Save ${item.track.title} to playlist`
+                        }
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleSaveTrack(item.track);
+                        }}
+                        className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
+                          savedPlaylistIds?.has(item.track.id)
+                            ? 'border-cyan text-cyan'
+                            : 'text-muted hover:text-text'
+                        }`}
+                      >
+                        {savedPlaylistIds?.has(item.track.id) ? (
+                          <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : null}
                     {onSignalTrack ? (
                       <>
                         <button
