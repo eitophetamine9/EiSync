@@ -3,14 +3,16 @@
 import { useState } from 'react';
 import { LyricsTelemetryPanel } from '@/components/console/LyricsTelemetryPanel';
 import { MoodArcDeck } from '@/components/console/MoodArcDeck';
+import { SavedPlaylistPanel } from '@/components/console/SavedPlaylistPanel';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
 import type { QueueConfig, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
 
-type PanelTab = 'sources' | 'tuning' | 'lyrics';
+type PanelTab = 'sources' | 'tuning' | 'playlist' | 'lyrics';
 
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
+  savedPlaylist: Track[];
   currentTrack: Track | null;
   config: QueueConfig;
   crossfadeSeconds: number;
@@ -30,10 +32,13 @@ interface SourcesTuningPanelProps {
   onCrossfadeChange: (seconds: number) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
+  onToggleSaveTrack: (track: Track) => void;
+  onLoadSavedPlaylist: () => void;
 }
 
 export function SourcesTuningPanel({
   poolTracks,
+  savedPlaylist,
   currentTrack,
   config,
   crossfadeSeconds,
@@ -48,6 +53,8 @@ export function SourcesTuningPanel({
   onCrossfadeChange,
   onSelectPreset,
   onSavePreset,
+  onToggleSaveTrack,
+  onLoadSavedPlaylist,
 }: SourcesTuningPanelProps) {
   const [activeTab, setActiveTab] = useState<PanelTab>('sources');
 
@@ -90,6 +97,19 @@ export function SourcesTuningPanel({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'playlist'}
+            onClick={() => setActiveTab('playlist')}
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
+              activeTab === 'playlist'
+                ? 'border-cyan bg-cyan text-canvas font-semibold'
+                : 'border-border bg-control text-muted hover:text-text'
+            }`}
+          >
+            Playlist ({savedPlaylist.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'lyrics'}
             onClick={() => setActiveTab('lyrics')}
             className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
@@ -126,6 +146,13 @@ export function SourcesTuningPanel({
           onCrossfadeChange={onCrossfadeChange}
           onSelectPreset={onSelectPreset}
           onSavePreset={onSavePreset}
+        />
+      ) : activeTab === 'playlist' ? (
+        <SavedPlaylistPanel
+          tracks={savedPlaylist}
+          onPlayTrack={onPlayTrack}
+          onRemoveTrack={onToggleSaveTrack}
+          onLoadAllToDeck={onLoadSavedPlaylist}
         />
       ) : (
         <LyricsTelemetryPanel currentTrack={currentTrack} />

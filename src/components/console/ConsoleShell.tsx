@@ -861,6 +861,7 @@ export function ConsoleShell({
           <div className={`${mobileTab === 'sources' ? 'block' : 'hidden'} min-w-0 lg:col-span-5 lg:block`}>
             <SourcesTuningPanel
               poolTracks={poolTracks}
+              savedPlaylist={savedPlaylist}
               currentTrack={playerState.currentTrack}
               config={config}
               crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
@@ -875,6 +876,18 @@ export function ConsoleShell({
               onCrossfadeChange={(seconds) => controllerRef.current?.setCrossfadeSeconds(seconds)}
               onSelectPreset={handleSelectPreset}
               onSavePreset={handleSavePreset}
+              onToggleSaveTrack={handleToggleSaveTrack}
+              onLoadSavedPlaylist={() => {
+                if (savedPlaylist.length === 0) {
+                  return;
+                }
+                setPoolTracks((prev) => {
+                  const seen = new Set(savedPlaylist.map((item) => item.id));
+                  const rest = prev.filter((item) => !seen.has(item.id));
+                  return [...savedPlaylist, ...rest];
+                });
+                void controllerRef.current?.playTrack(savedPlaylist[0]!);
+              }}
             />
           </div>
         </main>
