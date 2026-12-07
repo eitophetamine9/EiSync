@@ -76,7 +76,7 @@ export function LyricsTelemetryPanel({ currentTrack }: LyricsTelemetryPanelProps
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 rounded-[2px] border border-border bg-control p-3">
+      <div className="flex flex-col gap-2 rounded-[2px] border border-border bg-control/85 p-3">
         <div className="flex items-center justify-between gap-2">
           <span className="truncate text-sm font-medium text-text">{currentTrack.title}</span>
           <SourceBadge source={currentTrack.source} compact />
