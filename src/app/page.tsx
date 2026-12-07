@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, SlidersHorizontal, Sparkles, Unplug } from 'lucide-react';
+import { FeatureQuadStrip } from '@/components/landing/FeatureQuadStrip';
 import { HeroStageSwitcher } from '@/components/landing/HeroStageSwitcher';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { WaveDivider } from '@/components/layout/WaveDivider';
@@ -80,27 +81,7 @@ export default function LandingPage() {
         </section>
 
         <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-12 px-4 py-10 sm:gap-16 sm:px-6 sm:py-14">
-          <section
-            aria-label="Three-step workflow"
-            className="grid gap-4 md:grid-cols-3"
-          >
-            {WORKFLOW_STEPS.map((step) => (
-              <div
-                key={step.index}
-                className="flex flex-col gap-2.5 rounded-[2px] border border-border bg-deck p-5"
-              >
-                <span className="font-mono text-xs font-semibold text-cyan">
-                  {step.index}
-                </span>
-                <h2 className="text-base font-semibold tracking-tight text-text">
-                  {step.title}
-                </h2>
-                <p className="text-xs leading-relaxed text-muted sm:text-sm">
-                  {step.detail}
-                </p>
-              </div>
-            ))}
-          </section>
+          <FeatureQuadStrip />
 
           <section
             aria-label="Playback compatibility"
