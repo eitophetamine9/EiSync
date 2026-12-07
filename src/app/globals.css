@@ -122,12 +122,24 @@ body {
 @keyframes smoke-ribbon-sway {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scaleX(1);
-    opacity: 0.72;
+    transform: translate3d(-2%, 0, 0) scaleX(1.04) scaleY(1);
+    opacity: 0.78;
   }
   50% {
-    transform: translate3d(2%, -1.5%, 0) scaleX(1.04);
-    opacity: 0.94;
+    transform: translate3d(2%, -2%, 0) scaleX(1.08) scaleY(1.06);
+    opacity: 0.98;
+  }
+}
+
+@keyframes smoke-ribbon-counter {
+  0%,
+  100% {
+    transform: translate3d(2%, 1%, 0) scaleX(1.05);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(-2.5%, -1.5%, 0) scaleX(1.09);
+    opacity: 0.92;
   }
 }
 
@@ -168,7 +180,12 @@ body {
 }
 
 .smoke-ribbon {
-  animation: smoke-ribbon-sway 16s ease-in-out infinite;
+  animation: smoke-ribbon-sway 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.smoke-ribbon-counter {
+  animation: smoke-ribbon-counter 18s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
@@ -194,6 +211,7 @@ body {
   .smoke-layer-b,
   .smoke-layer-c,
   .smoke-ribbon,
+  .smoke-ribbon-counter,
   .eq-bar,
   .stage-enter {
     animation: none !important;

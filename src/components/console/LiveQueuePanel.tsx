@@ -49,7 +49,7 @@ export function LiveQueuePanel({
     <section
       data-tour="explainable-queue"
       aria-label="Up Next Queue"
-      className={`flex w-full min-w-0 flex-col gap-4 rounded-[2px] border bg-deck/90 p-3.5 backdrop-blur-md sm:p-4 transition-colors ${
+      className={`flex w-full min-w-0 flex-col gap-4 rounded-[2px] border bg-deck/75 p-3.5 backdrop-blur-md sm:p-4 transition-colors ${
         highlighted ? 'border-accent' : 'border-border'
       }`}
     >

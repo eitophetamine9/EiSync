@@ -10,29 +10,40 @@ export function WaveDivider({ flip = false, className = '' }: WaveDividerProps) 
       className={`pointer-events-none w-full overflow-hidden leading-none ${flip ? 'rotate-180' : ''} ${className}`}
     >
       <svg
-        viewBox="0 0 1440 72"
+        viewBox="0 0 1440 120"
         preserveAspectRatio="none"
-        className="h-10 w-full sm:h-14"
+        className="h-16 w-full sm:h-24"
         xmlns="http://www.w3.org/2000/svg"
       >
+        <defs>
+          <linearGradient id="wave-band-glow" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#ff6b1a" stopOpacity="0.22" />
+            <stop offset="50%" stopColor="#4dc9e6" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#ff6b1a" stopOpacity="0.20" />
+          </linearGradient>
+        </defs>
         <path
-          d="M0 44 C 190 12, 360 66, 610 38 C 860 10, 1080 62, 1440 24 L 1440 72 L 0 72 Z"
-          fill="#111318"
-          fillOpacity="0.92"
+          d="M0 68 C 210 14, 420 106, 700 48 C 960 -4, 1190 96, 1440 34 L 1440 120 L 0 120 Z"
+          fill="url(#wave-band-glow)"
         />
         <path
-          d="M0 44 C 190 12, 360 66, 610 38 C 860 10, 1080 62, 1440 24"
+          d="M0 84 C 240 36, 480 112, 760 66 C 1030 22, 1240 94, 1440 52 L 1440 120 L 0 120 Z"
+          fill="#111318"
+          fillOpacity="0.94"
+        />
+        <path
+          d="M0 68 C 210 14, 420 106, 700 48 C 960 -4, 1190 96, 1440 34"
           fill="none"
           stroke="#4dc9e6"
-          strokeOpacity="0.35"
-          strokeWidth="1.5"
+          strokeOpacity="0.58"
+          strokeWidth="2"
         />
         <path
-          d="M0 54 C 240 28, 490 68, 760 44 C 1030 20, 1240 58, 1440 36"
+          d="M0 84 C 240 36, 480 112, 760 66 C 1030 22, 1240 94, 1440 52"
           fill="none"
           stroke="#ff6b1a"
-          strokeOpacity="0.28"
-          strokeWidth="1"
+          strokeOpacity="0.52"
+          strokeWidth="1.75"
         />
       </svg>
     </div>
