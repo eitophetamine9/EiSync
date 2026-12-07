@@ -52,7 +52,7 @@ export default function LandingPage() {
                   href="/deck"
                   className="inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-accent px-5 text-xs font-semibold tracking-wide text-on-accent shadow-[0_0_24px_rgba(255,107,26,0.28)] transition-opacity hover:opacity-90"
                 >
-                  Launch Studio
+                  Start Listening
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
 

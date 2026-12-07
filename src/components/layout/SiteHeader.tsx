@@ -16,25 +16,6 @@ export function SiteHeader({ activePath }: SiteHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-border/80 bg-canvas/85 backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
-          <Link
-            href="/"
-            className={`text-xs font-medium tracking-wide transition-colors ${
-              activePath === '/' ? 'text-text' : 'text-muted hover:text-cyan'
-            }`}
-          >
-            Overview
-          </Link>
-          <Link
-            href="/guide"
-            className={`text-xs font-medium tracking-wide transition-colors ${
-              activePath === '/guide' ? 'text-text' : 'text-muted hover:text-cyan'
-            }`}
-          >
-            How It Works
-          </Link>
-        </nav>
-
         <Link
           href="/"
           className="inline-flex items-center gap-2.5 text-text transition-opacity hover:opacity-90"
@@ -54,20 +35,33 @@ export function SiteHeader({ activePath }: SiteHeaderProps) {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
           <Link
-            href="/deck"
-            className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-border bg-deck/90 px-3.5 text-xs font-medium text-text transition-colors hover:border-cyan"
+            href="/"
+            className={`text-xs font-medium tracking-wide transition-colors ${
+              activePath === '/' ? 'text-text' : 'text-muted hover:text-cyan'
+            }`}
           >
-            <EqualizerBars active />
-            <span className="font-mono text-[11px] text-cyan">Start Listening</span>
-            <Play className="h-3 w-3 text-accent" aria-hidden="true" />
+            Overview
           </Link>
           <Link
-            href="/deck"
-            className="inline-flex min-h-10 items-center rounded-[2px] bg-accent px-4 text-xs font-semibold tracking-wide text-on-accent transition-opacity hover:opacity-90"
+            href="/guide"
+            className={`text-xs font-medium tracking-wide transition-colors ${
+              activePath === '/guide' ? 'text-text' : 'text-muted hover:text-cyan'
+            }`}
           >
-            Launch Studio
+            How It Works
+          </Link>
+        </nav>
+
+        <div className="hidden items-center md:flex">
+          <Link
+            href="/deck"
+            className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-accent/60 bg-deck/90 px-4 text-xs font-medium text-text shadow-[0_0_20px_rgba(255,107,26,0.18)] transition-colors hover:border-cyan hover:text-cyan"
+          >
+            <EqualizerBars active />
+            <span className="font-mono text-[11px]">Start Listening</span>
+            <Play className="h-3 w-3 text-accent" aria-hidden="true" />
           </Link>
         </div>
 
@@ -110,10 +104,10 @@ export function SiteHeader({ activePath }: SiteHeaderProps) {
           <Link
             href="/deck"
             onClick={() => setMenuOpen(false)}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-[2px] bg-accent px-3 text-xs font-semibold text-on-accent"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-[2px] border border-accent/60 bg-deck px-3 text-xs font-semibold text-text"
           >
             <EqualizerBars active />
-            Launch Studio
+            Start Listening
           </Link>
         </nav>
       ) : null}
