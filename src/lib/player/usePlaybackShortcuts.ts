@@ -10,6 +10,7 @@ export interface PlaybackShortcutHandlers {
   onRerollQueue: () => void;
   onFocusCommandBar?: () => void;
   onToggleShortcuts?: () => void;
+  onToggleSavePlaylist?: () => void;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -51,6 +52,9 @@ export function usePlaybackShortcuts(handlers: PlaybackShortcutHandlers): void {
       } else if (key === 'r') {
         event.preventDefault();
         handlers.onRerollQueue();
+      } else if (key === 'p' && handlers.onToggleSavePlaylist) {
+        event.preventDefault();
+        handlers.onToggleSavePlaylist();
       } else if (event.key === '/' && handlers.onFocusCommandBar) {
         event.preventDefault();
         handlers.onFocusCommandBar();
