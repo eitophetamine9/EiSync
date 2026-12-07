@@ -29,6 +29,7 @@ import type { Track } from '@/types/track';
 type MobileDeckTab = 'queue' | 'sources';
 
 const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
+const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
 
 function subscribeTourStorage(callback: () => void): () => void {
@@ -88,6 +89,7 @@ export function ConsoleShell({
     cooldownTracks: defaultPreset.cooldownTracks,
   });
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
+  const [savedPlaylist, setSavedPlaylist] = useState<Track[]>([]);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
@@ -185,6 +187,81 @@ export function ConsoleShell({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) {
+        return;
+      }
+      try {
+        const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Track[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setSavedPlaylist(parsed);
+          }
+        }
+      } catch {
+        return;
+      }
+    });
+
+    if (userEmail) {
+      void fetch('/api/playlist')
+        .then(async (res) => {
+          if (!res.ok) {
+            return;
+          }
+          const data = (await res.json()) as { tracks?: Track[] };
+          if (active && Array.isArray(data.tracks) && data.tracks.length > 0) {
+            setSavedPlaylist(data.tracks);
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [userEmail]);
+
+  const handleToggleSaveTrack = useCallback(
+    (track: Track) => {
+      let removed = false;
+      setSavedPlaylist((prev) => {
+        const exists = prev.some((item) => item.id === track.id);
+        removed = exists;
+        const next = exists ? prev.filter((item) => item.id !== track.id) : [track, ...prev];
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next.slice(0, 200)));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+
+      if (userEmail) {
+        if (removed) {
+          void fetch(`/api/playlist?trackId=${encodeURIComponent(track.id)}`, {
+            method: 'DELETE',
+          }).catch(() => undefined);
+        } else {
+          void fetch('/api/playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ track }),
+          }).catch(() => undefined);
+        }
+      }
+    },
+    [userEmail],
+  );
+
+  const savedPlaylistIds = useMemo(
+    () => new Set(savedPlaylist.map((item) => item.id)),
+    [savedPlaylist],
+  );
 
   useEffect(() => {
     if (!userEmail) {
@@ -662,8 +739,23 @@ export function ConsoleShell({
         input?.focus();
       },
       onToggleShortcuts: () => setShortcutsOpen((prev) => !prev),
+      onToggleSavePlaylist: () => {
+        const active =
+          controllerRef.current?.getState().currentTrack ??
+          controllerRef.current?.getState().queue[selectedQueueIndex]?.track ??
+          null;
+        if (active) {
+          handleToggleSaveTrack(active);
+        }
+      },
     }),
-    [handleMoveQueueItem, handleNextWithBehavior, handleRerollQueue, selectedQueueIndex],
+    [
+      handleMoveQueueItem,
+      handleNextWithBehavior,
+      handleRerollQueue,
+      handleToggleSaveTrack,
+      selectedQueueIndex,
+    ],
   );
 
   usePlaybackShortcuts(shortcutHandlers);
