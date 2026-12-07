@@ -5,6 +5,7 @@ import { LyricsTelemetryPanel } from '@/components/console/LyricsTelemetryPanel'
 import { MoodArcDeck } from '@/components/console/MoodArcDeck';
 import { SavedPlaylistPanel } from '@/components/console/SavedPlaylistPanel';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
+import type { DjToneProfile } from '@/lib/djToneProfiles';
 import type { QueueConfig, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
 
@@ -30,6 +31,7 @@ interface SourcesTuningPanelProps {
   ) => Promise<void>;
   onConfigChange: (next: QueueConfig) => void;
   onCrossfadeChange: (seconds: number) => void;
+  onApplyToneProfile: (profile: DjToneProfile) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
   onToggleSaveTrack: (track: Track) => void;
@@ -51,6 +53,7 @@ export function SourcesTuningPanel({
   onUpdateTrackMeta,
   onConfigChange,
   onCrossfadeChange,
+  onApplyToneProfile,
   onSelectPreset,
   onSavePreset,
   onToggleSaveTrack,
@@ -144,6 +147,7 @@ export function SourcesTuningPanel({
           isAuthenticated={isAuthenticated}
           onConfigChange={onConfigChange}
           onCrossfadeChange={onCrossfadeChange}
+          onApplyToneProfile={onApplyToneProfile}
           onSelectPreset={onSelectPreset}
           onSavePreset={onSavePreset}
         />

@@ -10,6 +10,7 @@ import { TopBar } from '@/components/console/TopBar';
 import { TransportBar } from '@/components/console/TransportBar';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
+import { applyDjToneProfile } from '@/lib/djToneProfiles';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
@@ -874,6 +875,12 @@ export function ConsoleShell({
               onUpdateTrackMeta={handleUpdateTrackMeta}
               onConfigChange={handleConfigChange}
               onCrossfadeChange={(seconds) => controllerRef.current?.setCrossfadeSeconds(seconds)}
+              onApplyToneProfile={(profile) => {
+                setActivePresetId(null);
+                setLastIntentReasoning(`DJ Tone: ${profile.label} (${profile.subtitle})`);
+                setConfig((prev) => applyDjToneProfile(prev, profile));
+                controllerRef.current?.setCrossfadeSeconds(profile.crossfadeSeconds);
+              }}
               onSelectPreset={handleSelectPreset}
               onSavePreset={handleSavePreset}
               onToggleSaveTrack={handleToggleSaveTrack}
