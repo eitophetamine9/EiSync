@@ -29,7 +29,6 @@ export function AiCommandBar({
   presets,
   activePresetId,
   lastIntentReasoning,
-  lastIntentProvider,
   highlighted = false,
   onApplyIntent,
   onSelectPreset,

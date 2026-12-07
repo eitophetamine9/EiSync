@@ -60,13 +60,13 @@ export function SourcesTuningPanel({
       }`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="flex gap-1" role="tablist" aria-label="Sources and Tuning tabs">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Sources and Tuning tabs">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'sources'}
             onClick={() => setActiveTab('sources')}
-            className={`min-h-9 cursor-pointer rounded-[2px] border px-3 font-mono text-xs uppercase transition-colors ${
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
               activeTab === 'sources'
                 ? 'border-accent bg-accent text-on-accent font-semibold'
                 : 'border-border bg-control text-muted hover:text-text'
@@ -79,7 +79,7 @@ export function SourcesTuningPanel({
             role="tab"
             aria-selected={activeTab === 'tuning'}
             onClick={() => setActiveTab('tuning')}
-            className={`min-h-9 cursor-pointer rounded-[2px] border px-3 font-mono text-xs uppercase transition-colors ${
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
               activeTab === 'tuning'
                 ? 'border-accent bg-accent text-on-accent font-semibold'
                 : 'border-border bg-control text-muted hover:text-text'
@@ -92,7 +92,7 @@ export function SourcesTuningPanel({
             role="tab"
             aria-selected={activeTab === 'lyrics'}
             onClick={() => setActiveTab('lyrics')}
-            className={`min-h-9 cursor-pointer rounded-[2px] border px-3 font-mono text-xs uppercase transition-colors ${
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
               activeTab === 'lyrics'
                 ? 'border-accent bg-accent text-on-accent font-semibold'
                 : 'border-border bg-control text-muted hover:text-text'
