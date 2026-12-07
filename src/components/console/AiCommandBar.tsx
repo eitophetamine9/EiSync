@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Sparkles, Terminal } from 'lucide-react';
+import { Check, Share2, Sparkles, Terminal } from 'lucide-react';
 import { inferIntentHeuristic } from '@/lib/ai/heuristics';
 import type {
   BehaviorSignal,
@@ -20,6 +20,7 @@ interface AiCommandBarProps {
   highlighted?: boolean;
   onApplyIntent: (intent: IntentConfigResult) => Promise<void> | void;
   onSelectPreset: (preset: VibePreset) => void;
+  onCopyShareUrl?: (prompt: string) => Promise<void> | void;
 }
 
 export function AiCommandBar({
@@ -32,9 +33,11 @@ export function AiCommandBar({
   highlighted = false,
   onApplyIntent,
   onSelectPreset,
+  onCopyShareUrl,
 }: AiCommandBarProps) {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const submitPrompt = async (value: string) => {
@@ -154,11 +157,38 @@ export function AiCommandBar({
           })}
         </div>
 
-        {earlySkipsCount > 0 ? (
-          <span className="font-mono text-[11px] text-cyan uppercase">
-            ADAPTING TO {earlySkipsCount} SKIP{earlySkipsCount > 1 ? 'S' : ''}
-          </span>
-        ) : null}
+        <div className="flex items-center gap-3">
+          {earlySkipsCount > 0 ? (
+            <span className="font-mono text-[11px] text-cyan uppercase">
+              ADAPTING TO {earlySkipsCount} SKIP{earlySkipsCount > 1 ? 'S' : ''}
+            </span>
+          ) : null}
+
+          {onCopyShareUrl ? (
+            <button
+              type="button"
+              onClick={() => {
+                void Promise.resolve(onCopyShareUrl(prompt)).then(() => {
+                  setCopiedShare(true);
+                  setTimeout(() => setCopiedShare(false), 1800);
+                });
+              }}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-deck px-2.5 font-mono text-[11px] text-text transition-colors hover:border-cyan hover:text-cyan"
+            >
+              {copiedShare ? (
+                <>
+                  <Check className="h-3 w-3 text-cyan" aria-hidden="true" />
+                  Copied Link
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3 w-3 text-accent" aria-hidden="true" />
+                  Share Vibe
+                </>
+              )}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {lastIntentReasoning ? (

@@ -13,7 +13,7 @@ import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
-import { decodeVibeSearchParams } from '@/lib/vibeShare';
+import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
 import type {
   BehaviorSignal,
@@ -717,6 +717,11 @@ export function ConsoleShell({
           highlighted={activeTourStepId === 'ai-command'}
           onApplyIntent={handleApplyIntent}
           onSelectPreset={handleSelectPreset}
+          onCopyShareUrl={async (promptValue) => {
+            const qs = encodeVibeSearchParams(config, promptValue);
+            const url = `${window.location.origin}/deck?${qs}`;
+            await navigator.clipboard?.writeText(url).catch(() => undefined);
+          }}
         />
 
         <main className="grid w-full min-w-0 flex-1 gap-4 lg:grid-cols-12">
