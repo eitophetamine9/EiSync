@@ -8,6 +8,7 @@ import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
 import { TopBar } from '@/components/console/TopBar';
 import { TransportBar } from '@/components/console/TransportBar';
+import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
@@ -687,8 +688,16 @@ export function ConsoleShell({
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
   return (
-    <div className="relative flex min-h-dvh w-full min-w-0 flex-col bg-transparent text-text">
-      <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
+    <div className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text">
+      <SonicFiligree
+        side="left"
+        className="pointer-events-none fixed -left-16 top-20 z-0 hidden h-80 w-52 opacity-65 xl:block"
+      />
+      <SonicFiligree
+        side="right"
+        className="pointer-events-none fixed -right-16 top-28 z-0 hidden h-80 w-52 opacity-65 xl:block"
+      />
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
         <TopBar
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}
