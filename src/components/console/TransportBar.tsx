@@ -154,7 +154,7 @@ export function TransportBar({
               type="button"
               aria-label={isPlaying ? 'Pause playback' : 'Start playback'}
               onClick={onTogglePlayPause}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] bg-accent text-on-accent transition-opacity hover:opacity-90"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_0_20px_rgba(255,107,26,0.3)] transition-transform hover:scale-105"
             >
               {isPlaying ? (
                 <Pause className="h-5 w-5" aria-hidden="true" />
@@ -206,7 +206,7 @@ export function TransportBar({
             step={500}
             value={Math.min(progressMs, maxDuration)}
             onChange={(event) => onSeek(Number(event.target.value))}
-            className="h-1.5 flex-1 cursor-pointer appearance-none rounded-[2px] bg-control accent-accent"
+            className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-control accent-accent"
           />
           <span className="w-10 font-mono text-[11px] tabular-nums text-muted">
             {formatTime(durationMs || (currentTrack?.durationMs ?? 0))}
