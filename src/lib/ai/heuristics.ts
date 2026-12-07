@@ -3,6 +3,7 @@ import type {
   BehaviorSignal,
   IntentConfigResult,
   IntentSessionContext,
+  RecommendedTrackSeed,
 } from '@/types/queue';
 import { CORE_MOOD_TAGS, type CoreMoodTag } from '@/types/track';
 
@@ -41,6 +42,64 @@ function buildHeuristicSearchQueries(prompt: string, moods: CoreMoodTag[]): stri
   }
 
   return Array.from(new Set(queries)).slice(0, 3);
+}
+
+function buildHeuristicRecommendedTracks(
+  lower: string,
+  moods: CoreMoodTag[],
+): RecommendedTrackSeed[] {
+  if (/sad|heartbreak|lonely|cry|melanchol|blue/.test(lower)) {
+    return [
+      { title: 'Ivy', artist: 'Frank Ocean' },
+      { title: 'Liability', artist: 'Lorde' },
+      { title: 'Skinny Love', artist: 'Bon Iver' },
+      { title: 'When the Party Is Over', artist: 'Billie Eilish' },
+      { title: 'Motion Sickness', artist: 'Phoebe Bridgers' },
+    ];
+  }
+  if (/r&b|rnb|90s|soul|neo-soul/.test(lower)) {
+    return [
+      { title: 'Ex-Factor', artist: 'Lauryn Hill' },
+      { title: 'Redbone', artist: 'Childish Gambino' },
+      { title: 'Adorn', artist: 'Miguel' },
+      { title: 'Untitled (How Does It Feel)', artist: 'D Angelo' },
+      { title: 'Snooze', artist: 'SZA' },
+    ];
+  }
+  if (/gym|workout|hype|rap|hip-hop|hip hop|pump|party/.test(lower)) {
+    return [
+      { title: 'DNA.', artist: 'Kendrick Lamar' },
+      { title: 'SICKO MODE', artist: 'Travis Scott' },
+      { title: 'POWER', artist: 'Kanye West' },
+      { title: 'Lose Yourself', artist: 'Eminem' },
+      { title: 'HUMBLE.', artist: 'Kendrick Lamar' },
+    ];
+  }
+  if (/drive|synth|night|highway|cruise/.test(lower)) {
+    return [
+      { title: 'Blinding Lights', artist: 'The Weeknd' },
+      { title: 'Nightcall', artist: 'Kavinsky' },
+      { title: 'Midnight City', artist: 'M83' },
+      { title: 'A Real Hero', artist: 'College & Electric Youth' },
+      { title: 'Resonance', artist: 'HOME' },
+    ];
+  }
+  if (moods.includes('Focus') || moods.includes('Chill')) {
+    return [
+      { title: 'Teardrop', artist: 'Massive Attack' },
+      { title: 'Holocene', artist: 'Bon Iver' },
+      { title: 'Pink + White', artist: 'Frank Ocean' },
+      { title: 'Electric Feel', artist: 'MGMT' },
+      { title: 'Dreams', artist: 'Fleetwood Mac' },
+    ];
+  }
+  return [
+    { title: 'Everything In Its Right Place', artist: 'Radiohead' },
+    { title: 'Breathe (In the Air)', artist: 'Pink Floyd' },
+    { title: 'Kill Bill', artist: 'SZA' },
+    { title: 'Redbone', artist: 'Childish Gambino' },
+    { title: 'Nights', artist: 'Frank Ocean' },
+  ];
 }
 
 export function inferIntentHeuristic(
@@ -143,6 +202,7 @@ export function inferIntentHeuristic(
     sessionArc,
     reasoning: `Tuned ${moodList.join(' + ')} with ${sessionArc.replace('_', ' ')} energy around ${targetEnergy.toFixed(2)}.`,
     searchQueries: buildHeuristicSearchQueries(prompt, moodList),
+    recommendedTracks: buildHeuristicRecommendedTracks(lower, moodList),
     provider: 'heuristic',
   };
 }
