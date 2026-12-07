@@ -10,6 +10,7 @@ const SHORTCUTS = [
   { key: 'J', action: 'Move the selected upcoming track one slot lower in the queue' },
   { key: 'K', action: 'Move the selected upcoming track one slot higher in the queue' },
   { key: 'R', action: 'Re-roll the unplayed queue using current intent and behavior signals' },
+  { key: 'P', action: 'Keep or remove the active track in your Saved Playlist' },
   { key: '/', action: 'Focus the AI Command Bar immediately from anywhere on the deck' },
   { key: '?', action: 'Toggle the quick keyboard shortcut reference overlay' },
 ] as const;
@@ -79,8 +80,9 @@ export default function GuidePage() {
               via zero-quota catalog discovery and resolves streams lazily on playback.
             </p>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Like or dislike tracks directly in the queue, inspect live Lyrics &amp; Telemetry in
-              the side panel, and enable 0–6s Crossfade transitions inside Fine-Tune Parameters.
+              Like or dislike tracks directly in the queue, save tracks into your Playlist tab
+              with <code className="font-mono text-accent">P</code>, inspect Lyrics &amp;
+              Telemetry, and switch 1-click DJ Tone Characters or 0–6s Crossfade inside Tuning.
               Skipping under 20s automatically nudges energy away from skipped styles, signed-in
               taste signals persist across sessions, and Share Vibe copies a `/deck?vibe=...` link
               while History lets you replay past tracks.
