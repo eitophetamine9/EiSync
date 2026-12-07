@@ -1,7 +1,7 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import type { UnifiedPlayerState } from '@/types/player';
@@ -95,14 +95,20 @@ export function TransportBar({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div
-              className={`relative h-12 w-20 shrink-0 overflow-hidden rounded-[2px] border bg-canvas ${
+              className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-[2px] border bg-canvas sm:w-14 ${
                 activeSource === 'youtube' ? 'border-accent' : 'border-border'
               }`}
             >
               <div ref={youtubeContainerRef} className="h-full w-full" />
-              {activeSource !== 'youtube' ? (
+              {currentTrack?.artworkUrl ? (
+                <img
+                  src={currentTrack.artworkUrl}
+                  alt={`${currentTrack.title} cover`}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                />
+              ) : activeSource !== 'youtube' ? (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-control font-mono text-[10px] text-muted">
-                  {activeSource === 'spotify' ? 'AUDIO' : 'IDLE'}
+                  <Disc3 className="h-4 w-4 text-cyan" aria-hidden="true" />
                 </div>
               ) : null}
             </div>
