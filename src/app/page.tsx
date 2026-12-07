@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, SlidersHorizontal, Sparkles, Unplug } from 'lucide-react';
 import { FeatureQuadStrip } from '@/components/landing/FeatureQuadStrip';
 import { HeroStageSwitcher } from '@/components/landing/HeroStageSwitcher';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { WaveDivider } from '@/components/layout/WaveDivider';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
@@ -25,7 +26,7 @@ export default function LandingPage() {
             className="absolute -right-10 top-6 hidden h-80 w-52 opacity-80 lg:block"
           />
 
-          <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-8 px-4 sm:px-6">
+          <div className="stage-enter mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-8 px-4 sm:px-6">
             <div className="mx-auto flex max-w-3xl flex-col items-center gap-4 text-center">
               <h1 className="text-balance text-3xl leading-[1.1] font-semibold tracking-tight text-text sm:text-5xl sm:leading-[1.06]">
                 One queue for YouTube and Spotify, shaped by energy and intent.
@@ -115,19 +116,7 @@ export default function LandingPage() {
         </div>
       </main>
 
-      <footer className="border-t border-border bg-canvas/75 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 font-mono text-[11px] text-muted sm:px-6">
-          <span>EiSync Audio Workstation</span>
-          <div className="flex items-center gap-4">
-            <Link href="/deck" className="hover:text-text">
-              Studio
-            </Link>
-            <Link href="/guide" className="hover:text-text">
-              Guide
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
