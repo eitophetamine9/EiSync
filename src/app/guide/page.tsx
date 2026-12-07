@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { ArrowRight, Keyboard, Link2, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
+import { SonicFiligree } from '@/components/ui/SonicFiligree';
 
 const SHORTCUTS = [
   { key: 'Space', action: 'Toggle Play / Pause across active YouTube or Spotify deck' },
@@ -8,6 +10,8 @@ const SHORTCUTS = [
   { key: 'J', action: 'Move the selected upcoming track one slot lower in the queue' },
   { key: 'K', action: 'Move the selected upcoming track one slot higher in the queue' },
   { key: 'R', action: 'Re-roll the unplayed queue using current intent and behavior signals' },
+  { key: '/', action: 'Focus the AI Command Bar immediately from anywhere on the deck' },
+  { key: '?', action: 'Toggle the quick keyboard shortcut reference overlay' },
 ] as const;
 
 export default function GuidePage() {
@@ -15,13 +19,14 @@ export default function GuidePage() {
     <div className="flex min-h-dvh flex-col bg-transparent text-text">
       <SiteHeader activePath="/guide" />
 
-      <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
-        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+      <main className="relative mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
+        <SonicFiligree
+          side="right"
+          className="pointer-events-none absolute -right-14 top-4 hidden h-64 w-44 opacity-45 lg:block"
+        />
+        <header className="relative flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
           <div>
-            <p className="font-mono text-[11px] tracking-wider text-accent uppercase">
-              Operator Manual
-            </p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight text-text">
+            <h1 className="text-3xl font-semibold tracking-tight text-text">
               How EiSync Works
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-muted">
@@ -76,8 +81,9 @@ export default function GuidePage() {
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               Like or dislike tracks directly in the queue, inspect live Lyrics &amp; Telemetry in
               the side panel, and enable 0–6s Crossfade transitions inside Fine-Tune Parameters.
-              Skipping under 20s automatically nudges energy away from skipped styles, and signed-in
-              taste signals persist across sessions.
+              Skipping under 20s automatically nudges energy away from skipped styles, signed-in
+              taste signals persist across sessions, and Share Vibe copies a `/deck?vibe=...` link
+              while History lets you replay past tracks.
             </p>
           </article>
 
@@ -134,6 +140,8 @@ export default function GuidePage() {
           </article>
         </section>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import type { RefObject } from 'react';
 import { Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import type { UnifiedPlayerState } from '@/types/player';
 
@@ -58,7 +59,7 @@ export function TransportBar({
     <footer
       data-tour="transport-deck"
       aria-label="Unified Playback Transport"
-      className={`border-t bg-deck/95 pb-[env(safe-area-inset-bottom)] transition-colors ${
+      className={`border-t bg-deck/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors ${
         highlighted ? 'border-accent' : 'border-border'
       }`}
     >
@@ -110,6 +111,7 @@ export function TransportBar({
               {currentTrack ? (
                 <>
                   <div className="flex items-center gap-2">
+                    <EqualizerBars active={isPlaying} />
                     <SourceBadge source={currentTrack.source} compact />
                     <span className="truncate text-sm font-medium text-text">
                       {currentTrack.title}

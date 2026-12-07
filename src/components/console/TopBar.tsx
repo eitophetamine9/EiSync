@@ -108,7 +108,7 @@ export function TopBar({
   const spotifyReady = providerStatus.spotify === 'ready';
 
   return (
-    <header className="flex w-full min-w-0 flex-col gap-3 border-b border-border pb-3">
+    <header className="flex w-full min-w-0 flex-col gap-3 rounded-[2px] border border-border/80 bg-deck/75 px-3.5 py-2.5 backdrop-blur-md sm:px-4">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
           <Link
@@ -143,6 +143,7 @@ export function TopBar({
         <div className="hidden items-center gap-3 xl:flex" aria-label="Keyboard shortcuts">
           <Keycap label="Space" description="Play" />
           <Keycap label="N" description="Next" />
+          <Keycap label="?" description="Keys" />
           <Keycap label="J/K" description="Move" />
           <Keycap label="R" description="Re-roll" />
         </div>

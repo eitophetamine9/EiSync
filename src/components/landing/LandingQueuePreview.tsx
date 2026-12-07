@@ -62,13 +62,13 @@ export function LandingQueuePreview() {
 
       <div className="grid grid-cols-3 gap-2 border-b border-border bg-control/60 px-3.5 py-2 font-mono text-[10px] text-muted sm:px-4 sm:text-[11px]">
         <span className="truncate">
-          ARC: <strong className="text-text uppercase">{activePreset.arcMode.replace('_', ' ')}</strong>
+          Arc <strong className="text-cyan capitalize">{activePreset.arcMode.replace('_', ' ')}</strong>
         </span>
         <span className="text-center tabular-nums">
-          E: <strong className="text-text">{activePreset.targetEnergy.toFixed(2)}</strong>
+          Energy <strong className="text-text">{activePreset.targetEnergy.toFixed(2)}</strong>
         </span>
         <span className="text-right tabular-nums">
-          <strong className="text-text">{activePreset.bpmMin}–{activePreset.bpmMax}</strong> BPM
+          <strong className="text-accent">{activePreset.bpmMin}–{activePreset.bpmMax}</strong> BPM
         </span>
       </div>
 
@@ -76,7 +76,9 @@ export function LandingQueuePreview() {
         {previewQueue.map((item, idx) => (
           <li
             key={item.track.id}
-            className="flex items-center justify-between gap-2.5 px-3.5 py-3 sm:gap-3 sm:px-4"
+            className={`flex items-center justify-between gap-2.5 px-3.5 py-3 transition-colors sm:gap-3 sm:px-4 ${
+              idx === 0 ? 'bg-control/70' : 'hover:bg-control/40'
+            }`}
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">

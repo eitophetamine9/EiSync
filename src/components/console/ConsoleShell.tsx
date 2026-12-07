@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
+import { ShortcutOverlay } from '@/components/console/ShortcutOverlay';
 import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
 import { TopBar } from '@/components/console/TopBar';
@@ -13,6 +14,7 @@ import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
+import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
 import type {
   BehaviorSignal,
@@ -68,6 +70,7 @@ export function ConsoleShell({
     readTourServerSnapshot,
   );
   const [tourOpenOverride, setTourOpenOverride] = useState<boolean | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const tourOpen = tourOpenOverride ?? !tourDismissed;
   const [tourStepIndex, setTourStepIndex] = useState(0);
   const [presets, setPresets] = useState<VibePreset[]>(mergedPresets);
@@ -132,6 +135,55 @@ export function ConsoleShell({
     },
     [userEmail],
   );
+
+  useEffect(() => {
+    const decoded = decodeVibeSearchParams(window.location.search);
+    if (!decoded) {
+      return;
+    }
+
+    let active = true;
+    const nextPatch = decoded.configPatch;
+
+    if (decoded.prompt) {
+      void fetch(`/api/music/discover?q=${encodeURIComponent(decoded.prompt)}&limit=8`)
+        .then(async (res) => {
+          if (!res.ok) {
+            return [] as Track[];
+          }
+          const data = (await res.json()) as { tracks?: Track[] };
+          return Array.isArray(data.tracks) ? data.tracks : [];
+        })
+        .then((tracks) => {
+          if (!active) {
+            return;
+          }
+          setActivePresetId(null);
+          setLastIntentReasoning(`Loaded shared vibe: "${decoded.prompt}"`);
+          setConfig((prev) => ({ ...prev, ...nextPatch }));
+          if (tracks.length > 0) {
+            setPoolTracks((prev) => {
+              const starterIds = new Set(STARTER_TRACK_POOL.map((item) => item.id));
+              const custom = prev.filter((item) => !starterIds.has(item.id));
+              return [...tracks, ...custom];
+            });
+          }
+        })
+        .catch(() => undefined);
+    } else {
+      void Promise.resolve().then(() => {
+        if (!active) {
+          return;
+        }
+        setActivePresetId(null);
+        setConfig((prev) => ({ ...prev, ...nextPatch }));
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!userEmail) {
@@ -600,6 +652,11 @@ export function ConsoleShell({
         }
       },
       onRerollQueue: handleRerollQueue,
+      onFocusCommandBar: () => {
+        const input = document.getElementById('ai-intent-input');
+        input?.focus();
+      },
+      onToggleShortcuts: () => setShortcutsOpen((prev) => !prev),
     }),
     [handleMoveQueueItem, handleNextWithBehavior, handleRerollQueue, selectedQueueIndex],
   );
@@ -630,7 +687,7 @@ export function ConsoleShell({
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
   return (
-    <div className="flex min-h-dvh w-full min-w-0 flex-col bg-transparent text-text">
+    <div className="relative flex min-h-dvh w-full min-w-0 flex-col bg-transparent text-text">
       <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
         <TopBar
           userEmail={userEmail}
@@ -648,6 +705,8 @@ export function ConsoleShell({
           onStepChange={handleTourStepChange}
           onClose={handleCloseTour}
         />
+
+        <ShortcutOverlay open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
         <AiCommandBar
           behaviorSignals={behaviorSignals}
@@ -667,12 +726,18 @@ export function ConsoleShell({
           highlighted={activeTourStepId === 'ai-command'}
           onApplyIntent={handleApplyIntent}
           onSelectPreset={handleSelectPreset}
+          onCopyShareUrl={async (promptValue) => {
+            const qs = encodeVibeSearchParams(config, promptValue);
+            const url = `${window.location.origin}/deck?${qs}`;
+            await navigator.clipboard?.writeText(url).catch(() => undefined);
+          }}
         />
 
         <main className="grid w-full min-w-0 flex-1 gap-4 lg:grid-cols-12">
           <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-7 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
+              history={playerState.history}
               selectedIndex={selectedQueueIndex}
               highlighted={activeTourStepId === 'explainable-queue'}
               likedTrackIds={likedTrackIds}
@@ -682,6 +747,7 @@ export function ConsoleShell({
               onMoveItem={handleMoveQueueItem}
               onRerollQueue={handleRerollQueue}
               onSignalTrack={recordBehaviorSignal}
+              onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
             />
           </div>
 

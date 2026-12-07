@@ -212,4 +212,22 @@ describe('PlaybackController', () => {
     expect(controller.getState().isPlaying).toBe(true);
     expect(youtube.loadAndPlay).toHaveBeenCalledTimes(1);
   });
+
+  it('replays a track from session history cleanly', async () => {
+    const controller = new PlaybackController();
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const first = makeTrack('youtube', 'hist1');
+    const second = makeTrack('youtube', 'hist2');
+    controller.setQueue([makeQueued(second)]);
+
+    await controller.playTrack(first);
+    await controller.next();
+    expect(controller.getState().history.map((item) => item.id)).toEqual(['youtube:hist1']);
+
+    await controller.replayFromHistory(first);
+    expect(controller.getState().currentTrack?.id).toBe('youtube:hist1');
+    expect(controller.getState().isPlaying).toBe(true);
+  });
 });
