@@ -1,4 +1,10 @@
-import type { ArcMode, BehaviorSignal, QueuedTrack, QueueConfig } from '@/types/queue';
+import type {
+  ArcMode,
+  BehaviorSignal,
+  QueuedTrack,
+  QueueConfig,
+  ScoreBreakdown,
+} from '@/types/queue';
 import type { MoodTag, Track } from '@/types/track';
 
 export interface QueueBuildInput {
@@ -302,6 +308,7 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
       track: Track;
       score: number;
       reasons: string[];
+      scoreBreakdown: ScoreBreakdown;
       poolIndex: number;
     } | null = null;
 
@@ -345,6 +352,12 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
             config,
             behaviorAdjustment.label,
           ),
+          scoreBreakdown: {
+            mood: Math.round(moodResult.score * 100),
+            energy: Math.round(energyScore * 100),
+            bpm: Math.round(bpmScore * 100),
+            taste: Math.round(behaviorAdjustment.delta * 100),
+          },
           poolIndex: remaining.findIndex((item) => item.id === candidate.id),
         };
       }
@@ -362,6 +375,7 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
       targetEnergyAtSlot: Number(slotTargetEnergy.toFixed(3)),
       matchReasons: bestEntry.reasons,
       matchSummary: `Matched: ${bestEntry.reasons.join(' • ')}`,
+      scoreBreakdown: bestEntry.scoreBreakdown,
     });
   }
 
