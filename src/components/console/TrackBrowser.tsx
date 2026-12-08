@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Link2, Play, Plus, Search, Tag } from 'lucide-react';
+import { FileText, Link2, Play, Plus, Search, Tag } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import { searchClientProviders } from '@/lib/providers';
 import { CORE_MOOD_TAGS, type CoreMoodTag, type Track, type TrackSource } from '@/types/track';
@@ -46,6 +46,43 @@ export function TrackBrowser({
   const [playlistUrl, setPlaylistUrl] = useState('');
   const [importing, setImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [pasteModeOpen, setPasteModeOpen] = useState(false);
+  const [pastedTracklist, setPastedTracklist] = useState('');
+
+  const handleImportTracklistText = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = pastedTracklist.trim();
+    if (!trimmed || importing) {
+      return;
+    }
+    setImporting(true);
+    setImportStatus(null);
+    try {
+      const res = await fetch('/api/playlist/import-text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: trimmed }),
+      });
+      const data = (await res.json()) as { tracks?: Track[]; error?: string };
+      if (!res.ok) {
+        setImportStatus(data.error ?? 'Could not parse tracklist');
+        return;
+      }
+      const tracks = Array.isArray(data.tracks) ? data.tracks : [];
+      if (tracks.length === 0) {
+        setImportStatus('No matching studio tracks found for pasted lines.');
+        return;
+      }
+      onAddTracksToPool(tracks);
+      setPastedTracklist('');
+      setPasteModeOpen(false);
+      setImportStatus(`Resolved ${tracks.length} tracks from pasted list.`);
+    } catch {
+      setImportStatus('Network error while resolving pasted tracklist.');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<TrackSource | 'all'>('all');
@@ -184,8 +221,35 @@ export function TrackBrowser({
             <Link2 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
             Import Playlist URL
           </label>
-          <span className="font-mono text-[10px] text-muted">YT / SPOTIFY</span>
+          <button
+            type="button"
+            onClick={() => setPasteModeOpen((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-1 font-mono text-[10px] text-cyan uppercase hover:underline"
+          >
+            <FileText className="h-3 w-3" aria-hidden="true" />
+            {pasteModeOpen ? 'Hide Text Import' : 'Paste Tracklist'}
+          </button>
         </div>
+
+        {pasteModeOpen ? (
+          <div className="mt-1 flex flex-col gap-2 border-t border-border pt-2">
+            <textarea
+              rows={3}
+              value={pastedTracklist}
+              onChange={(event) => setPastedTracklist(event.target.value)}
+              placeholder={'Paste lines like:\nFrank Ocean - Ivy\nSZA - Kill Bill'}
+              className="w-full rounded-[2px] border border-border bg-deck p-2 font-mono text-xs text-text placeholder:text-muted"
+            />
+            <button
+              type="button"
+              disabled={importing || !pastedTracklist.trim()}
+              onClick={(event) => void handleImportTracklistText(event)}
+              className="min-h-9 cursor-pointer self-end rounded-[2px] border border-cyan bg-cyan/15 px-3 font-mono text-[11px] font-semibold text-cyan transition-colors hover:bg-cyan hover:text-canvas disabled:opacity-45"
+            >
+              {importing ? 'Resolving…' : 'Resolve Lines'}
+            </button>
+          </div>
+        ) : null}
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
