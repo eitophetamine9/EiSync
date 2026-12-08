@@ -7,7 +7,7 @@
 <p>Cross-platform mood, energy, and BPM queue workstation unifying YouTube and Spotify into a single deterministic playback arc.</p>
 
 <p>
-  <a href="https://github.com/eitophetamine9/EiSync/releases"><img src="https://img.shields.io/badge/release-v1.2.0-4DC9E6?style=flat-square&labelColor=111318" alt="Release" /></a>
+  <a href="https://github.com/eitophetamine9/EiSync/releases"><img src="https://img.shields.io/badge/release-v1.3.0-4DC9E6?style=flat-square&labelColor=111318" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF6B1A?style=flat-square&labelColor=111318" alt="License: MIT" /></a>
   <a href="https://nextjs.org/docs"><img src="https://img.shields.io/badge/Next.js-16.5-111318?style=flat-square&logo=nextdotjs&logoColor=F2F0EC" alt="Next.js" /></a>
   <a href="https://www.typescriptlang.org/docs/"><img src="https://img.shields.io/badge/TypeScript-5-111318?style=flat-square&logo=typescript&logoColor=4DC9E6" alt="TypeScript" /></a>
@@ -28,7 +28,7 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 ### Core Capabilities
 
 - **Cross-Platform Track & Playlist Unification:** Import public YouTube, YouTube Music, and Spotify playlist URLs or search live across providers. Public Spotify playlist links are matched to playable YouTube video IDs and cached in Postgres so any visitor can stream immediately without Spotify OAuth.
-- **Zero-Friction AI Intent & Batch Profiling:** Describe a session in plain language (e.g., `2am coding in the rain, start calm and build focus`). Server-side Gemini endpoints translate intent into mood filters, energy targets, BPM bounds, and session arcs, and automatically profile newly imported playlists for mood, energy, and BPM.
+- **Precision Multi-Context AI Curation:** Describe a vibe in plain language, then stack additional mood layers (`+ Slower`, `+ Darker`, `+ Acoustic`, or custom follow-ups) on top of what was already queried. Server-side Gemini (`gemini-2.5-flash` with `gemini-2.5-flash-lite` retry) generates verified real song seeds matched cleanly against studio catalogs with karaoke/cover rejection.
 - **Prompt Security Guard & Rate Limiting:** All AI endpoints sanitize inputs, strip control characters, block prompt-injection and secret-exfiltration patterns, isolate system instructions, and enforce per-IP sliding-window rate limits.
 - **Implicit Behavior Adaptation:** Early skips (`< 20s`), track completions, and replays feed back into the deterministic queue scorer to penalize skipped artists/energy brackets and reinforce preferred vibes without manual slider adjustments.
 - **Explainable Queue, Saved Playlist & Keyboard Control:** Every queued track displays its match score and selection reason. Full keyboard support includes `Space` (play/pause), `N` (next), `J`/`K` (reorder), `R` (re-roll), `P` (keep/remove track in Saved Playlist), `/` (AI prompt focus), and `?` (shortcut map), alongside 1-click DJ Tone Characters (`Warm Analog`, `Velvet Down`, `Crisp Focus`, `Club Drive`), session history replay, and `/deck?vibe=...` share links.

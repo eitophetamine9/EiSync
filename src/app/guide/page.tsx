@@ -74,10 +74,10 @@ export default function GuidePage() {
               Natural-Language Intent &amp; Implicit Skip Adaptation
             </h2>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Type a session prompt in the AI Command Bar such as &ldquo;2am coding in the rain,
-              start calm and build focus&rdquo;, or steer live playback with follow-ups like
-              &ldquo;faster&rdquo; or &ldquo;more 90s R&amp;B&rdquo;. EiSync curates studio tracks
-              via zero-quota catalog discovery and resolves streams lazily on playback.
+              Type a session prompt in the AI Command Bar such as &ldquo;90s R&amp;B&rdquo;, then
+              click <span className="text-text">Layer Mood</span> or one-click modifiers
+              (&ldquo;+ Slower&rdquo;, &ldquo;+ Darker&rdquo;, &ldquo;+ Acoustic&rdquo;) to stack
+              multiple contexts on top of your active query. Remove any chip to re-curate instantly.
             </p>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               Like or dislike tracks directly in the queue, save tracks into your Playlist tab
