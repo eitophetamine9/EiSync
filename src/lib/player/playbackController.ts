@@ -582,6 +582,30 @@ export class PlaybackController {
     this.setState({ isPlaying: false });
   }
 
+  async fadeOutAndPause(fadeMs = 4000): Promise<void> {
+    const { activeSource, isPlaying, volume } = this.state;
+    if (!activeSource || !isPlaying) {
+      return;
+    }
+    const adapter = this.adapters.get(activeSource);
+    if (!adapter) {
+      return;
+    }
+    if (adapter.rampVolume && fadeMs > 0) {
+      await adapter.rampVolume(0.02, fadeMs).catch(() => undefined);
+    }
+    await adapter.pause().catch(() => undefined);
+    await adapter.setVolume(volume).catch(() => undefined);
+    this.setState({
+      isPlaying: false,
+      errorMessage: 'Sleep timer ended — playback faded out and paused',
+    });
+  }
+
+  setRadioAutoplay(enabled: boolean): void {
+    this.setState({ radioAutoplay: enabled });
+  }
+
   async resumePlayback(): Promise<void> {
     const { currentTrack, activeSource, isPlaying, queue } = this.state;
     if (!currentTrack || !activeSource) {
