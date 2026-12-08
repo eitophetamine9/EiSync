@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  Activity,
   BookmarkPlus,
   ChevronDown,
   ChevronUp,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { RangeSlider } from '@/components/ui/RangeSlider';
 import { DJ_TONE_PROFILES, type DjToneProfile } from '@/lib/djToneProfiles';
+import { estimateBpmFromTimestamps } from '@/lib/tapBpmEstimator';
 import type { ArcMode, QueueConfig, VibePreset } from '@/types/queue';
 
 interface MoodArcDeckProps {
@@ -54,6 +56,23 @@ export function MoodArcDeck({
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const [presetName, setPresetName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [lastTapBpm, setLastTapBpm] = useState<number | null>(null);
+  const tapTimestampsRef = useRef<number[]>([]);
+
+  const handleTapTempo = () => {
+    const now = Date.now();
+    const recent = tapTimestampsRef.current.filter((ts) => now - ts <= 2500);
+    const next = [...recent, now].slice(-8);
+    tapTimestampsRef.current = next;
+    const estimate = estimateBpmFromTimestamps(next);
+    if (estimate) {
+      setLastTapBpm(estimate.bpm);
+      onConfigChange({
+        ...config,
+        bpmRange: { min: estimate.bpmMin, max: estimate.bpmMax },
+      });
+    }
+  };
 
   const toggleMood = (mood: string) => {
     const exists = config.moodFilters.includes(mood);
@@ -245,6 +264,25 @@ export function MoodArcDeck({
 
         {fineTuneOpen ? (
           <div className="mt-3 flex flex-col gap-4 border-t border-border pt-4">
+            <div className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-control px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Activity className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+                <span className="text-xs font-medium text-text">Tap Tempo</span>
+                {lastTapBpm ? (
+                  <span className="rounded-[2px] bg-cyan/15 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-cyan">
+                    {lastTapBpm} BPM
+                  </span>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={handleTapTempo}
+                className="min-h-8 cursor-pointer rounded-[2px] border border-accent/60 bg-accent/15 px-3 font-mono text-[11px] font-semibold text-accent transition-transform active:scale-95 hover:bg-accent hover:text-on-accent"
+              >
+                TAP
+              </button>
+            </div>
+
             <RangeSlider
               id="energy-tolerance"
               label="Energy Band (±)"
