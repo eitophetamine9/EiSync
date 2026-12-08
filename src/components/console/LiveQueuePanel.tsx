@@ -243,6 +243,7 @@ export function LiveQueuePanel({
         >
           {queue.map((item, index) => {
             const selected = index === selectedIndex;
+            const isNextUp = index === 0;
 
             return (
               <li
@@ -250,13 +251,19 @@ export function LiveQueuePanel({
                 onClick={() => onSelectIndex(index)}
                 className={`group flex cursor-pointer flex-col gap-1.5 px-3 py-2.5 transition-colors ${
                   selected
-                    ? 'bg-deck/90 ring-1 ring-inset ring-accent'
-                    : 'hover:bg-deck/65'
+                    ? 'bg-deck/95 ring-1 ring-inset ring-accent'
+                    : isNextUp
+                      ? 'border-l-2 border-l-cyan bg-deck/45 hover:bg-deck/70'
+                      : 'hover:bg-deck/65'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2.5">
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span className="w-5 shrink-0 font-mono text-[11px] tabular-nums text-muted">
+                    <span
+                      className={`w-5 shrink-0 font-mono text-[11px] tabular-nums ${
+                        isNextUp ? 'font-semibold text-cyan' : 'text-muted'
+                      }`}
+                    >
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-[2px] border border-border bg-deck">
@@ -277,6 +284,11 @@ export function LiveQueuePanel({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
+                        {isNextUp ? (
+                          <span className="shrink-0 rounded-[2px] bg-cyan/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-cyan uppercase">
+                            Next
+                          </span>
+                        ) : null}
                         <SourceBadge source={item.track.source} compact />
                         <span className="truncate text-sm font-medium text-text">
                           {item.track.title}
@@ -317,64 +329,72 @@ export function LiveQueuePanel({
                         )}
                       </button>
                     ) : null}
-                    {onSignalTrack ? (
-                      <>
-                        <button
-                          type="button"
-                          aria-label={`Like ${item.track.title}`}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onSignalTrack(item.track, 'liked');
-                          }}
-                          className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
-                            likedTrackIds?.has(item.track.id)
-                              ? 'border-cyan text-cyan'
-                              : 'text-muted hover:text-text'
-                          }`}
-                        >
-                          <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Dislike ${item.track.title}`}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onSignalTrack(item.track, 'disliked');
-                          }}
-                          className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
-                            dislikedTrackIds?.has(item.track.id)
-                              ? 'border-accent text-accent'
-                              : 'text-muted hover:text-text'
-                          }`}
-                        >
-                          <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </>
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-label={`Move ${item.track.title} up`}
-                      disabled={index === 0}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onMoveItem(index, index - 1);
-                      }}
-                      className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                    <div
+                      className={`items-center gap-1 transition-opacity ${
+                        selected
+                          ? 'flex opacity-100'
+                          : 'hidden opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 sm:flex'
+                      }`}
                     >
-                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move ${item.track.title} down`}
-                      disabled={index === queue.length - 1}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onMoveItem(index, index + 1);
-                      }}
-                      className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                      {onSignalTrack ? (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Like ${item.track.title}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onSignalTrack(item.track, 'liked');
+                            }}
+                            className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
+                              likedTrackIds?.has(item.track.id)
+                                ? 'border-cyan text-cyan'
+                                : 'text-muted hover:text-text'
+                            }`}
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Dislike ${item.track.title}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onSignalTrack(item.track, 'disliked');
+                            }}
+                            className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
+                              dislikedTrackIds?.has(item.track.id)
+                                ? 'border-accent text-accent'
+                                : 'text-muted hover:text-text'
+                            }`}
+                          >
+                            <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </>
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label={`Move ${item.track.title} up`}
+                        disabled={index === 0}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onMoveItem(index, index - 1);
+                        }}
+                        className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move ${item.track.title} down`}
+                        disabled={index === queue.length - 1}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onMoveItem(index, index + 1);
+                        }}
+                        className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                     <button
                       type="button"
                       aria-label={`Play ${item.track.title} now`}
