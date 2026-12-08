@@ -80,26 +80,34 @@ export function SessionInsightsPanel({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-[2px] border border-border bg-control/70 p-2.5">
-          <span className="font-mono text-[10px] text-muted uppercase">Avg Energy</span>
+        <div className="rounded-[2px] border border-border/90 bg-control/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+            Avg Energy
+          </span>
           <p className="mt-1 font-mono text-base font-semibold text-accent tabular-nums">
             {stats.avgEnergy !== null ? `${Math.round(stats.avgEnergy * 100)}%` : '--'}
           </p>
         </div>
-        <div className="rounded-[2px] border border-border bg-control/70 p-2.5">
-          <span className="font-mono text-[10px] text-muted uppercase">Avg Tempo</span>
+        <div className="rounded-[2px] border border-border/90 bg-control/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+            Avg Tempo
+          </span>
           <p className="mt-1 font-mono text-base font-semibold text-cyan tabular-nums">
             {stats.avgBpm !== null ? `${stats.avgBpm} BPM` : '--'}
           </p>
         </div>
-        <div className="rounded-[2px] border border-border bg-control/70 p-2.5">
-          <span className="font-mono text-[10px] text-muted uppercase">Liked Signals</span>
+        <div className="rounded-[2px] border border-border/90 bg-control/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+            Liked Signals
+          </span>
           <p className="mt-1 font-mono text-base font-semibold text-text tabular-nums">
             {stats.likesCount}
           </p>
         </div>
-        <div className="rounded-[2px] border border-border bg-control/70 p-2.5">
-          <span className="font-mono text-[10px] text-muted uppercase">Early Skips</span>
+        <div className="rounded-[2px] border border-border/90 bg-control/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+            Early Skips
+          </span>
           <p className="mt-1 font-mono text-base font-semibold text-text tabular-nums">
             {stats.skipsCount}
           </p>
