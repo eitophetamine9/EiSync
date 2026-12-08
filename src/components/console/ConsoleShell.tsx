@@ -125,6 +125,7 @@ export function ConsoleShell({
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
   const prefetchInFlightRef = useRef(false);
   const lastPrefetchAtRef = useRef(0);
+  const lastNonZeroVolumeRef = useRef(0.8);
 
   const recordBehaviorSignal = useCallback(
     (track: Track, kind: BehaviorSignalKind) => {
@@ -1011,6 +1012,19 @@ export function ConsoleShell({
           null;
         if (active) {
           handleToggleSaveTrack(active);
+        }
+      },
+      onToggleMute: () => {
+        const controller = controllerRef.current;
+        if (!controller) {
+          return;
+        }
+        const currentVolume = controller.getState().volume;
+        if (currentVolume > 0.01) {
+          lastNonZeroVolumeRef.current = currentVolume;
+          void controller.setVolume(0);
+        } else {
+          void controller.setVolume(lastNonZeroVolumeRef.current || 0.8);
         }
       },
     }),
