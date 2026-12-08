@@ -37,6 +37,7 @@ type MobileDeckTab = 'queue' | 'sources';
 const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
 const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
 const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
+const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
 const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
 
@@ -103,6 +104,7 @@ export function ConsoleShell({
   });
   const [activePlaylistName, setActivePlaylistName] = useState<string>(DEFAULT_PLAYLIST_NAME);
   const [contextStack, setContextStack] = useState<string[]>([]);
+  const [blockedArtists, setBlockedArtists] = useState<string[]>([]);
   const [radioAutoplay, setRadioAutoplay] = useState(true);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
@@ -330,6 +332,35 @@ export function ConsoleShell({
   );
 
   useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) {
+        return;
+      }
+      try {
+        const raw = window.localStorage.getItem(BLOCKED_ARTISTS_STORAGE_KEY);
+        if (!raw) {
+          return;
+        }
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .slice(0, 100);
+          if (cleaned.length > 0) {
+            setBlockedArtists(cleaned);
+          }
+        }
+      } catch {
+        return;
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!userEmail) {
       return;
     }
@@ -342,6 +373,26 @@ export function ConsoleShell({
         const data = (await res.json()) as { signals?: BehaviorSignal[] };
         if (active && Array.isArray(data.signals) && data.signals.length > 0) {
           setBehaviorSignals(data.signals.slice(-40));
+          const serverBlocked = Array.from(
+            new Set(
+              data.signals
+                .filter((sig) => sig.kind === 'blocked_artist' && sig.artist.trim().length > 0)
+                .map((sig) => sig.artist.trim()),
+            ),
+          );
+          if (serverBlocked.length > 0) {
+            setBlockedArtists((prev) => {
+              const lower = new Set(prev.map((a) => a.toLowerCase()));
+              const merged = [...prev];
+              for (const artist of serverBlocked) {
+                if (!lower.has(artist.toLowerCase())) {
+                  lower.add(artist.toLowerCase());
+                  merged.push(artist);
+                }
+              }
+              return merged;
+            });
+          }
         }
       })
       .catch(() => undefined);
@@ -349,6 +400,89 @@ export function ConsoleShell({
       active = false;
     };
   }, [userEmail]);
+
+  const blockedArtistsSet = useMemo(
+    () => new Set(blockedArtists.map((artist) => artist.trim().toLowerCase())),
+    [blockedArtists],
+  );
+
+  const handleBlockArtist = useCallback(
+    (artist: string) => {
+      const cleaned = artist.trim();
+      if (!cleaned) {
+        return;
+      }
+      const lower = cleaned.toLowerCase();
+      setBlockedArtists((prev) => {
+        if (prev.some((item) => item.toLowerCase() === lower)) {
+          return prev;
+        }
+        const next = [...prev, cleaned].slice(-100);
+        try {
+          window.localStorage.setItem(BLOCKED_ARTISTS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      setBehaviorSignals((prev) => [
+        ...prev.slice(-39),
+        {
+          trackId: `artist:${lower.slice(0, 120)}`,
+          artist: cleaned,
+          moodTags: [],
+          energy: null,
+          kind: 'blocked_artist',
+          timestampMs: Date.now(),
+        },
+      ]);
+      if (userEmail) {
+        void fetch('/api/signals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            trackId: `artist:${lower.slice(0, 120)}`,
+            artist: cleaned,
+            kind: 'blocked_artist',
+            energy: null,
+            moodTags: [],
+          }),
+        }).catch(() => undefined);
+      }
+      const current = controllerRef.current?.getState().currentTrack;
+      if (current && current.artist.trim().toLowerCase() === lower) {
+        void controllerRef.current?.next();
+      }
+    },
+    [userEmail],
+  );
+
+  const handleUnblockArtist = useCallback(
+    (artist: string) => {
+      const lower = artist.trim().toLowerCase();
+      setBlockedArtists((prev) => {
+        const next = prev.filter((item) => item.toLowerCase() !== lower);
+        try {
+          window.localStorage.setItem(BLOCKED_ARTISTS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      setBehaviorSignals((prev) =>
+        prev.filter(
+          (sig) => !(sig.kind === 'blocked_artist' && sig.artist.trim().toLowerCase() === lower),
+        ),
+      );
+      if (userEmail) {
+        const qs = new URLSearchParams({ artist });
+        void fetch(`/api/signals?${qs.toString()}`, {
+          method: 'DELETE',
+        }).catch(() => undefined);
+      }
+    },
+    [userEmail],
+  );
 
   const {
     sleepState,
@@ -397,6 +531,9 @@ export function ConsoleShell({
           if (finished) {
             recordBehaviorSignal(finished, 'completed');
           }
+          if (notifyTrackEndedRef.current()) {
+            return;
+          }
           void controller.next();
         },
         onStatusChange: (status, message) =>
@@ -438,6 +575,7 @@ export function ConsoleShell({
       nextPool: Track[],
       signals: BehaviorSignal[],
       blockedIds: ReadonlySet<string>,
+      blockedArtistNames: ReadonlySet<string>,
     ) => {
       const controller = controllerRef.current;
       const current = controller?.getState().currentTrack ?? null;
@@ -449,6 +587,7 @@ export function ConsoleShell({
         recentHistory: history,
         behaviorSignals: signals,
         excludedVideoIds: blockedIds,
+        blockedArtists: blockedArtistNames,
       });
       controller?.setQueue(built);
       setSelectedQueueIndex((prev) =>
@@ -459,8 +598,8 @@ export function ConsoleShell({
   );
 
   useEffect(() => {
-    rebuildQueue(config, poolTracks, behaviorSignals, unembeddableIds);
-  }, [config, poolTracks, behaviorSignals, unembeddableIds, rebuildQueue]);
+    rebuildQueue(config, poolTracks, behaviorSignals, unembeddableIds, blockedArtistsSet);
+  }, [config, poolTracks, behaviorSignals, unembeddableIds, blockedArtistsSet, rebuildQueue]);
 
   useEffect(() => {
     if (!radioAutoplay || playerState.queue.length >= 4 || poolTracks.length === 0) {
@@ -626,7 +765,7 @@ export function ConsoleShell({
       }
     }
 
-    rebuildQueue(nextConfig, nextPool, behaviorSignals, unembeddableIds);
+    rebuildQueue(nextConfig, nextPool, behaviorSignals, unembeddableIds, blockedArtistsSet);
     const nextTopTrack = controllerRef.current?.getState().queue[0]?.track;
     if (nextTopTrack) {
       void controllerRef.current?.playTrack(nextTopTrack);
@@ -833,6 +972,7 @@ export function ConsoleShell({
       recentHistory: controller?.getState().history ?? [],
       behaviorSignals,
       excludedVideoIds: unembeddableIds,
+      blockedArtists: blockedArtistsSet,
     });
     const nextQueue =
       built.length > 1 && built[0]?.track.id === previousFirstId
@@ -840,7 +980,7 @@ export function ConsoleShell({
         : built;
     controller?.setQueue(nextQueue);
     setSelectedQueueIndex(0);
-  }, [behaviorSignals, config, poolTracks, unembeddableIds]);
+  }, [behaviorSignals, blockedArtistsSet, config, poolTracks, unembeddableIds]);
 
   const shortcutHandlers = useMemo(
     () => ({
@@ -1006,6 +1146,7 @@ export function ConsoleShell({
               onToggleSaveTrack={handleToggleSaveTrack}
               onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
               onMoreLikeThis={(track) => void handleMoreLikeThis(track)}
+              onBlockArtist={handleBlockArtist}
             />
           </div>
 
@@ -1026,6 +1167,8 @@ export function ConsoleShell({
               onTabChange={setActiveSideTab}
               onSelectPlaylist={setActivePlaylistName}
               onCreatePlaylist={handleCreatePlaylist}
+              blockedArtists={blockedArtists}
+              onUnblockArtist={handleUnblockArtist}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}

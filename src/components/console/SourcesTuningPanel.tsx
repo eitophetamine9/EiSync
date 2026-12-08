@@ -41,6 +41,8 @@ interface SourcesTuningPanelProps {
   onLoadSavedPlaylist: () => void;
   onSelectPlaylist?: (name: string) => void;
   onCreatePlaylist?: (name: string) => void;
+  blockedArtists?: string[];
+  onUnblockArtist?: (artist: string) => void;
 }
 
 export function SourcesTuningPanel({
@@ -69,6 +71,8 @@ export function SourcesTuningPanel({
   onLoadSavedPlaylist,
   onSelectPlaylist,
   onCreatePlaylist,
+  blockedArtists,
+  onUnblockArtist,
 }: SourcesTuningPanelProps) {
   const [internalTab, setInternalTab] = useState<DeckSideTab>('sources');
   const activeTab = controlledTab ?? internalTab;
@@ -166,6 +170,8 @@ export function SourcesTuningPanel({
           onApplyToneProfile={onApplyToneProfile}
           onSelectPreset={onSelectPreset}
           onSavePreset={onSavePreset}
+          blockedArtists={blockedArtists}
+          onUnblockArtist={onUnblockArtist}
         />
       ) : activeTab === 'playlist' ? (
         <SavedPlaylistPanel
