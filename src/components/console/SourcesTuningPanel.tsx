@@ -13,6 +13,8 @@ import type { Track } from '@/types/track';
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
   savedPlaylist: Track[];
+  playlistNames?: string[];
+  activePlaylistName?: string;
   currentTrack: Track | null;
   config: QueueConfig;
   crossfadeSeconds: number;
@@ -37,11 +39,15 @@ interface SourcesTuningPanelProps {
   onSavePreset: (name: string) => Promise<void>;
   onToggleSaveTrack: (track: Track) => void;
   onLoadSavedPlaylist: () => void;
+  onSelectPlaylist?: (name: string) => void;
+  onCreatePlaylist?: (name: string) => void;
 }
 
 export function SourcesTuningPanel({
   poolTracks,
   savedPlaylist,
+  playlistNames,
+  activePlaylistName,
   currentTrack,
   config,
   crossfadeSeconds,
@@ -61,6 +67,8 @@ export function SourcesTuningPanel({
   onSavePreset,
   onToggleSaveTrack,
   onLoadSavedPlaylist,
+  onSelectPlaylist,
+  onCreatePlaylist,
 }: SourcesTuningPanelProps) {
   const [internalTab, setInternalTab] = useState<DeckSideTab>('sources');
   const activeTab = controlledTab ?? internalTab;
@@ -162,6 +170,10 @@ export function SourcesTuningPanel({
       ) : activeTab === 'playlist' ? (
         <SavedPlaylistPanel
           tracks={savedPlaylist}
+          playlistNames={playlistNames}
+          activePlaylistName={activePlaylistName}
+          onSelectPlaylist={onSelectPlaylist}
+          onCreatePlaylist={onCreatePlaylist}
           onPlayTrack={onPlayTrack}
           onRemoveTrack={onToggleSaveTrack}
           onLoadAllToDeck={onLoadSavedPlaylist}

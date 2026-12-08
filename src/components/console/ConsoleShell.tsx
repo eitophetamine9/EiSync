@@ -1013,6 +1013,8 @@ export function ConsoleShell({
             <SourcesTuningPanel
               poolTracks={poolTracks}
               savedPlaylist={savedPlaylist}
+              playlistNames={playlistNames}
+              activePlaylistName={activePlaylistName}
               currentTrack={playerState.currentTrack}
               config={config}
               crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
@@ -1022,6 +1024,8 @@ export function ConsoleShell({
               highlighted={activeTourStepId === 'sources-tuning'}
               activeTab={activeSideTab}
               onTabChange={setActiveSideTab}
+              onSelectPlaylist={setActivePlaylistName}
+              onCreatePlaylist={handleCreatePlaylist}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
