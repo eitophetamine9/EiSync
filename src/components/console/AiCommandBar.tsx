@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Share2, Sparkles, Terminal } from 'lucide-react';
+import { Check, Layers, Plus, Share2, Sparkles, Terminal, X } from 'lucide-react';
 import { inferIntentHeuristic } from '@/lib/ai/heuristics';
 import type {
   BehaviorSignal,
@@ -13,6 +13,7 @@ import type {
 interface AiCommandBarProps {
   behaviorSignals: BehaviorSignal[];
   sessionContext?: IntentSessionContext;
+  contextStack?: string[];
   presets: VibePreset[];
   activePresetId: string | null;
   lastIntentReasoning: string | null;
@@ -20,18 +21,21 @@ interface AiCommandBarProps {
   highlighted?: boolean;
   onApplyIntent: (intent: IntentConfigResult) => Promise<void> | void;
   onSelectPreset: (preset: VibePreset) => void;
+  onClearContextStack?: () => void;
   onCopyShareUrl?: (prompt: string) => Promise<void> | void;
 }
 
 export function AiCommandBar({
   behaviorSignals,
   sessionContext,
+  contextStack = [],
   presets,
   activePresetId,
   lastIntentReasoning,
   highlighted = false,
   onApplyIntent,
   onSelectPreset,
+  onClearContextStack,
   onCopyShareUrl,
 }: AiCommandBarProps) {
   const [prompt, setPrompt] = useState('');
@@ -39,9 +43,10 @@ export function AiCommandBar({
   const [copiedShare, setCopiedShare] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const submitPrompt = async (value: string) => {
-    const trimmed = value.trim();
-    if (!trimmed || loading) {
+  const runIntentForStack = async (nextStack: string[], primaryPrompt: string) => {
+    const cleaned = nextStack.map((item) => item.trim()).filter(Boolean).slice(-5);
+    const trimmedPrompt = primaryPrompt.trim() || cleaned.join(', ');
+    if (!trimmedPrompt || loading) {
       return;
     }
 
@@ -53,14 +58,17 @@ export function AiCommandBar({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: trimmed,
+          prompt: trimmedPrompt,
+          contextStack: cleaned,
           behaviorSignals: recentSignals,
           sessionContext,
         }),
       });
       const contentType = res.headers.get('content-type') ?? '';
       if (!contentType.includes('application/json')) {
-        await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals, sessionContext));
+        await onApplyIntent(
+          inferIntentHeuristic(trimmedPrompt, recentSignals, sessionContext, cleaned),
+        );
         return;
       }
       const data = (await res.json()) as IntentConfigResult & { error?: string };
@@ -69,20 +77,54 @@ export function AiCommandBar({
           setErrorMessage(data.error ?? 'Could not parse session intent.');
           return;
         }
-        await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals, sessionContext));
+        await onApplyIntent(
+          inferIntentHeuristic(trimmedPrompt, recentSignals, sessionContext, cleaned),
+        );
         return;
       }
-      await onApplyIntent(data);
+      await onApplyIntent({
+        ...data,
+        contextStack: data.contextStack && data.contextStack.length > 0 ? data.contextStack : cleaned,
+      });
+      setPrompt('');
     } catch {
-      await onApplyIntent(inferIntentHeuristic(trimmed, recentSignals, sessionContext));
+      await onApplyIntent(
+        inferIntentHeuristic(trimmedPrompt, recentSignals, sessionContext, cleaned),
+      );
+      setPrompt('');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmitNew = (event: React.FormEvent) => {
     event.preventDefault();
-    void submitPrompt(prompt);
+    const trimmed = prompt.trim();
+    if (!trimmed) {
+      return;
+    }
+    void runIntentForStack([trimmed], trimmed);
+  };
+
+  const handleLayerPrompt = (layerText: string) => {
+    const trimmed = layerText.trim();
+    if (!trimmed || loading) {
+      return;
+    }
+    const alreadyExists = contextStack.some(
+      (item) => item.toLowerCase() === trimmed.toLowerCase(),
+    );
+    const nextStack = alreadyExists ? contextStack : [...contextStack, trimmed].slice(-5);
+    void runIntentForStack(nextStack, trimmed);
+  };
+
+  const handleRemoveLayer = (index: number) => {
+    const nextStack = contextStack.filter((_, idx) => idx !== index);
+    if (nextStack.length === 0) {
+      onClearContextStack?.();
+      return;
+    }
+    void runIntentForStack(nextStack, nextStack.join(', '));
   };
 
   const earlySkipsCount = behaviorSignals.filter((item) => item.kind === 'skipped_early').length;
@@ -97,7 +139,7 @@ export function AiCommandBar({
       }`}
     >
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handleSubmitNew}
         className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center"
       >
         <div className="relative min-w-0 flex-1">
@@ -113,7 +155,11 @@ export function AiCommandBar({
             type="text"
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
-            placeholder="Describe your session (e.g. 2am coding in the rain, start calm and build focus)"
+            placeholder={
+              contextStack.length > 0
+                ? 'Type a new vibe or add a mood layer (e.g. slower, darker, acoustic)'
+                : 'Describe your vibe (e.g. 90s R&B rainy night, gym hip-hop, indie folk)'
+            }
             maxLength={400}
             className="min-h-12 w-full rounded-[2px] border border-border bg-deck/90 pl-10 pr-10 text-sm text-text placeholder:text-muted backdrop-blur transition-colors focus:border-accent focus:shadow-[0_0_20px_rgba(255,107,26,0.16)]"
           />
@@ -125,15 +171,64 @@ export function AiCommandBar({
           </kbd>
         </div>
 
-        <button
-          type="submit"
-          disabled={!prompt.trim() || loading}
-          className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-accent px-5 text-xs font-semibold tracking-wider text-on-accent uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          {loading ? 'Tuning…' : 'Set Vibe'}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {contextStack.length > 0 ? (
+            <button
+              type="button"
+              disabled={!prompt.trim() || loading}
+              onClick={() => handleLayerPrompt(prompt)}
+              className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-cyan bg-cyan/15 px-4 text-xs font-semibold tracking-wide text-cyan transition-colors hover:bg-cyan hover:text-canvas disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Layer Mood
+            </button>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={!prompt.trim() || loading}
+            className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-accent px-5 text-xs font-semibold tracking-wider text-on-accent uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            {loading ? 'Curating…' : contextStack.length > 0 ? 'New Vibe' : 'Set Vibe'}
+          </button>
+        </div>
       </form>
+
+      {contextStack.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-[2px] border border-cyan/35 bg-deck/75 px-3 py-2 backdrop-blur-md">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-wider text-cyan uppercase">
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            Active Context
+          </span>
+          {contextStack.map((layer, index) => (
+            <span
+              key={`${layer}-${index}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-accent/60 bg-accent/15 px-2.5 py-0.5 text-xs font-medium text-text"
+            >
+              <span>{layer}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${layer} context layer`}
+                disabled={loading}
+                onClick={() => handleRemoveLayer(index)}
+                className="inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-control hover:text-text"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+          {onClearContextStack ? (
+            <button
+              type="button"
+              onClick={onClearContextStack}
+              className="ml-auto cursor-pointer font-mono text-[10px] text-muted uppercase transition-colors hover:text-accent"
+            >
+              Reset
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-4">

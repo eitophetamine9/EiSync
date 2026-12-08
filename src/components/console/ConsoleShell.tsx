@@ -823,6 +823,7 @@ export function ConsoleShell({
 
         <AiCommandBar
           behaviorSignals={behaviorSignals}
+          contextStack={contextStack}
           sessionContext={{
             moods: config.moodFilters,
             targetEnergy: config.targetEnergy,
@@ -839,6 +840,10 @@ export function ConsoleShell({
           highlighted={activeTourStepId === 'ai-command'}
           onApplyIntent={handleApplyIntent}
           onSelectPreset={handleSelectPreset}
+          onClearContextStack={() => {
+            setContextStack([]);
+            setLastIntentReasoning(null);
+          }}
           onCopyShareUrl={async (promptValue) => {
             const qs = encodeVibeSearchParams(config, promptValue, contextStack);
             const url = `${window.location.origin}/deck?${qs}`;
