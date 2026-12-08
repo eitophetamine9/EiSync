@@ -4,18 +4,23 @@ import { useState } from 'react';
 import { LyricsTelemetryPanel } from '@/components/console/LyricsTelemetryPanel';
 import { MoodArcDeck } from '@/components/console/MoodArcDeck';
 import { SavedPlaylistPanel } from '@/components/console/SavedPlaylistPanel';
+import { SessionInsightsPanel } from '@/components/console/SessionInsightsPanel';
 import type { DeckSideTab } from '@/components/console/SessionStatusStrip';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
 import type { DjToneProfile } from '@/lib/djToneProfiles';
-import type { QueueConfig, VibePreset } from '@/types/queue';
+import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
+import type { BehaviorSignal, QueueConfig, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
 
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
   savedPlaylist: Track[];
+  savedPlaylistsMap?: Record<string, Track[]>;
   playlistNames?: string[];
   activePlaylistName?: string;
   currentTrack: Track | null;
+  history?: Track[];
+  behaviorSignals?: BehaviorSignal[];
   config: QueueConfig;
   crossfadeSeconds: number;
   presets: VibePreset[];
@@ -43,14 +48,18 @@ interface SourcesTuningPanelProps {
   onCreatePlaylist?: (name: string) => void;
   blockedArtists?: string[];
   onUnblockArtist?: (artist: string) => void;
+  onRestoreBackup?: (payload: EiSyncBackupPayload) => void;
 }
 
 export function SourcesTuningPanel({
   poolTracks,
   savedPlaylist,
+  savedPlaylistsMap = {},
   playlistNames,
   activePlaylistName,
   currentTrack,
+  history = [],
+  behaviorSignals = [],
   config,
   crossfadeSeconds,
   presets,
@@ -73,6 +82,7 @@ export function SourcesTuningPanel({
   onCreatePlaylist,
   blockedArtists,
   onUnblockArtist,
+  onRestoreBackup,
 }: SourcesTuningPanelProps) {
   const [internalTab, setInternalTab] = useState<DeckSideTab>('sources');
   const activeTab = controlledTab ?? internalTab;
@@ -143,6 +153,19 @@ export function SourcesTuningPanel({
           >
             Lyrics
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'insights'}
+            onClick={() => setActiveTab('insights')}
+            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
+              activeTab === 'insights'
+                ? 'border-cyan bg-cyan text-canvas font-semibold'
+                : 'border-border bg-control text-muted hover:text-text'
+            }`}
+          >
+            Insights
+          </button>
         </div>
 
         <span className="font-mono text-[10px] text-cyan uppercase">
@@ -184,8 +207,18 @@ export function SourcesTuningPanel({
           onRemoveTrack={onToggleSaveTrack}
           onLoadAllToDeck={onLoadSavedPlaylist}
         />
-      ) : (
+      ) : activeTab === 'lyrics' ? (
         <LyricsTelemetryPanel currentTrack={currentTrack} />
+      ) : (
+        <SessionInsightsPanel
+          history={history}
+          currentTrack={currentTrack}
+          behaviorSignals={behaviorSignals}
+          playlists={savedPlaylistsMap}
+          presets={presets}
+          blockedArtists={blockedArtists ?? []}
+          onRestoreBackup={(payload) => onRestoreBackup?.(payload)}
+        />
       )}
     </section>
   );

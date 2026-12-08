@@ -21,6 +21,7 @@ import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { useSleepTimer } from '@/lib/player/useSleepTimer';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
+import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
 import type {
@@ -1024,6 +1025,45 @@ export function ConsoleShell({
 
   usePlaybackShortcuts(shortcutHandlers);
 
+  const handleRestoreBackup = useCallback((payload: EiSyncBackupPayload) => {
+    if (Object.keys(payload.playlists).length > 0) {
+      setSavedPlaylists((prev) => {
+        const merged = { ...prev, ...payload.playlists };
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(merged));
+        } catch {
+          void 0;
+        }
+        return merged;
+      });
+    }
+    if (payload.presets.length > 0) {
+      setPresets((prev) => {
+        const existingIds = new Set(prev.map((item) => item.id));
+        const additions = payload.presets.filter((item) => !existingIds.has(item.id));
+        return additions.length > 0 ? [...prev, ...additions] : prev;
+      });
+    }
+    if (payload.blockedArtists.length > 0) {
+      setBlockedArtists((prev) => {
+        const lower = new Set(prev.map((item) => item.toLowerCase()));
+        const next = [...prev];
+        for (const artist of payload.blockedArtists) {
+          if (!lower.has(artist.toLowerCase())) {
+            lower.add(artist.toLowerCase());
+            next.push(artist);
+          }
+        }
+        try {
+          window.localStorage.setItem(BLOCKED_ARTISTS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+    }
+  }, []);
+
   const handleDisconnectSpotify = async () => {
     await fetch('/api/spotify/token', { method: 'DELETE' });
     controllerRef.current?.setProviderStatus('spotify', 'disconnected');
@@ -1154,9 +1194,12 @@ export function ConsoleShell({
             <SourcesTuningPanel
               poolTracks={poolTracks}
               savedPlaylist={savedPlaylist}
+              savedPlaylistsMap={savedPlaylists}
               playlistNames={playlistNames}
               activePlaylistName={activePlaylistName}
               currentTrack={playerState.currentTrack}
+              history={playerState.history}
+              behaviorSignals={behaviorSignals}
               config={config}
               crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
               presets={presets}
@@ -1169,6 +1212,7 @@ export function ConsoleShell({
               onCreatePlaylist={handleCreatePlaylist}
               blockedArtists={blockedArtists}
               onUnblockArtist={handleUnblockArtist}
+              onRestoreBackup={handleRestoreBackup}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
