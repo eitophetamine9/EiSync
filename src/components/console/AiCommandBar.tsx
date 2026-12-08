@@ -206,7 +206,7 @@ export function AiCommandBar({
       </form>
 
       {contextStack.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-[2px] border border-cyan/35 bg-deck/75 px-3 py-2 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-[2px] border border-cyan/35 bg-deck/75 px-2.5 py-2 backdrop-blur-md sm:gap-2 sm:px-3">
           <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-wider text-cyan uppercase">
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             Active Context

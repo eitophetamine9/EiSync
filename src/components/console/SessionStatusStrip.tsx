@@ -30,7 +30,7 @@ export function SessionStatusStrip({
   return (
     <div
       aria-label="Active session controls summary"
-      className="flex flex-wrap items-center gap-2 rounded-[2px] border border-border/80 bg-deck/65 px-3 py-2 backdrop-blur-md"
+      className="flex flex-wrap items-center gap-1.5 rounded-[2px] border border-border/80 bg-deck/65 px-2.5 py-2 backdrop-blur-md sm:gap-2 sm:px-3"
     >
       <button
         type="button"
