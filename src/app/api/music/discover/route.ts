@@ -1,10 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { discoverTracksFree, resolveRecommendedTracks } from '@/lib/providers/discoverProvider';
+import {
+  discoverTracksFree,
+  isExcludedCatalogTrack,
+  resolveRecommendedTracks,
+} from '@/lib/providers/discoverProvider';
 import type { RecommendedTrackSeed } from '@/types/queue';
 
 interface DiscoverPostBody {
   recommendedTracks?: RecommendedTrackSeed[];
   searchQueries?: string[];
+  excludeTerms?: string[];
 }
 
 export async function GET(request: NextRequest) {
@@ -18,7 +23,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const tracks = await discoverTracksFree(query, limit);
+    const tracks = (await discoverTracksFree(query, limit)).filter(
+      (track) => !isExcludedCatalogTrack(track),
+    );
     return NextResponse.json({ tracks, source: 'discover' });
   } catch {
     return NextResponse.json({ tracks: [], source: 'discover' });
@@ -33,28 +40,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ tracks: [], source: 'discover' });
   }
 
-  const seeds = Array.isArray(body.recommendedTracks) ? body.recommendedTracks.slice(0, 8) : [];
+  const seeds = Array.isArray(body.recommendedTracks) ? body.recommendedTracks.slice(0, 12) : [];
   const queries = Array.isArray(body.searchQueries)
     ? body.searchQueries.filter((q): q is string => typeof q === 'string').slice(0, 2)
     : [];
+  const excludeTerms = Array.isArray(body.excludeTerms)
+    ? body.excludeTerms.filter((t): t is string => typeof t === 'string').slice(0, 8)
+    : [];
 
   try {
-    const [seedTracks, queryBatches] = await Promise.all([
-      resolveRecommendedTracks(seeds),
-      Promise.all(queries.map((q) => discoverTracksFree(q, 5))),
-    ]);
-
-    const seen = new Set<string>();
+    const seedTracks = await resolveRecommendedTracks(seeds, excludeTerms);
+    const seen = new Set(seedTracks.map((item) => item.id));
     const combined = [...seedTracks];
-    for (const item of combined) {
-      seen.add(item.id);
-    }
 
-    for (const batch of queryBatches) {
-      for (const track of batch) {
-        if (!seen.has(track.id)) {
-          seen.add(track.id);
-          combined.push(track);
+    if (combined.length < 5 && queries.length > 0) {
+      const queryBatches = await Promise.all(queries.map((q) => discoverTracksFree(q, 5)));
+      for (const batch of queryBatches) {
+        for (const track of batch) {
+          if (!seen.has(track.id) && !isExcludedCatalogTrack(track, excludeTerms)) {
+            seen.add(track.id);
+            combined.push(track);
+          }
         }
       }
     }

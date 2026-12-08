@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   cleanDiscoveryQuery,
+  isExcludedCatalogTrack,
+  isRelevantSeedMatch,
   normalizeDeezerTrack,
   normalizeItunesTrack,
 } from './discoverProvider';
@@ -41,5 +43,32 @@ describe('discoverProvider normalization', () => {
     expect(track?.id).toBe('youtube:pending:deezer:98765');
     expect(track?.durationMs).toBe(153_000);
     expect(track?.artist).toBe('SZA');
+  });
+
+  it('accepts matching studio tracks and rejects karaoke or mismatched covers', () => {
+    const valid = normalizeItunesTrack({
+      trackId: 1,
+      trackName: 'Ivy',
+      artistName: 'Frank Ocean',
+      trackTimeMillis: 249000,
+    })!;
+    const karaoke = normalizeItunesTrack({
+      trackId: 2,
+      trackName: 'Ivy (Karaoke Version)',
+      artistName: 'Karaoke Pro',
+      trackTimeMillis: 249000,
+    })!;
+    const unrelated = normalizeItunesTrack({
+      trackId: 3,
+      trackName: 'Sad Clown Blues',
+      artistName: 'Random Band',
+      trackTimeMillis: 190000,
+    })!;
+
+    expect(isRelevantSeedMatch(valid, { title: 'Ivy', artist: 'Frank Ocean' })).toBe(true);
+    expect(isExcludedCatalogTrack(karaoke)).toBe(true);
+    expect(isRelevantSeedMatch(karaoke, { title: 'Ivy', artist: 'Frank Ocean' })).toBe(false);
+    expect(isRelevantSeedMatch(unrelated, { title: 'Ivy', artist: 'Frank Ocean' })).toBe(false);
+    expect(isExcludedCatalogTrack(valid, ['frank'])).toBe(true);
   });
 });

@@ -4,12 +4,11 @@ import { useState } from 'react';
 import { LyricsTelemetryPanel } from '@/components/console/LyricsTelemetryPanel';
 import { MoodArcDeck } from '@/components/console/MoodArcDeck';
 import { SavedPlaylistPanel } from '@/components/console/SavedPlaylistPanel';
+import type { DeckSideTab } from '@/components/console/SessionStatusStrip';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
 import type { DjToneProfile } from '@/lib/djToneProfiles';
 import type { QueueConfig, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
-
-type PanelTab = 'sources' | 'tuning' | 'playlist' | 'lyrics';
 
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
@@ -21,6 +20,8 @@ interface SourcesTuningPanelProps {
   activePresetId: string | null;
   isAuthenticated: boolean;
   highlighted?: boolean;
+  activeTab?: DeckSideTab;
+  onTabChange?: (tab: DeckSideTab) => void;
   onPlayTrack: (track: Track) => void;
   onAddTracksToPool: (tracks: Track[]) => void;
   onUpdateTrackMeta: (
@@ -48,6 +49,8 @@ export function SourcesTuningPanel({
   activePresetId,
   isAuthenticated,
   highlighted = false,
+  activeTab: controlledTab,
+  onTabChange,
   onPlayTrack,
   onAddTracksToPool,
   onUpdateTrackMeta,
@@ -59,7 +62,12 @@ export function SourcesTuningPanel({
   onToggleSaveTrack,
   onLoadSavedPlaylist,
 }: SourcesTuningPanelProps) {
-  const [activeTab, setActiveTab] = useState<PanelTab>('sources');
+  const [internalTab, setInternalTab] = useState<DeckSideTab>('sources');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (next: DeckSideTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
 
   return (
     <section

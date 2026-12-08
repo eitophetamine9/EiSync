@@ -3,6 +3,7 @@ import { CORE_MOOD_TAGS, type MoodTag } from '@/types/track';
 
 export interface DecodedVibeParams {
   prompt: string | null;
+  contextStack: string[];
   configPatch: Partial<QueueConfig>;
 }
 
@@ -10,8 +11,19 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-export function encodeVibeSearchParams(config: QueueConfig, prompt?: string): string {
+export function encodeVibeSearchParams(
+  config: QueueConfig,
+  prompt?: string,
+  contextStack?: string[],
+): string {
   const params = new URLSearchParams();
+  const cleanStack = (contextStack ?? [])
+    .map((item) => item.trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 5);
+  if (cleanStack.length > 0) {
+    params.set('stack', cleanStack.join('|'));
+  }
   const cleanPrompt = prompt?.trim().slice(0, 200);
   if (cleanPrompt) {
     params.set('vibe', cleanPrompt);
@@ -31,13 +43,31 @@ export function decodeVibeSearchParams(
 ): DecodedVibeParams | null {
   const params = typeof input === 'string' ? new URLSearchParams(input) : input;
   const rawPrompt = params.get('vibe')?.trim().slice(0, 200) || null;
+  const rawStack = params.get('stack');
+  const contextStack = rawStack
+    ? rawStack
+        .split('|')
+        .map((item) => item.trim().slice(0, 80))
+        .filter(Boolean)
+        .slice(0, 5)
+    : rawPrompt
+      ? [rawPrompt]
+      : [];
   const rawMoods = params.get('moods');
   const rawEnergy = params.get('energy');
   const rawBpmMin = params.get('bpmMin');
   const rawBpmMax = params.get('bpmMax');
   const rawArc = params.get('arc');
 
-  if (!rawPrompt && !rawMoods && !rawEnergy && !rawBpmMin && !rawBpmMax && !rawArc) {
+  if (
+    !rawPrompt &&
+    contextStack.length === 0 &&
+    !rawMoods &&
+    !rawEnergy &&
+    !rawBpmMin &&
+    !rawBpmMax &&
+    !rawArc
+  ) {
     return null;
   }
 
@@ -79,6 +109,7 @@ export function decodeVibeSearchParams(
 
   return {
     prompt: rawPrompt,
+    contextStack,
     configPatch,
   };
 }

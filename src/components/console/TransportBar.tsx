@@ -135,9 +135,9 @@ export function TransportBar({
                 </>
               ) : (
                 <>
-                  <p className="text-sm font-medium text-text">Deck Idle</p>
+                  <p className="text-sm font-medium text-text">Ready to Play</p>
                   <p className="text-xs text-muted">
-                    Select a track or press Space to start the queue
+                    Type a mood above, pick a preset, or press Space to start
                   </p>
                 </>
               )}

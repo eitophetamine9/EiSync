@@ -102,12 +102,31 @@ function buildHeuristicRecommendedTracks(
   ];
 }
 
+function buildHeuristicExcludeTerms(lower: string, moods: CoreMoodTag[]): string[] {
+  const excluded = ['karaoke', 'tribute', 'lullaby', '8-bit', 'music box'];
+  if (/acoustic|sad|calm|chill|soft|sleep|study/.test(lower) || moods.includes('Chill')) {
+    excluded.push('hardstyle', 'dubstep', 'sped up');
+  }
+  if (/instrumental/.test(lower)) {
+    excluded.push('acapella');
+  }
+  return excluded;
+}
+
 export function inferIntentHeuristic(
   prompt: string,
   behaviorSignals: BehaviorSignal[] = [],
   sessionContext?: IntentSessionContext,
+  contextStack?: string[],
 ): IntentConfigResult {
-  const lower = prompt.toLowerCase();
+  const normalizedStack =
+    contextStack && contextStack.length > 0
+      ? contextStack.map((item) => item.trim()).filter(Boolean).slice(-5)
+      : prompt.trim()
+        ? [prompt.trim()]
+        : [];
+  const effectivePrompt = normalizedStack.length > 0 ? normalizedStack.join(' + ') : prompt;
+  const lower = effectivePrompt.toLowerCase();
   const moods = new Set<CoreMoodTag>();
 
   if (/rain|night|2am|midnight|late|dark/.test(lower)) moods.add('Late-Night');
@@ -200,9 +219,14 @@ export function inferIntentHeuristic(
     bpmFloor,
     bpmCeiling,
     sessionArc,
-    reasoning: `Tuned ${moodList.join(' + ')} with ${sessionArc.replace('_', ' ')} energy around ${targetEnergy.toFixed(2)}.`,
-    searchQueries: buildHeuristicSearchQueries(prompt, moodList),
+    reasoning:
+      normalizedStack.length > 1
+        ? `Layered ${normalizedStack.join(' + ')} into ${moodList.join(' + ')} around ${targetEnergy.toFixed(2)} energy.`
+        : `Tuned ${moodList.join(' + ')} with ${sessionArc.replace('_', ' ')} energy around ${targetEnergy.toFixed(2)}.`,
+    searchQueries: buildHeuristicSearchQueries(effectivePrompt, moodList),
     recommendedTracks: buildHeuristicRecommendedTracks(lower, moodList),
+    excludeTerms: buildHeuristicExcludeTerms(lower, moodList),
+    contextStack: normalizedStack,
     provider: 'heuristic',
   };
 }

@@ -23,7 +23,7 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     service: 'eisync',
-    version: '1.2.0',
+    version: '1.3.0',
     database: dbConfigured ? 'connected' : 'unconfigured',
     cachedTracks,
     cachedSearches,

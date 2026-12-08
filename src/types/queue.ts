@@ -31,6 +31,8 @@ export interface IntentSessionContext {
 export interface RecommendedTrackSeed {
   title: string;
   artist: string;
+  estimatedEnergy?: number;
+  estimatedBpm?: number;
 }
 
 export interface IntentConfigResult {
@@ -43,6 +45,8 @@ export interface IntentConfigResult {
   reasoning: string;
   searchQueries: string[];
   recommendedTracks?: RecommendedTrackSeed[];
+  excludeTerms?: string[];
+  contextStack?: string[];
   provider: 'gemini' | 'heuristic';
 }
 

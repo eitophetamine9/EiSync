@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
+import {
+  SessionStatusStrip,
+  type DeckSideTab,
+} from '@/components/console/SessionStatusStrip';
 import { ShortcutOverlay } from '@/components/console/ShortcutOverlay';
 import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
@@ -67,6 +71,7 @@ export function ConsoleShell({
   const defaultPreset = mergedPresets.find((preset) => preset.isDefault) ?? mergedPresets[0]!;
 
   const [mobileTab, setMobileTab] = useState<MobileDeckTab>('queue');
+  const [activeSideTab, setActiveSideTab] = useState<DeckSideTab>('sources');
   const tourDismissed = useSyncExternalStore(
     subscribeTourStorage,
     readTourDismissedSnapshot,
@@ -91,6 +96,7 @@ export function ConsoleShell({
   });
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
   const [savedPlaylist, setSavedPlaylist] = useState<Track[]>([]);
+  const [contextStack, setContextStack] = useState<string[]>([]);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
@@ -163,7 +169,8 @@ export function ConsoleShell({
             return;
           }
           setActivePresetId(null);
-          setLastIntentReasoning(`Loaded shared vibe: "${decoded.prompt}"`);
+          setContextStack(decoded.contextStack);
+          setLastIntentReasoning(`Loaded shared vibe: "${decoded.contextStack.join(' + ') || decoded.prompt}"`);
           setConfig((prev) => ({ ...prev, ...nextPatch }));
           if (tracks.length > 0) {
             setPoolTracks((prev) => {
@@ -459,6 +466,9 @@ export function ConsoleShell({
     setActivePresetId(null);
     setLastIntentReasoning(intent.reasoning);
     setLastIntentProvider(intent.provider);
+    if (Array.isArray(intent.contextStack)) {
+      setContextStack(intent.contextStack);
+    }
     const nextConfig: QueueConfig = {
       ...config,
       moodFilters: intent.moods,
@@ -471,6 +481,7 @@ export function ConsoleShell({
 
     const queries = intent.searchQueries.slice(0, 3);
     const recommendedTracks = intent.recommendedTracks ?? [];
+    const excludeTerms = intent.excludeTerms ?? [];
     let nextPool = poolTracks;
 
     if (queries.length > 0 || recommendedTracks.length > 0) {
@@ -478,7 +489,11 @@ export function ConsoleShell({
         fetch('/api/music/discover', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ recommendedTracks, searchQueries: queries }),
+          body: JSON.stringify({
+            recommendedTracks,
+            searchQueries: queries,
+            excludeTerms,
+          }),
         })
           .then(async (res) => {
             if (!res.ok) {
@@ -530,11 +545,7 @@ export function ConsoleShell({
       }
 
       if (curated.length > 0) {
-        const starterIds = new Set(STARTER_TRACK_POOL.map((item) => item.id));
-        const customPool = poolTracks.filter(
-          (item) => !starterIds.has(item.id) && !seen.has(item.id),
-        );
-        nextPool = [...curated, ...customPool];
+        nextPool = curated;
         setPoolTracks(nextPool);
       }
     }
@@ -548,6 +559,7 @@ export function ConsoleShell({
 
   const handleSelectPreset = (preset: VibePreset) => {
     setActivePresetId(preset.id);
+    setContextStack([]);
     setLastIntentReasoning(null);
     setConfig({
       moodFilters: preset.moodFilters,
@@ -816,6 +828,7 @@ export function ConsoleShell({
 
         <AiCommandBar
           behaviorSignals={behaviorSignals}
+          contextStack={contextStack}
           sessionContext={{
             moods: config.moodFilters,
             targetEnergy: config.targetEnergy,
@@ -832,10 +845,25 @@ export function ConsoleShell({
           highlighted={activeTourStepId === 'ai-command'}
           onApplyIntent={handleApplyIntent}
           onSelectPreset={handleSelectPreset}
+          onClearContextStack={() => {
+            setContextStack([]);
+            setLastIntentReasoning(null);
+          }}
           onCopyShareUrl={async (promptValue) => {
-            const qs = encodeVibeSearchParams(config, promptValue);
+            const qs = encodeVibeSearchParams(config, promptValue, contextStack);
             const url = `${window.location.origin}/deck?${qs}`;
             await navigator.clipboard?.writeText(url).catch(() => undefined);
+          }}
+        />
+
+        <SessionStatusStrip
+          config={config}
+          crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
+          savedCount={savedPlaylist.length}
+          activeTab={activeSideTab}
+          onJumpToTab={(tab) => {
+            setActiveSideTab(tab);
+            setMobileTab('sources');
           }}
         />
 
@@ -843,6 +871,8 @@ export function ConsoleShell({
           <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-7 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
+              currentTrack={playerState.currentTrack}
+              isPlaying={playerState.isPlaying}
               history={playerState.history}
               selectedIndex={selectedQueueIndex}
               highlighted={activeTourStepId === 'explainable-queue'}
@@ -870,6 +900,8 @@ export function ConsoleShell({
               activePresetId={activePresetId}
               isAuthenticated={Boolean(userEmail)}
               highlighted={activeTourStepId === 'sources-tuning'}
+              activeTab={activeSideTab}
+              onTabChange={setActiveSideTab}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}

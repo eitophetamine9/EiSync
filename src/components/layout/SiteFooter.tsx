@@ -64,7 +64,7 @@ export function SiteFooter() {
 
         <div className="border-t border-border/80">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 font-mono text-[11px] text-muted sm:px-6">
-            <span>EiSync v1.2</span>
+            <span>EiSync v1.3</span>
             <span>YouTube Data API + Spotify SDK + Gemini Intent Engine</span>
           </div>
         </div>

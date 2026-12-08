@@ -40,4 +40,19 @@ describe('AI heuristic fallbacks', () => {
     expect(faster.moods).toContain('Focus');
     expect(faster.recommendedTracks?.length).toBeGreaterThan(0);
   });
+
+  it('synthesizes layered contextStack moods and exclusion terms', () => {
+    const layered = inferIntentHeuristic(
+      'slower melancholic',
+      [],
+      { targetEnergy: 0.65, bpmFloor: 105, bpmCeiling: 135, moods: ['Drive'] },
+      ['90s R&B', 'rainy night', 'slower'],
+    );
+
+    expect(layered.contextStack).toEqual(['90s R&B', 'rainy night', 'slower']);
+    expect(layered.moods).toContain('Late-Night');
+    expect(layered.targetEnergy).toBeLessThan(0.65);
+    expect(layered.excludeTerms).toContain('karaoke');
+    expect(layered.reasoning).toContain('90s R&B');
+  });
 });
