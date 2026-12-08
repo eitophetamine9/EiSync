@@ -27,11 +27,11 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 
 ### Core Capabilities
 
-- **Cross-Platform Track & Playlist Unification:** Import public YouTube, YouTube Music, and Spotify playlist URLs or search live across providers. Public Spotify playlist links are matched to playable YouTube video IDs and cached in Postgres so any visitor can stream immediately without Spotify OAuth.
-- **Precision Multi-Context AI Curation:** Describe a vibe in plain language, then stack additional mood layers (`+ Slower`, `+ Darker`, `+ Acoustic`, or custom follow-ups) on top of what was already queried. Server-side Gemini (`gemini-2.5-flash` with `gemini-2.5-flash-lite` retry) generates verified real song seeds matched cleanly against studio catalogs with karaoke/cover rejection.
+- **Cross-Platform Track & Playlist Unification:** Import public YouTube, YouTube Music, and Spotify playlist URLs, paste plain-text `Artist - Title` tracklists for batch resolution, or organize tracks across multiple named playlist crates with 1-click M3U and CSV export.
+- **Precision Multi-Context AI Curation & Radio Autoplay:** Describe a vibe in plain language, stack mood layers (`+ Slower`, `+ Darker`, `+ Acoustic`), trigger 1-click **More Like This** curation from the active song, and toggle **Radio Autoplay** for continuous queue replenishment.
+- **Sleep Timer, Tap Tempo & Sonic Wave Visualizer:** Arm a 15m/30m/45m/60m or end-of-track sleep timer with a 4-second smooth fade-out, tap beats in Fine-Tune to lock BPM bounds, and monitor active tempo/energy via the reactive Sonic Wave Visualizer.
 - **Prompt Security Guard & Rate Limiting:** All AI endpoints sanitize inputs, strip control characters, block prompt-injection and secret-exfiltration patterns, isolate system instructions, and enforce per-IP sliding-window rate limits.
-- **Implicit Behavior Adaptation:** Early skips (`< 20s`), track completions, and replays feed back into the deterministic queue scorer to penalize skipped artists/energy brackets and reinforce preferred vibes without manual slider adjustments.
-- **Explainable Queue, Saved Playlist & Keyboard Control:** Every queued track displays its match score and selection reason. Full keyboard support includes `Space` (play/pause), `N` (next), `J`/`K` (reorder), `R` (re-roll), `P` (keep/remove track in Saved Playlist), `/` (AI prompt focus), and `?` (shortcut map), alongside 1-click DJ Tone Characters (`Warm Analog`, `Velvet Down`, `Crisp Focus`, `Club Drive`), session history replay, and `/deck?vibe=...` share links.
+- **Explainable Queue, Artist Blocklist & Insights:** Click any queue score to inspect Mood, Energy, BPM, and Taste breakdowns; block artists across sessions; deduplicate remastered/live editions automatically; review session taste telemetry; and export/restore JSON session backups. Full keyboard support includes `Space`, `N`, `M` (mute), `J`/`K`, `R`, `P`, `/`, and `?`.
 - **Optional Native Spotify Playback:** Allowlisted Spotify Premium accounts or power users with a bring-your-own `SPOTIFY_CLIENT_ID` can enable direct Spotify Web Playback SDK handoffs alongside the embedded YouTube IFrame player.
 
 ## Tech Stack
@@ -65,6 +65,9 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 | `/api/ai/intent` | `POST` | Guarded Gemini intent parser translating natural-language prompts into queue parameters |
 | `/api/ai/autotag` | `POST` | Guarded batch track profiler inferring `moodTags`, `energy`, and `bpm` into `tracks_cache` |
 | `/api/import/playlist` | `POST` | Imports YouTube, YouTube Music, or public Spotify playlists into `tracks_cache` and `user_library_tracks` |
+| `/api/playlist` | `GET`, `POST`, `DELETE` | Manages multiple named playlist crates per user in Postgres |
+| `/api/playlist/import-text` | `POST` | Batch-resolves pasted `Artist - Title` tracklists into playable YouTube tracks |
+| `/api/signals` | `GET`, `POST`, `DELETE` | Persists likes, dislikes, skips, completions, replays, and blocked artists |
 | `/api/youtube/search` | `GET` | Cache-first YouTube Data API v3 search proxy |
 | `/api/spotify/login` | `GET` | Optional Spotify OAuth redirect (supports `?client_id=` BYO Client ID) |
 | `/api/spotify/callback` | `GET` | Spotify token exchange stored in AES-256-GCM encrypted HTTP-only cookies |
