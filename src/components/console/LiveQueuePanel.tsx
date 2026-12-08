@@ -233,8 +233,11 @@ export function LiveQueuePanel({
           </ol>
         )
       ) : queue.length === 0 ? (
-        <div className="rounded-[2px] border border-dashed border-border p-8 text-center text-xs text-muted">
-          No upcoming tracks match the current pool. Import a playlist or adjust Tuning.
+        <div className="flex flex-col items-center gap-2 rounded-[2px] border border-dashed border-border p-8 text-center text-xs text-muted">
+          <p className="font-medium text-text">No upcoming tracks match the active filters.</p>
+          <p>
+            Describe a vibe in the command bar above, click Re-roll, or relax your Tuning bounds.
+          </p>
         </div>
       ) : (
         <ol
