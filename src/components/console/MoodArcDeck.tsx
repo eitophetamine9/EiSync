@@ -3,12 +3,14 @@
 import { useRef, useState } from 'react';
 import {
   Activity,
+  Ban,
   BookmarkPlus,
   ChevronDown,
   ChevronUp,
   Minus,
   TrendingDown,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { RangeSlider } from '@/components/ui/RangeSlider';
 import { DJ_TONE_PROFILES, type DjToneProfile } from '@/lib/djToneProfiles';
@@ -26,6 +28,8 @@ interface MoodArcDeckProps {
   onApplyToneProfile?: (profile: DjToneProfile) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
+  blockedArtists?: string[];
+  onUnblockArtist?: (artist: string) => void;
 }
 
 const SIMPLIFIED_MOODS = ['Chill', 'Late-Night', 'Focus', 'Upbeat'] as const;
@@ -52,6 +56,8 @@ export function MoodArcDeck({
   onApplyToneProfile,
   onSelectPreset,
   onSavePreset,
+  blockedArtists = [],
+  onUnblockArtist,
 }: MoodArcDeckProps) {
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const [presetName, setPresetName] = useState('');
@@ -340,6 +346,37 @@ export function MoodArcDeck({
           </div>
         ) : null}
       </div>
+
+      {blockedArtists.length > 0 ? (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <div className="flex items-center justify-between font-mono text-[11px] text-muted uppercase">
+            <span className="inline-flex items-center gap-1.5">
+              <Ban className="h-3 w-3 text-accent" aria-hidden="true" />
+              Blocked Artists ({blockedArtists.length})
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {blockedArtists.map((artist) => (
+              <span
+                key={artist}
+                className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-control px-2 py-1 font-mono text-[11px] text-text"
+              >
+                <span className="max-w-[10rem] truncate">{artist}</span>
+                {onUnblockArtist ? (
+                  <button
+                    type="button"
+                    aria-label={`Unblock ${artist}`}
+                    onClick={() => onUnblockArtist(artist)}
+                    className="inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-[2px] text-muted transition-colors hover:text-accent"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <form onSubmit={handleSave} className="flex gap-2 border-t border-border pt-3">
         <label htmlFor="preset-name-input" className="sr-only">

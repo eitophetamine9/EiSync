@@ -5,6 +5,7 @@ import Image from 'next/image';
 import {
   ArrowDown,
   ArrowUp,
+  Ban,
   Bookmark,
   BookmarkCheck,
   Disc3,
@@ -40,6 +41,7 @@ interface LiveQueuePanelProps {
   onToggleSaveTrack?: (track: Track) => void;
   onReplayHistory?: (track: Track) => void;
   onMoreLikeThis?: (track: Track) => void;
+  onBlockArtist?: (artist: string) => void;
 }
 
 export function LiveQueuePanel({
@@ -60,6 +62,7 @@ export function LiveQueuePanel({
   onToggleSaveTrack,
   onReplayHistory,
   onMoreLikeThis,
+  onBlockArtist,
 }: LiveQueuePanelProps) {
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
   const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
@@ -215,6 +218,17 @@ export function LiveQueuePanel({
                   <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </>
+            ) : null}
+            {onBlockArtist && currentTrack.artist ? (
+              <button
+                type="button"
+                aria-label={`Block artist ${currentTrack.artist}`}
+                title={`Block ${currentTrack.artist} from future queues`}
+                onClick={() => onBlockArtist(currentTrack.artist)}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
+              >
+                <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             ) : null}
           </div>
         </div>
@@ -396,6 +410,20 @@ export function LiveQueuePanel({
                             <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </>
+                      ) : null}
+                      {onBlockArtist && item.track.artist ? (
+                        <button
+                          type="button"
+                          aria-label={`Block artist ${item.track.artist}`}
+                          title={`Block ${item.track.artist}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onBlockArtist(item.track.artist);
+                          }}
+                          className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
+                        >
+                          <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
                       ) : null}
                       <button
                         type="button"
