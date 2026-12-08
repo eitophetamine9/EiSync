@@ -407,7 +407,7 @@ export function ConsoleShell({
   }, [config, poolTracks, behaviorSignals, unembeddableIds, rebuildQueue]);
 
   useEffect(() => {
-    if (playerState.queue.length >= 4 || poolTracks.length === 0) {
+    if (!radioAutoplay || playerState.queue.length >= 4 || poolTracks.length === 0) {
       return;
     }
     const now = Date.now();
@@ -456,7 +456,7 @@ export function ConsoleShell({
       .finally(() => {
         prefetchInFlightRef.current = false;
       });
-  }, [config, playerState.queue.length, poolTracks, unembeddableIds]);
+  }, [config, playerState.queue.length, poolTracks, radioAutoplay, unembeddableIds]);
 
   const handleCloseTour = () => {
     setTourOpenOverride(false);
