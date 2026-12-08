@@ -14,6 +14,7 @@ export interface QueueBuildInput {
   currentTrack?: Track | null;
   behaviorSignals?: BehaviorSignal[];
   excludedVideoIds?: ReadonlySet<string>;
+  blockedArtists?: ReadonlySet<string>;
 }
 
 const WEIGHTS = {
@@ -35,6 +36,22 @@ function normalizeTag(tag: string): string {
 
 function normalizeArtist(artist: string): string {
   return artist.trim().toLowerCase();
+}
+
+export function normalizeCanonicalTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/\s*[\(\[][^\)\]]*(remaster|live|radio edit|deluxe|official|lyric|audio|video|version|edit|acoustic|mono|stereo)[^\)\]]*[\)\]]/gi, '')
+    .replace(/\s*-\s*(remaster(ed)?(\s+\d{4})?|live.*|radio edit|deluxe.*|single version|acoustic.*|official.*)$/i, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function canonicalTrackKey(track: Track): string {
+  const artist = normalizeArtist(track.artist);
+  const title = normalizeCanonicalTitle(track.title);
+  return title ? `${artist}::${title}` : track.id;
 }
 
 export function computeTargetEnergyForSlot(
@@ -241,14 +258,22 @@ function isPlayableCandidate(
   track: Track,
   currentTrack: Track | null,
   excludedVideoIds?: ReadonlySet<string>,
+  blockedArtistSet?: ReadonlySet<string>,
 ): boolean {
   if (track.id === currentTrack?.id) {
+    return false;
+  }
+  if (currentTrack && canonicalTrackKey(track) === canonicalTrackKey(currentTrack)) {
     return false;
   }
   if (track.embeddable === false) {
     return false;
   }
   if (track.source === 'youtube' && excludedVideoIds?.has(track.sourceId)) {
+    return false;
+  }
+  const normalizedArtist = normalizeArtist(track.artist);
+  if (normalizedArtist && blockedArtistSet?.has(normalizedArtist)) {
     return false;
   }
   return true;
@@ -262,15 +287,44 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
     currentTrack = null,
     behaviorSignals = [],
     excludedVideoIds,
+    blockedArtists,
   } = input;
 
   if (candidates.length === 0) {
     return [];
   }
 
-  const remaining = candidates.filter((track) =>
-    isPlayableCandidate(track, currentTrack, excludedVideoIds),
-  );
+  const combinedBlocked = new Set<string>();
+  if (blockedArtists) {
+    for (const artist of blockedArtists) {
+      const normalized = normalizeArtist(artist);
+      if (normalized) {
+        combinedBlocked.add(normalized);
+      }
+    }
+  }
+  for (const signal of behaviorSignals) {
+    if (signal.kind === 'blocked_artist') {
+      const normalized = normalizeArtist(signal.artist);
+      if (normalized) {
+        combinedBlocked.add(normalized);
+      }
+    }
+  }
+
+  const seenCanonicalKeys = new Set<string>();
+  const remaining: Track[] = [];
+  for (const track of candidates) {
+    if (!isPlayableCandidate(track, currentTrack, excludedVideoIds, combinedBlocked)) {
+      continue;
+    }
+    const key = canonicalTrackKey(track);
+    if (seenCanonicalKeys.has(key)) {
+      continue;
+    }
+    seenCanonicalKeys.add(key);
+    remaining.push(track);
+  }
   if (remaining.length === 0) {
     return [];
   }
