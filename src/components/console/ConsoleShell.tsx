@@ -871,6 +871,8 @@ export function ConsoleShell({
           <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-7 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
+              currentTrack={playerState.currentTrack}
+              isPlaying={playerState.isPlaying}
               history={playerState.history}
               selectedIndex={selectedQueueIndex}
               highlighted={activeTourStepId === 'explainable-queue'}

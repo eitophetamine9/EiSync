@@ -15,12 +15,15 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
+import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import type { BehaviorSignalKind, QueuedTrack } from '@/types/queue';
 import type { Track } from '@/types/track';
 
 interface LiveQueuePanelProps {
   queue: QueuedTrack[];
+  currentTrack?: Track | null;
+  isPlaying?: boolean;
   history?: Track[];
   selectedIndex: number;
   highlighted?: boolean;
@@ -38,6 +41,8 @@ interface LiveQueuePanelProps {
 
 export function LiveQueuePanel({
   queue,
+  currentTrack = null,
+  isPlaying = false,
   history = [],
   selectedIndex,
   highlighted = false,
@@ -101,6 +106,95 @@ export function LiveQueuePanel({
           </kbd>
         </button>
       </div>
+
+      {currentTrack ? (
+        <div className="rim-orange flex items-center justify-between gap-3 rounded-[2px] border border-accent/60 bg-control/85 p-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[2px] border border-accent/60 bg-deck">
+              {currentTrack.artworkUrl ? (
+                <Image
+                  src={currentTrack.artworkUrl}
+                  alt={`${currentTrack.title} cover`}
+                  width={44}
+                  height={44}
+                  unoptimized
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-accent">
+                  <Disc3 className="h-4 w-4" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <EqualizerBars active={isPlaying} />
+                <span className="font-mono text-[10px] font-semibold tracking-wider text-accent uppercase">
+                  {isPlaying ? 'Now Playing' : 'Paused'}
+                </span>
+                <SourceBadge source={currentTrack.source} compact />
+              </div>
+              <p className="mt-0.5 truncate text-sm font-semibold text-text">
+                {currentTrack.title}
+              </p>
+              <p className="truncate text-xs text-muted">{currentTrack.artist}</p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            {onToggleSaveTrack ? (
+              <button
+                type="button"
+                aria-label={
+                  savedPlaylistIds?.has(currentTrack.id)
+                    ? 'Remove current track from playlist'
+                    : 'Save current track to playlist'
+                }
+                onClick={() => onToggleSaveTrack(currentTrack)}
+                className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border bg-deck transition-colors ${
+                  savedPlaylistIds?.has(currentTrack.id)
+                    ? 'border-cyan text-cyan'
+                    : 'border-border text-muted hover:border-cyan hover:text-text'
+                }`}
+              >
+                {savedPlaylistIds?.has(currentTrack.id) ? (
+                  <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Bookmark className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
+            {onSignalTrack ? (
+              <>
+                <button
+                  type="button"
+                  aria-label="Like current track"
+                  onClick={() => onSignalTrack(currentTrack, 'liked')}
+                  className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border bg-deck transition-colors ${
+                    likedTrackIds?.has(currentTrack.id)
+                      ? 'border-cyan text-cyan'
+                      : 'border-border text-muted hover:text-text'
+                  }`}
+                >
+                  <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dislike current track"
+                  onClick={() => onSignalTrack(currentTrack, 'disliked')}
+                  className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border bg-deck transition-colors ${
+                    dislikedTrackIds?.has(currentTrack.id)
+                      ? 'border-accent text-accent'
+                      : 'border-border text-muted hover:text-text'
+                  }`}
+                >
+                  <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {viewMode === 'history' ? (
         history.length === 0 ? (
