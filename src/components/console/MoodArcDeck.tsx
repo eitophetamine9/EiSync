@@ -132,13 +132,19 @@ export function MoodArcDeck({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => toggleMood(mood)}
-                className={`min-h-10 cursor-pointer rounded-[2px] border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                className={`flex min-h-10 cursor-pointer items-center justify-between rounded-[2px] border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
                   selected
-                    ? 'border-cyan bg-cyan/15 text-cyan font-semibold'
+                    ? 'border-cyan bg-cyan/20 text-cyan font-semibold'
                     : 'border-border bg-control text-muted hover:text-text'
                 }`}
               >
-                {mood}
+                <span>{mood}</span>
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    selected ? 'bg-cyan shadow-[0_0_8px_rgba(77,201,230,0.85)]' : 'bg-border'
+                  }`}
+                />
               </button>
             );
           })}
@@ -159,7 +165,7 @@ export function MoodArcDeck({
                 onClick={() => onConfigChange({ ...config, arcMode: id })}
                 className={`flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-[2px] border px-2.5 py-2 text-left transition-colors ${
                   selected
-                    ? 'border-accent bg-accent/15 text-text'
+                    ? 'border-accent bg-accent/20 text-text shadow-[0_0_16px_rgba(255,107,26,0.14)]'
                     : 'border-border bg-control text-muted hover:text-text'
                 }`}
               >
