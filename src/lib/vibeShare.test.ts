@@ -34,4 +34,20 @@ describe('vibeShare URL codec', () => {
     expect(decoded?.configPatch.bpmRange).toEqual({ min: 50, max: 200 });
     expect(decoded?.configPatch.arcMode).toBeUndefined();
   });
+
+  it('encodes and decodes multi-context vibe stacks cleanly', () => {
+    const config: QueueConfig = {
+      moodFilters: ['Late-Night'],
+      targetEnergy: 0.45,
+      energyTolerance: 0.16,
+      bpmRange: { min: 80, max: 115 },
+      arcMode: 'steady',
+      cooldownTracks: 2,
+    };
+
+    const encoded = encodeVibeSearchParams(config, '', ['90s R&B', 'Rainy Night', 'Slower']);
+    const decoded = decodeVibeSearchParams(encoded);
+
+    expect(decoded?.contextStack).toEqual(['90s R&B', 'Rainy Night', 'Slower']);
+  });
 });
