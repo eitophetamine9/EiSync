@@ -167,8 +167,73 @@ export async function discoverTracksFree(query: string, limit = 12): Promise<Tra
   return enriched;
 }
 
+const DEFAULT_REJECT_TERMS = [
+  'karaoke',
+  'tribute to',
+  'in the style of',
+  'lullaby',
+  'music box',
+  '8-bit',
+  'ringtone',
+  'originally performed by',
+] as const;
+
+function tokenizeForMatch(value: string): string[] {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length > 1 && token !== 'the' && token !== 'feat' && token !== 'ft');
+}
+
+export function isExcludedCatalogTrack(track: Track, excludeTerms: string[] = []): boolean {
+  const haystack = `${track.title} ${track.artist}`.toLowerCase();
+  for (const term of DEFAULT_REJECT_TERMS) {
+    if (haystack.includes(term)) {
+      return true;
+    }
+  }
+  for (const term of excludeTerms) {
+    const clean = term.trim().toLowerCase();
+    if (clean.length > 1 && haystack.includes(clean)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isRelevantSeedMatch(
+  candidate: Track,
+  seed: RecommendedTrackSeed,
+  excludeTerms: string[] = [],
+): boolean {
+  if (isExcludedCatalogTrack(candidate, excludeTerms)) {
+    return false;
+  }
+
+  const candTitle = candidate.title.toLowerCase();
+  const candArtist = candidate.artist.toLowerCase();
+  const seedTitleTokens = tokenizeForMatch(seed.title);
+  const seedArtistTokens = tokenizeForMatch(seed.artist);
+
+  if (seedTitleTokens.length === 0 || seedArtistTokens.length === 0) {
+    return false;
+  }
+
+  const titleHits = seedTitleTokens.filter((token) => candTitle.includes(token)).length;
+  const artistHits = seedArtistTokens.filter(
+    (token) => candArtist.includes(token) || candTitle.includes(token),
+  ).length;
+
+  const titleRatio = titleHits / seedTitleTokens.length;
+  const artistRatio = artistHits / seedArtistTokens.length;
+
+  return titleRatio >= 0.5 && artistRatio >= 0.5;
+}
+
 export async function resolveRecommendedTracks(
   seeds: RecommendedTrackSeed[],
+  excludeTerms: string[] = [],
 ): Promise<Track[]> {
   if (seeds.length === 0) {
     return [];
@@ -176,17 +241,19 @@ export async function resolveRecommendedTracks(
 
   const trimmed = seeds
     .filter((seed) => seed.title.trim().length > 0 && seed.artist.trim().length > 0)
-    .slice(0, 8);
+    .slice(0, 12);
 
   const batches = await Promise.all(
-    trimmed.map((seed) => discoverTracksFree(`${seed.artist} ${seed.title}`, 2)),
+    trimmed.map((seed) => discoverTracksFree(`${seed.artist} ${seed.title}`, 4)),
   );
 
   const seen = new Set<string>();
   const resolved: Track[] = [];
 
-  for (const batch of batches) {
-    const match = batch[0];
+  for (let idx = 0; idx < batches.length; idx += 1) {
+    const batch = batches[idx] ?? [];
+    const seed = trimmed[idx]!;
+    const match = batch.find((candidate) => isRelevantSeedMatch(candidate, seed, excludeTerms));
     if (!match) {
       continue;
     }
@@ -195,7 +262,11 @@ export async function resolveRecommendedTracks(
       continue;
     }
     seen.add(key);
-    resolved.push(match);
+    resolved.push({
+      ...match,
+      energy: match.energy ?? seed.estimatedEnergy ?? null,
+      bpm: match.bpm ?? seed.estimatedBpm ?? null,
+    });
   }
 
   return resolved;
