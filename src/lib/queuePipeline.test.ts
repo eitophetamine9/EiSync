@@ -33,7 +33,7 @@ describe('v1.3 end-to-end queue, tone, tap BPM, blocklist, and stats pipeline', 
       cooldownTracks: 2,
     };
 
-    const crispFocus = DJ_TONE_PROFILES.find((item) => item.id === 'crisp_focus')!;
+    const crispFocus = DJ_TONE_PROFILES.find((item) => item.id === 'focus')!;
     const tonedConfig = applyDjToneProfile(baseConfig, crispFocus);
 
     const tapEstimate = estimateBpmFromTimestamps([0, 500, 1000, 1500]);

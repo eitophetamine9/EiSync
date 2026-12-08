@@ -43,6 +43,7 @@ function makeQueued(track: Track): QueuedTrack {
     targetEnergyAtSlot: 0.5,
     matchReasons: ['Late-Night'],
     matchSummary: 'Matched: Late-Night',
+    scoreBreakdown: { mood: 100, energy: 90, bpm: 100, taste: 0 },
   };
 }
 

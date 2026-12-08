@@ -696,6 +696,7 @@ export class PlaybackController {
             targetEnergyAtSlot: this.state.currentTrack.energy ?? 0.5,
             matchReasons: ['Returned from history'],
             matchSummary: 'Matched: Returned from history',
+            scoreBreakdown: { mood: 100, energy: 100, bpm: 100, taste: 0 },
           },
           ...this.state.queue,
         ]
