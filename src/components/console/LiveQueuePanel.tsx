@@ -12,6 +12,7 @@ import {
   ListMusic,
   Play,
   RotateCw,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ interface LiveQueuePanelProps {
   onSignalTrack?: (track: Track, kind: BehaviorSignalKind) => void;
   onToggleSaveTrack?: (track: Track) => void;
   onReplayHistory?: (track: Track) => void;
+  onMoreLikeThis?: (track: Track) => void;
 }
 
 export function LiveQueuePanel({
@@ -56,6 +58,7 @@ export function LiveQueuePanel({
   onSignalTrack,
   onToggleSaveTrack,
   onReplayHistory,
+  onMoreLikeThis,
 }: LiveQueuePanelProps) {
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
   return (
@@ -142,6 +145,18 @@ export function LiveQueuePanel({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {onMoreLikeThis ? (
+              <button
+                type="button"
+                aria-label="Curate more tracks like current song"
+                title="More like this track"
+                onClick={() => onMoreLikeThis(currentTrack)}
+                className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-[2px] border border-cyan/50 bg-cyan/10 px-2.5 font-mono text-[10px] font-semibold text-cyan transition-colors hover:bg-cyan hover:text-canvas"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">More Like This</span>
+              </button>
+            ) : null}
             {onToggleSaveTrack ? (
               <button
                 type="button"

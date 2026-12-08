@@ -3,15 +3,17 @@
 import type { RefObject } from 'react';
 import { Bookmark, BookmarkCheck, Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
 import Image from 'next/image';
+import { SleepTimerPopover } from '@/components/console/SleepTimerPopover';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
-import type { UnifiedPlayerState } from '@/types/player';
+import type { SleepTimerState, UnifiedPlayerState } from '@/types/player';
 
 interface TransportBarProps {
   state: UnifiedPlayerState;
   youtubeContainerRef: RefObject<HTMLDivElement | null>;
   highlighted?: boolean;
   isCurrentSaved?: boolean;
+  sleepState?: SleepTimerState;
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -20,6 +22,9 @@ interface TransportBarProps {
   onUnmuteAndResume: () => void;
   onSkipToNextYouTube: () => void;
   onToggleSaveCurrent?: () => void;
+  onStartSleepMinutes?: (minutes: number) => void;
+  onSetSleepEndOfTrack?: () => void;
+  onCancelSleepTimer?: () => void;
 }
 
 function formatTime(ms: number): string {
@@ -34,6 +39,7 @@ export function TransportBar({
   youtubeContainerRef,
   highlighted = false,
   isCurrentSaved = false,
+  sleepState,
   onTogglePlayPause,
   onNext,
   onPrevious,
@@ -42,6 +48,9 @@ export function TransportBar({
   onUnmuteAndResume,
   onSkipToNextYouTube,
   onToggleSaveCurrent,
+  onStartSleepMinutes,
+  onSetSleepEndOfTrack,
+  onCancelSleepTimer,
 }: TransportBarProps) {
   const {
     currentTrack,
@@ -194,6 +203,14 @@ export function TransportBar({
                   <Bookmark className="h-4 w-4" aria-hidden="true" />
                 )}
               </button>
+            ) : null}
+            {sleepState && onStartSleepMinutes && onSetSleepEndOfTrack && onCancelSleepTimer ? (
+              <SleepTimerPopover
+                sleepState={sleepState}
+                onStartMinutes={onStartSleepMinutes}
+                onSetEndOfTrack={onSetSleepEndOfTrack}
+                onCancel={onCancelSleepTimer}
+              />
             ) : null}
           </div>
 
