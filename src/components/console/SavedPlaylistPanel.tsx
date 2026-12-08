@@ -94,7 +94,7 @@ export function SavedPlaylistPanel({
             id="playlist-crate-select"
             value={activePlaylistName}
             onChange={(event) => onSelectPlaylist?.(event.target.value)}
-            className="min-h-8 min-w-0 flex-1 rounded-[2px] border border-border bg-deck px-2 font-mono text-xs text-text"
+            className="min-h-8 min-w-0 flex-1 rounded-[2px] border border-border bg-deck px-2 font-mono text-xs text-text focus:border-cyan focus:outline-none"
           >
             {playlistNames.map((name) => (
               <option key={name} value={name}>
