@@ -7,7 +7,8 @@ export type BehaviorSignalKind =
   | 'completed'
   | 'replayed'
   | 'liked'
-  | 'disliked';
+  | 'disliked'
+  | 'blocked_artist';
 
 export interface BehaviorSignal {
   trackId: string;
@@ -63,12 +64,20 @@ export interface QueueConfig {
   maxQueueLength?: number;
 }
 
+export interface ScoreBreakdown {
+  mood: number;
+  energy: number;
+  bpm: number;
+  taste: number;
+}
+
 export interface QueuedTrack {
   track: Track;
   score: number;
   targetEnergyAtSlot: number;
   matchReasons: string[];
   matchSummary: string;
+  scoreBreakdown: ScoreBreakdown;
 }
 
 export interface VibePreset {
