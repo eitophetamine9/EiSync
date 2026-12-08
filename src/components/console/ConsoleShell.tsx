@@ -35,7 +35,9 @@ import type { Track } from '@/types/track';
 type MobileDeckTab = 'queue' | 'sources';
 
 const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
-const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
+const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
+const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
+const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
 
 function subscribeTourStorage(callback: () => void): () => void {
@@ -96,7 +98,10 @@ export function ConsoleShell({
     cooldownTracks: defaultPreset.cooldownTracks,
   });
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
-  const [savedPlaylist, setSavedPlaylist] = useState<Track[]>([]);
+  const [savedPlaylists, setSavedPlaylists] = useState<Record<string, Track[]>>({
+    [DEFAULT_PLAYLIST_NAME]: [],
+  });
+  const [activePlaylistName, setActivePlaylistName] = useState<string>(DEFAULT_PLAYLIST_NAME);
   const [contextStack, setContextStack] = useState<string[]>([]);
   const [radioAutoplay, setRadioAutoplay] = useState(true);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -198,6 +203,16 @@ export function ConsoleShell({
     };
   }, []);
 
+  const savedPlaylist = useMemo(
+    () => savedPlaylists[activePlaylistName] ?? [],
+    [activePlaylistName, savedPlaylists],
+  );
+
+  const playlistNames = useMemo(() => {
+    const keys = Object.keys(savedPlaylists);
+    return keys.length > 0 ? keys : [DEFAULT_PLAYLIST_NAME];
+  }, [savedPlaylists]);
+
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
@@ -205,11 +220,19 @@ export function ConsoleShell({
         return;
       }
       try {
-        const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as Track[];
+        const rawV2 = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
+        if (rawV2) {
+          const parsed = JSON.parse(rawV2) as Record<string, Track[]>;
+          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+            setSavedPlaylists(parsed);
+            return;
+          }
+        }
+        const legacyRaw = window.localStorage.getItem(LEGACY_PLAYLIST_STORAGE_KEY);
+        if (legacyRaw) {
+          const parsed = JSON.parse(legacyRaw) as Track[];
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setSavedPlaylist(parsed);
+            setSavedPlaylists({ [DEFAULT_PLAYLIST_NAME]: parsed });
           }
         }
       } catch {
@@ -223,9 +246,17 @@ export function ConsoleShell({
           if (!res.ok) {
             return;
           }
-          const data = (await res.json()) as { tracks?: Track[] };
-          if (active && Array.isArray(data.tracks) && data.tracks.length > 0) {
-            setSavedPlaylist(data.tracks);
+          const data = (await res.json()) as {
+            playlists?: Record<string, Track[]>;
+            tracks?: Track[];
+          };
+          if (!active) {
+            return;
+          }
+          if (data.playlists && Object.keys(data.playlists).length > 0) {
+            setSavedPlaylists(data.playlists);
+          } else if (Array.isArray(data.tracks) && data.tracks.length > 0) {
+            setSavedPlaylists({ [DEFAULT_PLAYLIST_NAME]: data.tracks });
           }
         })
         .catch(() => undefined);
@@ -236,36 +267,61 @@ export function ConsoleShell({
     };
   }, [userEmail]);
 
+  const handleCreatePlaylist = useCallback((rawName: string) => {
+    const cleaned = rawName.trim().slice(0, 60);
+    if (!cleaned) {
+      return;
+    }
+    setSavedPlaylists((prev) => {
+      const next = prev[cleaned] ? prev : { ...prev, [cleaned]: [] };
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
+      }
+      return next;
+    });
+    setActivePlaylistName(cleaned);
+  }, []);
+
   const handleToggleSaveTrack = useCallback(
     (track: Track) => {
       let removed = false;
-      setSavedPlaylist((prev) => {
-        const exists = prev.some((item) => item.id === track.id);
+      setSavedPlaylists((prev) => {
+        const currentList = prev[activePlaylistName] ?? [];
+        const exists = currentList.some((item) => item.id === track.id);
         removed = exists;
-        const next = exists ? prev.filter((item) => item.id !== track.id) : [track, ...prev];
+        const nextList = exists
+          ? currentList.filter((item) => item.id !== track.id)
+          : [track, ...currentList].slice(0, 200);
+        const nextMap = { ...prev, [activePlaylistName]: nextList };
         try {
-          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next.slice(0, 200)));
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(nextMap));
         } catch {
           void 0;
         }
-        return next;
+        return nextMap;
       });
 
       if (userEmail) {
         if (removed) {
-          void fetch(`/api/playlist?trackId=${encodeURIComponent(track.id)}`, {
+          const qs = new URLSearchParams({
+            trackId: track.id,
+            playlistName: activePlaylistName,
+          });
+          void fetch(`/api/playlist?${qs.toString()}`, {
             method: 'DELETE',
           }).catch(() => undefined);
         } else {
           void fetch('/api/playlist', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ track }),
+            body: JSON.stringify({ track, playlistName: activePlaylistName }),
           }).catch(() => undefined);
         }
       }
     },
-    [userEmail],
+    [activePlaylistName, userEmail],
   );
 
   const savedPlaylistIds = useMemo(
