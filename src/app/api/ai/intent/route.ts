@@ -302,24 +302,34 @@ export async function POST(request: NextRequest) {
       .filter(Boolean)
       .join('\n');
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents,
-      config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
-        responseMimeType: 'application/json',
-        responseSchema: INTENT_RESPONSE_SCHEMA,
-        safetySettings: SAFETY_SETTINGS,
-      },
-    });
+    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'] as const;
+    for (const model of models) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            temperature: 0.35,
+            systemInstruction: SYSTEM_INSTRUCTION,
+            responseMimeType: 'application/json',
+            responseSchema: INTENT_RESPONSE_SCHEMA,
+            safetySettings: SAFETY_SETTINGS,
+          },
+        });
 
-    const text = response.text?.trim();
-    if (!text) {
-      return NextResponse.json(fallback);
+        const text = response.text?.trim();
+        if (!text) {
+          continue;
+        }
+
+        const parsed = JSON.parse(text) as Partial<IntentConfigResult>;
+        return NextResponse.json(sanitizeIntentPayload(parsed, fallback));
+      } catch {
+        continue;
+      }
     }
 
-    const parsed = JSON.parse(text) as Partial<IntentConfigResult>;
-    return NextResponse.json(sanitizeIntentPayload(parsed, fallback));
+    return NextResponse.json(fallback);
   } catch {
     return NextResponse.json(fallback);
   }
