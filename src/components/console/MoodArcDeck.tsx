@@ -125,7 +125,7 @@ export function MoodArcDeck({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onApplyToneProfile?.(profile)}
-                className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-[2px] border px-3 py-2 text-left transition-all ${
+                className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-[2px] border px-3 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   selected
                     ? 'rim-orange border-accent bg-accent/20 text-text'
                     : 'border-border bg-control text-muted hover:border-cyan hover:text-text'
@@ -157,7 +157,7 @@ export function MoodArcDeck({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => toggleMood(mood)}
-                className={`flex min-h-10 cursor-pointer items-center justify-between rounded-[2px] border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                className={`flex min-h-10 cursor-pointer items-center justify-between rounded-[2px] border px-3 py-1.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   selected
                     ? 'border-cyan bg-cyan/20 text-cyan font-semibold'
                     : 'border-border bg-control text-muted hover:text-text'
