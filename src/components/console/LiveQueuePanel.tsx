@@ -17,6 +17,7 @@ import {
   ThumbsUp,
 } from 'lucide-react';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
+import { SonicWaveVisualizer } from '@/components/ui/SonicWaveVisualizer';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import type { BehaviorSignalKind, QueuedTrack } from '@/types/queue';
 import type { Track } from '@/types/track';
@@ -140,7 +141,14 @@ export function LiveQueuePanel({
               <p className="mt-0.5 truncate text-sm font-semibold text-text">
                 {currentTrack.title}
               </p>
-              <p className="truncate text-xs text-muted">{currentTrack.artist}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <p className="truncate text-xs text-muted">{currentTrack.artist}</p>
+                <SonicWaveVisualizer
+                  active={isPlaying}
+                  bpm={currentTrack.bpm}
+                  energy={currentTrack.energy}
+                />
+              </div>
             </div>
           </div>
 
