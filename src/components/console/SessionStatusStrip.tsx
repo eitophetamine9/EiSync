@@ -1,16 +1,22 @@
 'use client';
 
-import { AudioLines, Bookmark, Disc3, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, Bookmark, Disc3, Moon, Radio, SlidersHorizontal } from 'lucide-react';
 import { DJ_TONE_PROFILES } from '@/lib/djToneProfiles';
+import { formatSleepCountdown } from '@/lib/player/useSleepTimer';
+import type { SleepTimerState } from '@/types/player';
 import type { QueueConfig } from '@/types/queue';
 
-export type DeckSideTab = 'sources' | 'tuning' | 'playlist' | 'lyrics';
+export type DeckSideTab = 'sources' | 'tuning' | 'playlist' | 'lyrics' | 'insights';
 
 interface SessionStatusStripProps {
   config: QueueConfig;
   crossfadeSeconds: number;
   savedCount: number;
   activeTab: DeckSideTab;
+  sleepState?: SleepTimerState;
+  radioAutoplay?: boolean;
+  onToggleRadioAutoplay?: () => void;
+  onCancelSleepTimer?: () => void;
   onJumpToTab: (tab: DeckSideTab) => void;
 }
 
@@ -19,6 +25,10 @@ export function SessionStatusStrip({
   crossfadeSeconds,
   savedCount,
   activeTab,
+  sleepState,
+  radioAutoplay = true,
+  onToggleRadioAutoplay,
+  onCancelSleepTimer,
   onJumpToTab,
 }: SessionStatusStripProps) {
   const matchedTone = DJ_TONE_PROFILES.find(
@@ -81,6 +91,39 @@ export function SessionStatusStrip({
         <Bookmark className="h-3 w-3 text-cyan" aria-hidden="true" />
         <span>Playlist ({savedCount})</span>
       </button>
+
+      {onToggleRadioAutoplay ? (
+        <button
+          type="button"
+          aria-pressed={radioAutoplay}
+          onClick={onToggleRadioAutoplay}
+          className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+            radioAutoplay
+              ? 'border-accent/70 bg-accent/15 text-accent shadow-[0_0_12px_rgba(255,107,26,0.18)]'
+              : 'border-border bg-control/70 text-muted hover:border-muted hover:text-text'
+          }`}
+        >
+          <Radio className="h-3 w-3" aria-hidden="true" />
+          <span>Radio {radioAutoplay ? 'ON' : 'OFF'}</span>
+        </button>
+      ) : null}
+
+      {sleepState && sleepState.mode !== 'off' ? (
+        <button
+          type="button"
+          onClick={onCancelSleepTimer}
+          title="Click to cancel sleep timer"
+          className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-cyan bg-cyan/20 px-2.5 font-mono text-[11px] tabular-nums text-cyan shadow-[0_0_14px_rgba(77,201,230,0.22)] transition-all hover:bg-cyan/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+        >
+          <Moon className="h-3 w-3" aria-hidden="true" />
+          <span>
+            Sleep:{' '}
+            {sleepState.mode === 'countdown'
+              ? formatSleepCountdown(sleepState.remainingSeconds)
+              : 'End of track'}
+          </span>
+        </button>
+      ) : null}
 
       {config.moodFilters.length > 0 ? (
         <div className="ml-auto hidden items-center gap-1.5 md:flex">

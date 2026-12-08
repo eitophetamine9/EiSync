@@ -11,10 +11,11 @@ interface ShortcutOverlayProps {
 const DECK_SHORTCUTS = [
   { key: 'Space', label: 'Toggle Play / Pause across active deck' },
   { key: 'N', label: 'Skip to next track (under 20s logs early skip)' },
+  { key: 'M', label: 'Mute or unmute master deck volume immediately' },
   { key: 'J', label: 'Move selected queue track one slot lower' },
   { key: 'K', label: 'Move selected queue track one slot higher' },
   { key: 'R', label: 'Shuffle and re-roll the unplayed queue' },
-  { key: 'P', label: 'Keep or remove current track in your Saved Playlist' },
+  { key: 'P', label: 'Keep or remove current track in your active Playlist' },
   { key: '/', label: 'Jump straight to AI Vibe Command Bar' },
   { key: '?', label: 'Open or close this keyboard cheat sheet' },
 ] as const;

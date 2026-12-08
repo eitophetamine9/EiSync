@@ -7,10 +7,11 @@ import { SonicFiligree } from '@/components/ui/SonicFiligree';
 const SHORTCUTS = [
   { key: 'Space', action: 'Toggle Play / Pause across active YouTube or Spotify deck' },
   { key: 'N', action: 'Skip to next track and log skip timing for queue adaptation' },
+  { key: 'M', action: 'Mute or unmute master deck volume immediately' },
   { key: 'J', action: 'Move the selected upcoming track one slot lower in the queue' },
   { key: 'K', action: 'Move the selected upcoming track one slot higher in the queue' },
   { key: 'R', action: 'Re-roll the unplayed queue using current intent and behavior signals' },
-  { key: 'P', action: 'Keep or remove the active track in your Saved Playlist' },
+  { key: 'P', action: 'Keep or remove the active track in your active Playlist crate' },
   { key: '/', action: 'Focus the AI Command Bar immediately from anywhere on the deck' },
   { key: '?', action: 'Toggle the quick keyboard shortcut reference overlay' },
 ] as const;
@@ -55,9 +56,11 @@ export default function GuidePage() {
               YouTube, YouTube Music &amp; Public Spotify URLs
             </h2>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Sign in and paste any public playlist URL into the Track Crate. YouTube playlists load
-              directly, while public Spotify playlist links are matched against YouTube video IDs
-              and cached in Postgres.
+              Sign in and paste any public playlist URL into the Track Crate, or open{' '}
+              <span className="text-text">Paste Tracklist</span> to resolve multi-line{' '}
+              <code className="font-mono text-cyan">Artist - Title</code> lists in batch. Organize
+              tracks across multiple named playlists and export any crate to M3U, CSV, or plain
+              text.
             </p>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               On import, EiSync automatically profiles missing mood tags, energy (0.00–1.00), and
@@ -80,12 +83,14 @@ export default function GuidePage() {
               multiple contexts on top of your active query. Remove any chip to re-curate instantly.
             </p>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Like or dislike tracks directly in the queue, save tracks into your Playlist tab
-              with <code className="font-mono text-accent">P</code>, inspect Lyrics &amp;
-              Telemetry, and switch 1-click DJ Tone Characters or 0–6s Crossfade inside Tuning.
-              Skipping under 20s automatically nudges energy away from skipped styles, signed-in
-              taste signals persist across sessions, and Share Vibe copies a `/deck?vibe=...` link
-              while History lets you replay past tracks.
+              Click <span className="text-text">More Like This</span> on the Now Playing card to
+              spin up a track-seeded queue, toggle <span className="text-text">Radio ON/OFF</span>{' '}
+              in the status strip, or set a gentle fade-out{' '}
+              <span className="text-text">Sleep Timer</span> (15m–60m or End of Track) from the
+              Transport Bar. Click any queue row&apos;s match percentage to inspect its Mood,
+              Energy, BPM, and Taste breakdown, block unwanted artists, tap BPM inside Fine-Tune, or
+              review your session stats and JSON backup inside the{' '}
+              <span className="text-text">Insights</span> tab.
             </p>
           </article>
 

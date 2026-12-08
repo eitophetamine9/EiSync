@@ -11,6 +11,7 @@ const VALID_SIGNAL_KINDS = new Set<BehaviorSignalKind>([
   'skipped_early',
   'completed',
   'replayed',
+  'blocked_artist',
 ]);
 
 interface SignalRow {
@@ -102,5 +103,31 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ persisted: true });
   } catch {
     return NextResponse.json({ persisted: false });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user || !isDatabaseConfigured()) {
+    return NextResponse.json({ deleted: false });
+  }
+
+  const artist = sanitizeTrackField(
+    request.nextUrl.searchParams.get('artist') ?? '',
+    300,
+  );
+  if (!artist) {
+    return NextResponse.json({ error: 'Artist parameter is required.' }, { status: 400 });
+  }
+
+  try {
+    await queryDb(
+      `DELETE FROM public.user_track_signals
+       WHERE user_id = $1 AND signal_kind = 'blocked_artist' AND LOWER(artist) = LOWER($2)`,
+      [user.id, artist],
+    );
+    return NextResponse.json({ deleted: true });
+  } catch {
+    return NextResponse.json({ deleted: false });
   }
 }

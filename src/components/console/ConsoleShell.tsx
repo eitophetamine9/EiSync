@@ -18,8 +18,10 @@ import { applyDjToneProfile } from '@/lib/djToneProfiles';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
+import { useSleepTimer } from '@/lib/player/useSleepTimer';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
+import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
 import type {
@@ -34,7 +36,10 @@ import type { Track } from '@/types/track';
 type MobileDeckTab = 'queue' | 'sources';
 
 const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
-const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
+const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
+const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
+const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
+const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
 
 function subscribeTourStorage(callback: () => void): () => void {
@@ -95,8 +100,13 @@ export function ConsoleShell({
     cooldownTracks: defaultPreset.cooldownTracks,
   });
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
-  const [savedPlaylist, setSavedPlaylist] = useState<Track[]>([]);
+  const [savedPlaylists, setSavedPlaylists] = useState<Record<string, Track[]>>({
+    [DEFAULT_PLAYLIST_NAME]: [],
+  });
+  const [activePlaylistName, setActivePlaylistName] = useState<string>(DEFAULT_PLAYLIST_NAME);
   const [contextStack, setContextStack] = useState<string[]>([]);
+  const [blockedArtists, setBlockedArtists] = useState<string[]>([]);
+  const [radioAutoplay, setRadioAutoplay] = useState(true);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
@@ -115,6 +125,7 @@ export function ConsoleShell({
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
   const prefetchInFlightRef = useRef(false);
   const lastPrefetchAtRef = useRef(0);
+  const lastNonZeroVolumeRef = useRef(0.8);
 
   const recordBehaviorSignal = useCallback(
     (track: Track, kind: BehaviorSignalKind) => {
@@ -196,6 +207,16 @@ export function ConsoleShell({
     };
   }, []);
 
+  const savedPlaylist = useMemo(
+    () => savedPlaylists[activePlaylistName] ?? [],
+    [activePlaylistName, savedPlaylists],
+  );
+
+  const playlistNames = useMemo(() => {
+    const keys = Object.keys(savedPlaylists);
+    return keys.length > 0 ? keys : [DEFAULT_PLAYLIST_NAME];
+  }, [savedPlaylists]);
+
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
@@ -203,11 +224,19 @@ export function ConsoleShell({
         return;
       }
       try {
-        const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as Track[];
+        const rawV2 = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
+        if (rawV2) {
+          const parsed = JSON.parse(rawV2) as Record<string, Track[]>;
+          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+            setSavedPlaylists(parsed);
+            return;
+          }
+        }
+        const legacyRaw = window.localStorage.getItem(LEGACY_PLAYLIST_STORAGE_KEY);
+        if (legacyRaw) {
+          const parsed = JSON.parse(legacyRaw) as Track[];
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setSavedPlaylist(parsed);
+            setSavedPlaylists({ [DEFAULT_PLAYLIST_NAME]: parsed });
           }
         }
       } catch {
@@ -221,9 +250,17 @@ export function ConsoleShell({
           if (!res.ok) {
             return;
           }
-          const data = (await res.json()) as { tracks?: Track[] };
-          if (active && Array.isArray(data.tracks) && data.tracks.length > 0) {
-            setSavedPlaylist(data.tracks);
+          const data = (await res.json()) as {
+            playlists?: Record<string, Track[]>;
+            tracks?: Track[];
+          };
+          if (!active) {
+            return;
+          }
+          if (data.playlists && Object.keys(data.playlists).length > 0) {
+            setSavedPlaylists(data.playlists);
+          } else if (Array.isArray(data.tracks) && data.tracks.length > 0) {
+            setSavedPlaylists({ [DEFAULT_PLAYLIST_NAME]: data.tracks });
           }
         })
         .catch(() => undefined);
@@ -234,42 +271,96 @@ export function ConsoleShell({
     };
   }, [userEmail]);
 
+  const handleCreatePlaylist = useCallback((rawName: string) => {
+    const cleaned = rawName.trim().slice(0, 60);
+    if (!cleaned) {
+      return;
+    }
+    setSavedPlaylists((prev) => {
+      const next = prev[cleaned] ? prev : { ...prev, [cleaned]: [] };
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
+      }
+      return next;
+    });
+    setActivePlaylistName(cleaned);
+  }, []);
+
   const handleToggleSaveTrack = useCallback(
     (track: Track) => {
       let removed = false;
-      setSavedPlaylist((prev) => {
-        const exists = prev.some((item) => item.id === track.id);
+      setSavedPlaylists((prev) => {
+        const currentList = prev[activePlaylistName] ?? [];
+        const exists = currentList.some((item) => item.id === track.id);
         removed = exists;
-        const next = exists ? prev.filter((item) => item.id !== track.id) : [track, ...prev];
+        const nextList = exists
+          ? currentList.filter((item) => item.id !== track.id)
+          : [track, ...currentList].slice(0, 200);
+        const nextMap = { ...prev, [activePlaylistName]: nextList };
         try {
-          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next.slice(0, 200)));
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(nextMap));
         } catch {
           void 0;
         }
-        return next;
+        return nextMap;
       });
 
       if (userEmail) {
         if (removed) {
-          void fetch(`/api/playlist?trackId=${encodeURIComponent(track.id)}`, {
+          const qs = new URLSearchParams({
+            trackId: track.id,
+            playlistName: activePlaylistName,
+          });
+          void fetch(`/api/playlist?${qs.toString()}`, {
             method: 'DELETE',
           }).catch(() => undefined);
         } else {
           void fetch('/api/playlist', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ track }),
+            body: JSON.stringify({ track, playlistName: activePlaylistName }),
           }).catch(() => undefined);
         }
       }
     },
-    [userEmail],
+    [activePlaylistName, userEmail],
   );
 
   const savedPlaylistIds = useMemo(
     () => new Set(savedPlaylist.map((item) => item.id)),
     [savedPlaylist],
   );
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) {
+        return;
+      }
+      try {
+        const raw = window.localStorage.getItem(BLOCKED_ARTISTS_STORAGE_KEY);
+        if (!raw) {
+          return;
+        }
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .slice(0, 100);
+          if (cleaned.length > 0) {
+            setBlockedArtists(cleaned);
+          }
+        }
+      } catch {
+        return;
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!userEmail) {
@@ -284,6 +375,26 @@ export function ConsoleShell({
         const data = (await res.json()) as { signals?: BehaviorSignal[] };
         if (active && Array.isArray(data.signals) && data.signals.length > 0) {
           setBehaviorSignals(data.signals.slice(-40));
+          const serverBlocked = Array.from(
+            new Set(
+              data.signals
+                .filter((sig) => sig.kind === 'blocked_artist' && sig.artist.trim().length > 0)
+                .map((sig) => sig.artist.trim()),
+            ),
+          );
+          if (serverBlocked.length > 0) {
+            setBlockedArtists((prev) => {
+              const lower = new Set(prev.map((a) => a.toLowerCase()));
+              const merged = [...prev];
+              for (const artist of serverBlocked) {
+                if (!lower.has(artist.toLowerCase())) {
+                  lower.add(artist.toLowerCase());
+                  merged.push(artist);
+                }
+              }
+              return merged;
+            });
+          }
         }
       })
       .catch(() => undefined);
@@ -291,6 +402,104 @@ export function ConsoleShell({
       active = false;
     };
   }, [userEmail]);
+
+  const blockedArtistsSet = useMemo(
+    () => new Set(blockedArtists.map((artist) => artist.trim().toLowerCase())),
+    [blockedArtists],
+  );
+
+  const handleBlockArtist = useCallback(
+    (artist: string) => {
+      const cleaned = artist.trim();
+      if (!cleaned) {
+        return;
+      }
+      const lower = cleaned.toLowerCase();
+      setBlockedArtists((prev) => {
+        if (prev.some((item) => item.toLowerCase() === lower)) {
+          return prev;
+        }
+        const next = [...prev, cleaned].slice(-100);
+        try {
+          window.localStorage.setItem(BLOCKED_ARTISTS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      setBehaviorSignals((prev) => [
+        ...prev.slice(-39),
+        {
+          trackId: `artist:${lower.slice(0, 120)}`,
+          artist: cleaned,
+          moodTags: [],
+          energy: null,
+          kind: 'blocked_artist',
+          timestampMs: Date.now(),
+        },
+      ]);
+      if (userEmail) {
+        void fetch('/api/signals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            trackId: `artist:${lower.slice(0, 120)}`,
+            artist: cleaned,
+            kind: 'blocked_artist',
+            energy: null,
+            moodTags: [],
+          }),
+        }).catch(() => undefined);
+      }
+      const current = controllerRef.current?.getState().currentTrack;
+      if (current && current.artist.trim().toLowerCase() === lower) {
+        void controllerRef.current?.next();
+      }
+    },
+    [userEmail],
+  );
+
+  const handleUnblockArtist = useCallback(
+    (artist: string) => {
+      const lower = artist.trim().toLowerCase();
+      setBlockedArtists((prev) => {
+        const next = prev.filter((item) => item.toLowerCase() !== lower);
+        try {
+          window.localStorage.setItem(BLOCKED_ARTISTS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      setBehaviorSignals((prev) =>
+        prev.filter(
+          (sig) => !(sig.kind === 'blocked_artist' && sig.artist.trim().toLowerCase() === lower),
+        ),
+      );
+      if (userEmail) {
+        const qs = new URLSearchParams({ artist });
+        void fetch(`/api/signals?${qs.toString()}`, {
+          method: 'DELETE',
+        }).catch(() => undefined);
+      }
+    },
+    [userEmail],
+  );
+
+  const {
+    sleepState,
+    startMinutes: handleStartSleepMinutes,
+    setEndOfTrack: handleSetSleepEndOfTrack,
+    cancel: handleCancelSleepTimer,
+    notifyTrackEnded,
+  } = useSleepTimer(() => {
+    void controllerRef.current?.fadeOutAndPause(4000);
+  });
+
+  const notifyTrackEndedRef = useRef(notifyTrackEnded);
+  useEffect(() => {
+    notifyTrackEndedRef.current = notifyTrackEnded;
+  }, [notifyTrackEnded]);
 
   useEffect(() => {
     const controller = new PlaybackController();
@@ -306,6 +515,9 @@ export function ConsoleShell({
         if (finished) {
           recordBehaviorSignal(finished, 'completed');
         }
+        if (notifyTrackEndedRef.current()) {
+          return;
+        }
         void controller.next();
       },
       onStatusChange: (status, message) =>
@@ -320,6 +532,9 @@ export function ConsoleShell({
           const finished = controller.getState().currentTrack;
           if (finished) {
             recordBehaviorSignal(finished, 'completed');
+          }
+          if (notifyTrackEndedRef.current()) {
+            return;
           }
           void controller.next();
         },
@@ -362,6 +577,7 @@ export function ConsoleShell({
       nextPool: Track[],
       signals: BehaviorSignal[],
       blockedIds: ReadonlySet<string>,
+      blockedArtistNames: ReadonlySet<string>,
     ) => {
       const controller = controllerRef.current;
       const current = controller?.getState().currentTrack ?? null;
@@ -373,6 +589,7 @@ export function ConsoleShell({
         recentHistory: history,
         behaviorSignals: signals,
         excludedVideoIds: blockedIds,
+        blockedArtists: blockedArtistNames,
       });
       controller?.setQueue(built);
       setSelectedQueueIndex((prev) =>
@@ -383,11 +600,11 @@ export function ConsoleShell({
   );
 
   useEffect(() => {
-    rebuildQueue(config, poolTracks, behaviorSignals, unembeddableIds);
-  }, [config, poolTracks, behaviorSignals, unembeddableIds, rebuildQueue]);
+    rebuildQueue(config, poolTracks, behaviorSignals, unembeddableIds, blockedArtistsSet);
+  }, [config, poolTracks, behaviorSignals, unembeddableIds, blockedArtistsSet, rebuildQueue]);
 
   useEffect(() => {
-    if (playerState.queue.length >= 4 || poolTracks.length === 0) {
+    if (!radioAutoplay || playerState.queue.length >= 4 || poolTracks.length === 0) {
       return;
     }
     const now = Date.now();
@@ -436,7 +653,7 @@ export function ConsoleShell({
       .finally(() => {
         prefetchInFlightRef.current = false;
       });
-  }, [config, playerState.queue.length, poolTracks, unembeddableIds]);
+  }, [config, playerState.queue.length, poolTracks, radioAutoplay, unembeddableIds]);
 
   const handleCloseTour = () => {
     setTourOpenOverride(false);
@@ -550,10 +767,45 @@ export function ConsoleShell({
       }
     }
 
-    rebuildQueue(nextConfig, nextPool, behaviorSignals, unembeddableIds);
+    rebuildQueue(nextConfig, nextPool, behaviorSignals, unembeddableIds, blockedArtistsSet);
     const nextTopTrack = controllerRef.current?.getState().queue[0]?.track;
     if (nextTopTrack) {
       void controllerRef.current?.playTrack(nextTopTrack);
+    }
+  };
+
+  const handleMoreLikeThis = async (track: Track) => {
+    const seedPrompt = `Songs similar to ${track.title} by ${track.artist}`;
+    const recentSignals = behaviorSignals.slice(-10);
+    try {
+      const res = await fetch('/api/ai/intent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: seedPrompt,
+          contextStack: [`Similar to ${track.artist} - ${track.title}`],
+          behaviorSignals: recentSignals,
+          sessionContext: {
+            moods: config.moodFilters,
+            targetEnergy: track.energy ?? config.targetEnergy,
+            bpmFloor: config.bpmRange.min,
+            bpmCeiling: config.bpmRange.max,
+            arcMode: config.arcMode,
+            currentTrackTitle: track.title,
+            currentTrackArtist: track.artist,
+          },
+        }),
+      });
+      if (!res.ok) {
+        return;
+      }
+      const data = (await res.json()) as IntentConfigResult;
+      await handleApplyIntent({
+        ...data,
+        contextStack: [`Similar to ${track.title}`],
+      });
+    } catch {
+      return;
     }
   };
 
@@ -722,6 +974,7 @@ export function ConsoleShell({
       recentHistory: controller?.getState().history ?? [],
       behaviorSignals,
       excludedVideoIds: unembeddableIds,
+      blockedArtists: blockedArtistsSet,
     });
     const nextQueue =
       built.length > 1 && built[0]?.track.id === previousFirstId
@@ -729,7 +982,7 @@ export function ConsoleShell({
         : built;
     controller?.setQueue(nextQueue);
     setSelectedQueueIndex(0);
-  }, [behaviorSignals, config, poolTracks, unembeddableIds]);
+  }, [behaviorSignals, blockedArtistsSet, config, poolTracks, unembeddableIds]);
 
   const shortcutHandlers = useMemo(
     () => ({
@@ -761,6 +1014,19 @@ export function ConsoleShell({
           handleToggleSaveTrack(active);
         }
       },
+      onToggleMute: () => {
+        const controller = controllerRef.current;
+        if (!controller) {
+          return;
+        }
+        const currentVolume = controller.getState().volume;
+        if (currentVolume > 0.01) {
+          lastNonZeroVolumeRef.current = currentVolume;
+          void controller.setVolume(0);
+        } else {
+          void controller.setVolume(lastNonZeroVolumeRef.current || 0.8);
+        }
+      },
     }),
     [
       handleMoveQueueItem,
@@ -772,6 +1038,45 @@ export function ConsoleShell({
   );
 
   usePlaybackShortcuts(shortcutHandlers);
+
+  const handleRestoreBackup = useCallback((payload: EiSyncBackupPayload) => {
+    if (Object.keys(payload.playlists).length > 0) {
+      setSavedPlaylists((prev) => {
+        const merged = { ...prev, ...payload.playlists };
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(merged));
+        } catch {
+          void 0;
+        }
+        return merged;
+      });
+    }
+    if (payload.presets.length > 0) {
+      setPresets((prev) => {
+        const existingIds = new Set(prev.map((item) => item.id));
+        const additions = payload.presets.filter((item) => !existingIds.has(item.id));
+        return additions.length > 0 ? [...prev, ...additions] : prev;
+      });
+    }
+    if (payload.blockedArtists.length > 0) {
+      setBlockedArtists((prev) => {
+        const lower = new Set(prev.map((item) => item.toLowerCase()));
+        const next = [...prev];
+        for (const artist of payload.blockedArtists) {
+          if (!lower.has(artist.toLowerCase())) {
+            lower.add(artist.toLowerCase());
+            next.push(artist);
+          }
+        }
+        try {
+          window.localStorage.setItem(BLOCKED_ARTISTS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+    }
+  }, []);
 
   const handleDisconnectSpotify = async () => {
     await fetch('/api/spotify/token', { method: 'DELETE' });
@@ -798,6 +1103,11 @@ export function ConsoleShell({
 
   return (
     <div className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text">
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {playerState.currentTrack
+          ? `${playerState.isPlaying ? 'Now playing' : 'Paused'}: ${playerState.currentTrack.title} by ${playerState.currentTrack.artist}`
+          : ''}
+      </div>
       <SonicFiligree
         side="left"
         className="pointer-events-none fixed -left-16 top-20 z-0 hidden h-80 w-52 opacity-65 xl:block"
@@ -861,6 +1171,14 @@ export function ConsoleShell({
           crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
           savedCount={savedPlaylist.length}
           activeTab={activeSideTab}
+          sleepState={sleepState}
+          radioAutoplay={radioAutoplay}
+          onCancelSleepTimer={handleCancelSleepTimer}
+          onToggleRadioAutoplay={() => {
+            const next = !radioAutoplay;
+            setRadioAutoplay(next);
+            controllerRef.current?.setRadioAutoplay(next);
+          }}
           onJumpToTab={(tab) => {
             setActiveSideTab(tab);
             setMobileTab('sources');
@@ -886,6 +1204,8 @@ export function ConsoleShell({
               onSignalTrack={recordBehaviorSignal}
               onToggleSaveTrack={handleToggleSaveTrack}
               onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
+              onMoreLikeThis={(track) => void handleMoreLikeThis(track)}
+              onBlockArtist={handleBlockArtist}
             />
           </div>
 
@@ -893,7 +1213,12 @@ export function ConsoleShell({
             <SourcesTuningPanel
               poolTracks={poolTracks}
               savedPlaylist={savedPlaylist}
+              savedPlaylistsMap={savedPlaylists}
+              playlistNames={playlistNames}
+              activePlaylistName={activePlaylistName}
               currentTrack={playerState.currentTrack}
+              history={playerState.history}
+              behaviorSignals={behaviorSignals}
               config={config}
               crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
               presets={presets}
@@ -902,6 +1227,11 @@ export function ConsoleShell({
               highlighted={activeTourStepId === 'sources-tuning'}
               activeTab={activeSideTab}
               onTabChange={setActiveSideTab}
+              onSelectPlaylist={setActivePlaylistName}
+              onCreatePlaylist={handleCreatePlaylist}
+              blockedArtists={blockedArtists}
+              onUnblockArtist={handleUnblockArtist}
+              onRestoreBackup={handleRestoreBackup}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
@@ -970,6 +1300,7 @@ export function ConsoleShell({
           isCurrentSaved={
             playerState.currentTrack ? savedPlaylistIds.has(playerState.currentTrack.id) : false
           }
+          sleepState={sleepState}
           onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
           onNext={handleNextWithBehavior}
           onPrevious={handlePreviousWithBehavior}
@@ -977,6 +1308,9 @@ export function ConsoleShell({
           onVolumeChange={(volume) => void controllerRef.current?.setVolume(volume)}
           onUnmuteAndResume={() => void controllerRef.current?.unmuteAndResume()}
           onSkipToNextYouTube={() => void controllerRef.current?.skipToNextYouTube()}
+          onStartSleepMinutes={handleStartSleepMinutes}
+          onSetSleepEndOfTrack={handleSetSleepEndOfTrack}
+          onCancelSleepTimer={handleCancelSleepTimer}
           onToggleSaveCurrent={() => {
             if (playerState.currentTrack) {
               handleToggleSaveTrack(playerState.currentTrack);

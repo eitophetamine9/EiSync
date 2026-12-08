@@ -5,6 +5,7 @@ import Image from 'next/image';
 import {
   ArrowDown,
   ArrowUp,
+  Ban,
   Bookmark,
   BookmarkCheck,
   Disc3,
@@ -12,10 +13,12 @@ import {
   ListMusic,
   Play,
   RotateCw,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
+import { SonicWaveVisualizer } from '@/components/ui/SonicWaveVisualizer';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import type { BehaviorSignalKind, QueuedTrack } from '@/types/queue';
 import type { Track } from '@/types/track';
@@ -37,6 +40,8 @@ interface LiveQueuePanelProps {
   onSignalTrack?: (track: Track, kind: BehaviorSignalKind) => void;
   onToggleSaveTrack?: (track: Track) => void;
   onReplayHistory?: (track: Track) => void;
+  onMoreLikeThis?: (track: Track) => void;
+  onBlockArtist?: (artist: string) => void;
 }
 
 export function LiveQueuePanel({
@@ -56,8 +61,11 @@ export function LiveQueuePanel({
   onSignalTrack,
   onToggleSaveTrack,
   onReplayHistory,
+  onMoreLikeThis,
+  onBlockArtist,
 }: LiveQueuePanelProps) {
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
+  const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
   return (
     <section
       data-tour="explainable-queue"
@@ -137,11 +145,30 @@ export function LiveQueuePanel({
               <p className="mt-0.5 truncate text-sm font-semibold text-text">
                 {currentTrack.title}
               </p>
-              <p className="truncate text-xs text-muted">{currentTrack.artist}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <p className="truncate text-xs text-muted">{currentTrack.artist}</p>
+                <SonicWaveVisualizer
+                  active={isPlaying}
+                  bpm={currentTrack.bpm}
+                  energy={currentTrack.energy}
+                />
+              </div>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {onMoreLikeThis ? (
+              <button
+                type="button"
+                aria-label="Curate more tracks like current song"
+                title="More like this track"
+                onClick={() => onMoreLikeThis(currentTrack)}
+                className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-[2px] border border-cyan/50 bg-cyan/10 px-2.5 font-mono text-[10px] font-semibold text-cyan transition-colors hover:bg-cyan hover:text-canvas"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">More Like This</span>
+              </button>
+            ) : null}
             {onToggleSaveTrack ? (
               <button
                 type="button"
@@ -191,6 +218,17 @@ export function LiveQueuePanel({
                   <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </>
+            ) : null}
+            {onBlockArtist && currentTrack.artist ? (
+              <button
+                type="button"
+                aria-label={`Block artist ${currentTrack.artist}`}
+                title={`Block ${currentTrack.artist} from future queues`}
+                onClick={() => onBlockArtist(currentTrack.artist)}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
+              >
+                <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             ) : null}
           </div>
         </div>
@@ -373,6 +411,20 @@ export function LiveQueuePanel({
                           </button>
                         </>
                       ) : null}
+                      {onBlockArtist && item.track.artist ? (
+                        <button
+                          type="button"
+                          aria-label={`Block artist ${item.track.artist}`}
+                          title={`Block ${item.track.artist}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onBlockArtist(item.track.artist);
+                          }}
+                          className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
+                        >
+                          <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         aria-label={`Move ${item.track.title} up`}
@@ -409,11 +461,51 @@ export function LiveQueuePanel({
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-                    <span className="ml-1 hidden font-mono text-[10px] tabular-nums text-accent sm:inline">
+                    <button
+                      type="button"
+                      aria-expanded={expandedBreakdownId === item.track.id}
+                      aria-label={`Inspect match score breakdown for ${item.track.title}`}
+                      title="Why this track?"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setExpandedBreakdownId((prev) =>
+                          prev === item.track.id ? null : item.track.id,
+                        );
+                      }}
+                      className={`ml-1 hidden cursor-pointer rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] tabular-nums transition-colors sm:inline-flex ${
+                        expandedBreakdownId === item.track.id
+                          ? 'border-cyan bg-cyan/15 text-cyan'
+                          : 'border-border bg-deck text-accent hover:border-cyan'
+                      }`}
+                    >
                       {Math.round(item.score * 100)}%
-                    </span>
+                    </button>
                   </div>
                 </div>
+                {expandedBreakdownId === item.track.id ? (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-1.5 font-mono text-[10px] text-muted">
+                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
+                      Mood <span className="text-cyan">{item.scoreBreakdown.mood}%</span>
+                    </span>
+                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
+                      Energy <span className="text-accent">{item.scoreBreakdown.energy}%</span>
+                    </span>
+                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
+                      BPM <span className="text-text">{item.scoreBreakdown.bpm}%</span>
+                    </span>
+                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
+                      Taste{' '}
+                      <span
+                        className={
+                          item.scoreBreakdown.taste >= 0 ? 'text-cyan' : 'text-accent'
+                        }
+                      >
+                        {item.scoreBreakdown.taste >= 0 ? '+' : ''}
+                        {item.scoreBreakdown.taste}%
+                      </span>
+                    </span>
+                  </div>
+                ) : null}
               </li>
             );
           })}

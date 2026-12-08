@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildDynamicQueue, computeTargetEnergyForSlot } from './queueEngine';
+import {
+  buildDynamicQueue,
+  computeTargetEnergyForSlot,
+  normalizeCanonicalTitle,
+} from './queueEngine';
 import type { Track } from '@/types/track';
 import type { BehaviorSignal, QueueConfig } from '@/types/queue';
 
@@ -240,5 +244,89 @@ describe('buildDynamicQueue', () => {
 
     expect(queue[0]?.track.id).toBe('youtube:liked1');
     expect(queue[queue.length - 1]?.track.id).toBe('youtube:disliked1');
+  });
+
+  it('populates per-factor scoreBreakdown values on each queued item', () => {
+    const ideal = makeTrack({
+      id: 'youtube:breakdown',
+      artist: 'Tycho',
+      moodTags: ['Late-Night'],
+      energy: 0.5,
+      bpm: 112,
+    });
+
+    const queue = buildDynamicQueue({
+      candidates: [ideal],
+      config: baseConfig,
+    });
+
+    expect(queue[0]?.scoreBreakdown).toEqual({
+      mood: 100,
+      energy: 100,
+      bpm: 100,
+      taste: 0,
+    });
+  });
+
+  it('filters artists blocked via blocked_artist signals or blockedArtists set', () => {
+    const blockedTrack = makeTrack({
+      id: 'youtube:b1',
+      artist: 'Blocked Band',
+      moodTags: ['Late-Night'],
+    });
+    const allowedTrack = makeTrack({
+      id: 'youtube:a1',
+      artist: 'Allowed Band',
+      moodTags: ['Late-Night'],
+    });
+
+    const queue = buildDynamicQueue({
+      candidates: [blockedTrack, allowedTrack],
+      config: baseConfig,
+      behaviorSignals: [
+        {
+          trackId: 'artist:blocked-band',
+          artist: 'blocked band',
+          moodTags: [],
+          energy: null,
+          kind: 'blocked_artist',
+          timestampMs: Date.now(),
+        },
+      ],
+    });
+
+    expect(queue.map((item) => item.track.id)).toEqual(['youtube:a1']);
+  });
+
+  it('deduplicates remastered and live editions of the same song', () => {
+    expect(normalizeCanonicalTitle('Midnight City (2011 Remastered)')).toBe('midnight city');
+    expect(normalizeCanonicalTitle('Midnight City - Live at Red Rocks')).toBe('midnight city');
+
+    const studio = makeTrack({
+      id: 'youtube:orig',
+      title: 'Midnight City',
+      artist: 'M83',
+      moodTags: ['Late-Night'],
+    });
+    const remaster = makeTrack({
+      id: 'youtube:remaster',
+      title: 'Midnight City (Remastered 2021)',
+      artist: 'M83',
+      moodTags: ['Late-Night'],
+    });
+    const live = makeTrack({
+      id: 'youtube:live',
+      title: 'Midnight City [Live]',
+      artist: 'M83',
+      moodTags: ['Late-Night'],
+    });
+
+    const queue = buildDynamicQueue({
+      candidates: [studio, remaster, live],
+      config: baseConfig,
+    });
+
+    expect(queue).toHaveLength(1);
+    expect(queue[0]?.track.id).toBe('youtube:orig');
   });
 });

@@ -3,15 +3,17 @@
 import type { RefObject } from 'react';
 import { Bookmark, BookmarkCheck, Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
 import Image from 'next/image';
+import { SleepTimerPopover } from '@/components/console/SleepTimerPopover';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
-import type { UnifiedPlayerState } from '@/types/player';
+import type { SleepTimerState, UnifiedPlayerState } from '@/types/player';
 
 interface TransportBarProps {
   state: UnifiedPlayerState;
   youtubeContainerRef: RefObject<HTMLDivElement | null>;
   highlighted?: boolean;
   isCurrentSaved?: boolean;
+  sleepState?: SleepTimerState;
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -20,6 +22,9 @@ interface TransportBarProps {
   onUnmuteAndResume: () => void;
   onSkipToNextYouTube: () => void;
   onToggleSaveCurrent?: () => void;
+  onStartSleepMinutes?: (minutes: number) => void;
+  onSetSleepEndOfTrack?: () => void;
+  onCancelSleepTimer?: () => void;
 }
 
 function formatTime(ms: number): string {
@@ -34,6 +39,7 @@ export function TransportBar({
   youtubeContainerRef,
   highlighted = false,
   isCurrentSaved = false,
+  sleepState,
   onTogglePlayPause,
   onNext,
   onPrevious,
@@ -42,6 +48,9 @@ export function TransportBar({
   onUnmuteAndResume,
   onSkipToNextYouTube,
   onToggleSaveCurrent,
+  onStartSleepMinutes,
+  onSetSleepEndOfTrack,
+  onCancelSleepTimer,
 }: TransportBarProps) {
   const {
     currentTrack,
@@ -149,7 +158,7 @@ export function TransportBar({
               type="button"
               aria-label="Previous track"
               onClick={onPrevious}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-control text-text transition-colors hover:border-muted"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-control text-text transition-colors hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
             >
               <SkipBack className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -158,7 +167,7 @@ export function TransportBar({
               type="button"
               aria-label={isPlaying ? 'Pause playback' : 'Start playback'}
               onClick={onTogglePlayPause}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_0_20px_rgba(255,107,26,0.3)] transition-transform hover:scale-105"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_0_20px_rgba(255,107,26,0.3)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-deck"
             >
               {isPlaying ? (
                 <Pause className="h-5 w-5" aria-hidden="true" />
@@ -171,7 +180,7 @@ export function TransportBar({
               type="button"
               aria-label="Next track"
               onClick={onNext}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-control text-text transition-colors hover:border-muted"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-control text-text transition-colors hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
             >
               <SkipForward className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -194,6 +203,14 @@ export function TransportBar({
                   <Bookmark className="h-4 w-4" aria-hidden="true" />
                 )}
               </button>
+            ) : null}
+            {sleepState && onStartSleepMinutes && onSetSleepEndOfTrack && onCancelSleepTimer ? (
+              <SleepTimerPopover
+                sleepState={sleepState}
+                onStartMinutes={onStartSleepMinutes}
+                onSetEndOfTrack={onSetSleepEndOfTrack}
+                onCancel={onCancelSleepTimer}
+              />
             ) : null}
           </div>
 

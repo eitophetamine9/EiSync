@@ -1,16 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  Activity,
+  Ban,
   BookmarkPlus,
   ChevronDown,
   ChevronUp,
   Minus,
   TrendingDown,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { RangeSlider } from '@/components/ui/RangeSlider';
 import { DJ_TONE_PROFILES, type DjToneProfile } from '@/lib/djToneProfiles';
+import { estimateBpmFromTimestamps } from '@/lib/tapBpmEstimator';
 import type { ArcMode, QueueConfig, VibePreset } from '@/types/queue';
 
 interface MoodArcDeckProps {
@@ -24,6 +28,8 @@ interface MoodArcDeckProps {
   onApplyToneProfile?: (profile: DjToneProfile) => void;
   onSelectPreset: (preset: VibePreset) => void;
   onSavePreset: (name: string) => Promise<void>;
+  blockedArtists?: string[];
+  onUnblockArtist?: (artist: string) => void;
 }
 
 const SIMPLIFIED_MOODS = ['Chill', 'Late-Night', 'Focus', 'Upbeat'] as const;
@@ -50,10 +56,29 @@ export function MoodArcDeck({
   onApplyToneProfile,
   onSelectPreset,
   onSavePreset,
+  blockedArtists = [],
+  onUnblockArtist,
 }: MoodArcDeckProps) {
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const [presetName, setPresetName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [lastTapBpm, setLastTapBpm] = useState<number | null>(null);
+  const tapTimestampsRef = useRef<number[]>([]);
+
+  const handleTapTempo = () => {
+    const now = Date.now();
+    const recent = tapTimestampsRef.current.filter((ts) => now - ts <= 2500);
+    const next = [...recent, now].slice(-8);
+    tapTimestampsRef.current = next;
+    const estimate = estimateBpmFromTimestamps(next);
+    if (estimate) {
+      setLastTapBpm(estimate.bpm);
+      onConfigChange({
+        ...config,
+        bpmRange: { min: estimate.bpmMin, max: estimate.bpmMax },
+      });
+    }
+  };
 
   const toggleMood = (mood: string) => {
     const exists = config.moodFilters.includes(mood);
@@ -100,7 +125,7 @@ export function MoodArcDeck({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onApplyToneProfile?.(profile)}
-                className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-[2px] border px-3 py-2 text-left transition-all ${
+                className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-[2px] border px-3 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   selected
                     ? 'rim-orange border-accent bg-accent/20 text-text'
                     : 'border-border bg-control text-muted hover:border-cyan hover:text-text'
@@ -132,7 +157,7 @@ export function MoodArcDeck({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => toggleMood(mood)}
-                className={`flex min-h-10 cursor-pointer items-center justify-between rounded-[2px] border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                className={`flex min-h-10 cursor-pointer items-center justify-between rounded-[2px] border px-3 py-1.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
                   selected
                     ? 'border-cyan bg-cyan/20 text-cyan font-semibold'
                     : 'border-border bg-control text-muted hover:text-text'
@@ -245,6 +270,25 @@ export function MoodArcDeck({
 
         {fineTuneOpen ? (
           <div className="mt-3 flex flex-col gap-4 border-t border-border pt-4">
+            <div className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-control px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Activity className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+                <div className="flex flex-col">
+                  <span className="text-xs font-medium text-text">Tap Tempo</span>
+                  <span className="text-[10px] text-muted">
+                    {lastTapBpm ? `Locked around ${lastTapBpm} BPM` : 'Tap 2+ beats to set BPM'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleTapTempo}
+                className="min-h-8 cursor-pointer rounded-[2px] border border-accent/60 bg-accent/15 px-3 font-mono text-[11px] font-semibold text-accent transition-transform active:scale-95 hover:bg-accent hover:text-on-accent"
+              >
+                TAP
+              </button>
+            </div>
+
             <RangeSlider
               id="energy-tolerance"
               label="Energy Band (±)"
@@ -302,6 +346,37 @@ export function MoodArcDeck({
           </div>
         ) : null}
       </div>
+
+      {blockedArtists.length > 0 ? (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <div className="flex items-center justify-between font-mono text-[11px] text-muted uppercase">
+            <span className="inline-flex items-center gap-1.5">
+              <Ban className="h-3 w-3 text-accent" aria-hidden="true" />
+              Blocked Artists ({blockedArtists.length})
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {blockedArtists.map((artist) => (
+              <span
+                key={artist}
+                className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-control px-2 py-1 font-mono text-[11px] text-text"
+              >
+                <span className="max-w-[10rem] truncate">{artist}</span>
+                {onUnblockArtist ? (
+                  <button
+                    type="button"
+                    aria-label={`Unblock ${artist}`}
+                    onClick={() => onUnblockArtist(artist)}
+                    className="inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-[2px] text-muted transition-colors hover:text-accent"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <form onSubmit={handleSave} className="flex gap-2 border-t border-border pt-3">
         <label htmlFor="preset-name-input" className="sr-only">

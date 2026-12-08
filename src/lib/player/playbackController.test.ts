@@ -14,6 +14,7 @@ function createMockAdapter(source: TrackSource) {
     syncState: vi.fn<NonNullable<PlaybackAdapter['syncState']>>().mockResolvedValue(null),
     seek: vi.fn<PlaybackAdapter['seek']>().mockResolvedValue(undefined),
     setVolume: vi.fn<PlaybackAdapter['setVolume']>().mockResolvedValue(undefined),
+    rampVolume: vi.fn<NonNullable<PlaybackAdapter['rampVolume']>>().mockResolvedValue(undefined),
     destroy: vi.fn<PlaybackAdapter['destroy']>(),
   };
 }
@@ -42,6 +43,7 @@ function makeQueued(track: Track): QueuedTrack {
     targetEnergyAtSlot: 0.5,
     matchReasons: ['Late-Night'],
     matchSummary: 'Matched: Late-Night',
+    scoreBreakdown: { mood: 100, energy: 90, bpm: 100, taste: 0 },
   };
 }
 
@@ -229,5 +231,19 @@ describe('PlaybackController', () => {
     await controller.replayFromHistory(first);
     expect(controller.getState().currentTrack?.id).toBe('youtube:hist1');
     expect(controller.getState().isPlaying).toBe(true);
+  });
+
+  it('fades volume out, pauses, and restores master volume on fadeOutAndPause', async () => {
+    const controller = new PlaybackController();
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    await controller.playTrack(makeTrack('youtube', 'sleep1'));
+    await controller.fadeOutAndPause(200);
+
+    expect(youtube.rampVolume).toHaveBeenCalledWith(0.02, 200);
+    expect(youtube.pause).toHaveBeenCalledTimes(1);
+    expect(controller.getState().isPlaying).toBe(false);
+    expect(controller.getState().errorMessage).toContain('Sleep timer ended');
   });
 });
