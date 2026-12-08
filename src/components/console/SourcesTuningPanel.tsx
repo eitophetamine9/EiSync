@@ -100,7 +100,11 @@ export function SourcesTuningPanel({
       }`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Sources and Tuning tabs">
+        <div
+          className="console-scroll flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          role="tablist"
+          aria-label="Sources and Tuning tabs"
+        >
           <button
             type="button"
             role="tab"
