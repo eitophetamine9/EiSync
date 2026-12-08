@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
+import {
+  SessionStatusStrip,
+  type DeckSideTab,
+} from '@/components/console/SessionStatusStrip';
 import { ShortcutOverlay } from '@/components/console/ShortcutOverlay';
 import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
@@ -67,6 +71,7 @@ export function ConsoleShell({
   const defaultPreset = mergedPresets.find((preset) => preset.isDefault) ?? mergedPresets[0]!;
 
   const [mobileTab, setMobileTab] = useState<MobileDeckTab>('queue');
+  const [activeSideTab, setActiveSideTab] = useState<DeckSideTab>('sources');
   const tourDismissed = useSyncExternalStore(
     subscribeTourStorage,
     readTourDismissedSnapshot,
@@ -851,6 +856,17 @@ export function ConsoleShell({
           }}
         />
 
+        <SessionStatusStrip
+          config={config}
+          crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
+          savedCount={savedPlaylist.length}
+          activeTab={activeSideTab}
+          onJumpToTab={(tab) => {
+            setActiveSideTab(tab);
+            setMobileTab('sources');
+          }}
+        />
+
         <main className="grid w-full min-w-0 flex-1 gap-4 lg:grid-cols-12">
           <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-7 lg:block`}>
             <LiveQueuePanel
@@ -882,6 +898,8 @@ export function ConsoleShell({
               activePresetId={activePresetId}
               isAuthenticated={Boolean(userEmail)}
               highlighted={activeTourStepId === 'sources-tuning'}
+              activeTab={activeSideTab}
+              onTabChange={setActiveSideTab}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
