@@ -3,6 +3,14 @@ import type { Track, TrackSource } from './track';
 
 export type ProviderConnectionStatus = 'disconnected' | 'ready' | 'error';
 
+export type SleepTimerMode = 'off' | 'countdown' | 'end_of_track';
+
+export interface SleepTimerState {
+  mode: SleepTimerMode;
+  remainingSeconds: number;
+  targetEndMs: number | null;
+}
+
 export interface UnifiedPlayerState {
   currentTrack: Track | null;
   isPlaying: boolean;
@@ -16,6 +24,7 @@ export interface UnifiedPlayerState {
   providerStatus: Record<TrackSource, ProviderConnectionStatus>;
   errorMessage: string | null;
   crossfadeSeconds?: number;
+  radioAutoplay?: boolean;
 }
 
 export interface AdapterSyncSnapshot {
