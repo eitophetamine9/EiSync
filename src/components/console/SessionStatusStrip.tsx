@@ -97,9 +97,9 @@ export function SessionStatusStrip({
           type="button"
           aria-pressed={radioAutoplay}
           onClick={onToggleRadioAutoplay}
-          className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] transition-colors ${
+          className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
             radioAutoplay
-              ? 'border-accent/60 bg-accent/15 text-accent'
+              ? 'border-accent/70 bg-accent/15 text-accent shadow-[0_0_12px_rgba(255,107,26,0.18)]'
               : 'border-border bg-control/70 text-muted hover:border-muted hover:text-text'
           }`}
         >
@@ -113,7 +113,7 @@ export function SessionStatusStrip({
           type="button"
           onClick={onCancelSleepTimer}
           title="Click to cancel sleep timer"
-          className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-cyan bg-cyan/20 px-2.5 font-mono text-[11px] tabular-nums text-cyan"
+          className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-cyan bg-cyan/20 px-2.5 font-mono text-[11px] tabular-nums text-cyan shadow-[0_0_14px_rgba(77,201,230,0.22)] transition-all hover:bg-cyan/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
         >
           <Moon className="h-3 w-3" aria-hidden="true" />
           <span>
