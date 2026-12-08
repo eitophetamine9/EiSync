@@ -267,12 +267,12 @@ export function MoodArcDeck({
             <div className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-control px-3 py-2">
               <div className="flex items-center gap-2">
                 <Activity className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
-                <span className="text-xs font-medium text-text">Tap Tempo</span>
-                {lastTapBpm ? (
-                  <span className="rounded-[2px] bg-cyan/15 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-cyan">
-                    {lastTapBpm} BPM
+                <div className="flex flex-col">
+                  <span className="text-xs font-medium text-text">Tap Tempo</span>
+                  <span className="text-[10px] text-muted">
+                    {lastTapBpm ? `Locked around ${lastTapBpm} BPM` : 'Tap 2+ beats to set BPM'}
                   </span>
-                ) : null}
+                </div>
               </div>
               <button
                 type="button"
