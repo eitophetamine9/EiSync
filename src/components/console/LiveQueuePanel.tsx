@@ -62,6 +62,7 @@ export function LiveQueuePanel({
   onMoreLikeThis,
 }: LiveQueuePanelProps) {
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
+  const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
   return (
     <section
       data-tour="explainable-queue"
@@ -432,11 +433,51 @@ export function LiveQueuePanel({
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-                    <span className="ml-1 hidden font-mono text-[10px] tabular-nums text-accent sm:inline">
+                    <button
+                      type="button"
+                      aria-expanded={expandedBreakdownId === item.track.id}
+                      aria-label={`Inspect match score breakdown for ${item.track.title}`}
+                      title="Why this track?"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setExpandedBreakdownId((prev) =>
+                          prev === item.track.id ? null : item.track.id,
+                        );
+                      }}
+                      className={`ml-1 hidden cursor-pointer rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] tabular-nums transition-colors sm:inline-flex ${
+                        expandedBreakdownId === item.track.id
+                          ? 'border-cyan bg-cyan/15 text-cyan'
+                          : 'border-border bg-deck text-accent hover:border-cyan'
+                      }`}
+                    >
                       {Math.round(item.score * 100)}%
-                    </span>
+                    </button>
                   </div>
                 </div>
+                {expandedBreakdownId === item.track.id ? (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-1.5 font-mono text-[10px] text-muted">
+                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
+                      Mood <span className="text-cyan">{item.scoreBreakdown.mood}%</span>
+                    </span>
+                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
+                      Energy <span className="text-accent">{item.scoreBreakdown.energy}%</span>
+                    </span>
+                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
+                      BPM <span className="text-text">{item.scoreBreakdown.bpm}%</span>
+                    </span>
+                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
+                      Taste{' '}
+                      <span
+                        className={
+                          item.scoreBreakdown.taste >= 0 ? 'text-cyan' : 'text-accent'
+                        }
+                      >
+                        {item.scoreBreakdown.taste >= 0 ? '+' : ''}
+                        {item.scoreBreakdown.taste}%
+                      </span>
+                    </span>
+                  </div>
+                ) : null}
               </li>
             );
           })}
