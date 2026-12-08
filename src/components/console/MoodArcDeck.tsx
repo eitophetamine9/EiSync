@@ -98,14 +98,22 @@ export function MoodArcDeck({
               <button
                 key={profile.id}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => onApplyToneProfile?.(profile)}
-                className={`flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-[2px] border px-3 py-2 text-left transition-colors ${
+                className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-[2px] border px-3 py-2 text-left transition-all ${
                   selected
-                    ? 'border-accent bg-accent/15 text-text'
+                    ? 'rim-orange border-accent bg-accent/20 text-text'
                     : 'border-border bg-control text-muted hover:border-cyan hover:text-text'
                 }`}
               >
-                <span className="text-xs font-semibold text-text">{profile.label}</span>
+                <span className="flex w-full items-center justify-between gap-2 text-xs font-semibold text-text">
+                  <span>{profile.label}</span>
+                  {selected ? (
+                    <span className="rounded-[2px] bg-accent px-1.5 py-0.5 font-mono text-[9px] font-semibold text-on-accent uppercase">
+                      Active
+                    </span>
+                  ) : null}
+                </span>
                 <span className="text-[10px] text-muted">{profile.subtitle}</span>
               </button>
             );
