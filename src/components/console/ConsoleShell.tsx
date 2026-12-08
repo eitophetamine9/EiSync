@@ -18,6 +18,7 @@ import { applyDjToneProfile } from '@/lib/djToneProfiles';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
+import { useSleepTimer } from '@/lib/player/useSleepTimer';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
@@ -97,6 +98,7 @@ export function ConsoleShell({
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
   const [savedPlaylist, setSavedPlaylist] = useState<Track[]>([]);
   const [contextStack, setContextStack] = useState<string[]>([]);
+  const [radioAutoplay, setRadioAutoplay] = useState(true);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
@@ -292,6 +294,21 @@ export function ConsoleShell({
     };
   }, [userEmail]);
 
+  const {
+    sleepState,
+    startMinutes: handleStartSleepMinutes,
+    setEndOfTrack: handleSetSleepEndOfTrack,
+    cancel: handleCancelSleepTimer,
+    notifyTrackEnded,
+  } = useSleepTimer(() => {
+    void controllerRef.current?.fadeOutAndPause(4000);
+  });
+
+  const notifyTrackEndedRef = useRef(notifyTrackEnded);
+  useEffect(() => {
+    notifyTrackEndedRef.current = notifyTrackEnded;
+  }, [notifyTrackEnded]);
+
   useEffect(() => {
     const controller = new PlaybackController();
     controller.setProviderStatus(
@@ -305,6 +322,9 @@ export function ConsoleShell({
         const finished = controller.getState().currentTrack;
         if (finished) {
           recordBehaviorSignal(finished, 'completed');
+        }
+        if (notifyTrackEndedRef.current()) {
+          return;
         }
         void controller.next();
       },
@@ -554,6 +574,41 @@ export function ConsoleShell({
     const nextTopTrack = controllerRef.current?.getState().queue[0]?.track;
     if (nextTopTrack) {
       void controllerRef.current?.playTrack(nextTopTrack);
+    }
+  };
+
+  const handleMoreLikeThis = async (track: Track) => {
+    const seedPrompt = `Songs similar to ${track.title} by ${track.artist}`;
+    const recentSignals = behaviorSignals.slice(-10);
+    try {
+      const res = await fetch('/api/ai/intent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: seedPrompt,
+          contextStack: [`Similar to ${track.artist} - ${track.title}`],
+          behaviorSignals: recentSignals,
+          sessionContext: {
+            moods: config.moodFilters,
+            targetEnergy: track.energy ?? config.targetEnergy,
+            bpmFloor: config.bpmRange.min,
+            bpmCeiling: config.bpmRange.max,
+            arcMode: config.arcMode,
+            currentTrackTitle: track.title,
+            currentTrackArtist: track.artist,
+          },
+        }),
+      });
+      if (!res.ok) {
+        return;
+      }
+      const data = (await res.json()) as IntentConfigResult;
+      await handleApplyIntent({
+        ...data,
+        contextStack: [`Similar to ${track.title}`],
+      });
+    } catch {
+      return;
     }
   };
 
@@ -861,6 +916,14 @@ export function ConsoleShell({
           crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
           savedCount={savedPlaylist.length}
           activeTab={activeSideTab}
+          sleepState={sleepState}
+          radioAutoplay={radioAutoplay}
+          onCancelSleepTimer={handleCancelSleepTimer}
+          onToggleRadioAutoplay={() => {
+            const next = !radioAutoplay;
+            setRadioAutoplay(next);
+            controllerRef.current?.setRadioAutoplay(next);
+          }}
           onJumpToTab={(tab) => {
             setActiveSideTab(tab);
             setMobileTab('sources');
@@ -886,6 +949,7 @@ export function ConsoleShell({
               onSignalTrack={recordBehaviorSignal}
               onToggleSaveTrack={handleToggleSaveTrack}
               onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
+              onMoreLikeThis={(track) => void handleMoreLikeThis(track)}
             />
           </div>
 
@@ -970,6 +1034,7 @@ export function ConsoleShell({
           isCurrentSaved={
             playerState.currentTrack ? savedPlaylistIds.has(playerState.currentTrack.id) : false
           }
+          sleepState={sleepState}
           onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
           onNext={handleNextWithBehavior}
           onPrevious={handlePreviousWithBehavior}
@@ -977,6 +1042,9 @@ export function ConsoleShell({
           onVolumeChange={(volume) => void controllerRef.current?.setVolume(volume)}
           onUnmuteAndResume={() => void controllerRef.current?.unmuteAndResume()}
           onSkipToNextYouTube={() => void controllerRef.current?.skipToNextYouTube()}
+          onStartSleepMinutes={handleStartSleepMinutes}
+          onSetSleepEndOfTrack={handleSetSleepEndOfTrack}
+          onCancelSleepTimer={handleCancelSleepTimer}
           onToggleSaveCurrent={() => {
             if (playerState.currentTrack) {
               handleToggleSaveTrack(playerState.currentTrack);
