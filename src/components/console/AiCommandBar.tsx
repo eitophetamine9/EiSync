@@ -25,6 +25,16 @@ interface AiCommandBarProps {
   onCopyShareUrl?: (prompt: string) => Promise<void> | void;
 }
 
+const LAYER_MODIFIERS = [
+  'Slower',
+  'Faster',
+  'Darker',
+  'Uplifting',
+  'Acoustic',
+  'More Vocals',
+  'Instrumental',
+] as const;
+
 export function AiCommandBar({
   behaviorSignals,
   sessionContext,
@@ -227,6 +237,32 @@ export function AiCommandBar({
               Reset
             </button>
           ) : null}
+        </div>
+      ) : null}
+
+      {contextStack.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Quick mood layer modifiers">
+          <span className="font-mono text-[10px] text-muted uppercase">Layer on top:</span>
+          {LAYER_MODIFIERS.map((modifier) => {
+            const active = contextStack.some(
+              (item) => item.toLowerCase() === modifier.toLowerCase(),
+            );
+            return (
+              <button
+                key={modifier}
+                type="button"
+                disabled={loading || active}
+                onClick={() => handleLayerPrompt(modifier)}
+                className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-mono text-[10px] transition-colors disabled:cursor-default ${
+                  active
+                    ? 'border-cyan bg-cyan/20 text-cyan'
+                    : 'border-border bg-control/80 text-muted hover:border-cyan hover:text-text'
+                }`}
+              >
+                + {modifier}
+              </button>
+            );
+          })}
         </div>
       ) : null}
 
