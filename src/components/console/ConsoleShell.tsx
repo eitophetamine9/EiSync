@@ -1089,6 +1089,11 @@ export function ConsoleShell({
 
   return (
     <div className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text">
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {playerState.currentTrack
+          ? `${playerState.isPlaying ? 'Now playing' : 'Paused'}: ${playerState.currentTrack.title} by ${playerState.currentTrack.artist}`
+          : ''}
+      </div>
       <SonicFiligree
         side="left"
         className="pointer-events-none fixed -left-16 top-20 z-0 hidden h-80 w-52 opacity-65 xl:block"
