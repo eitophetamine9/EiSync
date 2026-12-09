@@ -1,3 +1,5 @@
+import { passesListeningGuardrails } from '@/lib/listeningRules';
+import { effectiveBpmDelta } from '@/lib/transitionAnalyzer';
 import type {
   ArcMode,
   BehaviorSignal,
@@ -321,6 +323,9 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
     if (!isPlayableCandidate(track, currentTrack, excludedVideoIds, combinedBlocked)) {
       continue;
     }
+    if (!passesListeningGuardrails(track, config.guardrails)) {
+      continue;
+    }
     const key = canonicalTrackKey(track);
     if (seenCanonicalKeys.has(key)) {
       continue;
@@ -455,11 +460,26 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
       );
       const behaviorAdjustment = scoreBehaviorAdjustment(candidate, behaviorSignals);
 
+      const previousTrack =
+        queue.length > 0 ? queue[queue.length - 1]?.track ?? null : currentTrack;
+      let flowDelta = 0;
+      if (config.guardrails?.djFlowLock && previousTrack) {
+        const bpmJump = effectiveBpmDelta(previousTrack.bpm, candidate.bpm);
+        if (bpmJump !== null) {
+          if (bpmJump <= 8) {
+            flowDelta = 0.14;
+          } else {
+            flowDelta = -Math.min(0.28, ((bpmJump - 8) / 30) * 0.28);
+          }
+        }
+      }
+
       const rawScore =
         moodResult.score * WEIGHTS.mood +
         energyScore * WEIGHTS.energy +
         bpmScore * WEIGHTS.bpm +
-        behaviorAdjustment.delta;
+        behaviorAdjustment.delta +
+        flowDelta;
 
       const cooldownPenalty = eligiblePool.length === 0 && config.cooldownTracks > 0 ? 0.35 : 0;
       const finalScore = Number(clamp(rawScore - cooldownPenalty, 0, 1).toFixed(4));
