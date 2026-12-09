@@ -392,9 +392,10 @@ export function LiveQueuePanel({
             >
               {groupedHistory.map((group) => (
                 <div key={group.label} className="flex flex-col">
-                  <span className="mb-1 font-mono text-[10px] text-cyan uppercase">
-                    {group.label} ({group.items.length})
-                  </span>
+                  <div className="mb-1 flex items-center justify-between border-b border-border/60 pb-1 font-mono text-[10px] tracking-wider text-cyan uppercase">
+                    <span>{group.label}</span>
+                    <span className="text-muted tabular-nums">{group.items.length} tracks</span>
+                  </div>
                   <ol className="flex flex-col divide-y divide-border border border-border bg-control/50">
                     {group.items.map((entry, idx) => (
                       <li
