@@ -94,10 +94,21 @@ export function EnergyArcChart({
       </div>
       <svg
         viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-        className="h-28 w-full overflow-visible"
+        className="h-24 w-full overflow-visible sm:h-28"
         role="img"
         aria-label={`Queue ${chartMode} arc trajectory`}
       >
+        {[0.25, 0.5, 0.75].map((tick) => (
+          <line
+            key={tick}
+            x1={PAD_X}
+            x2={CHART_WIDTH - PAD_X}
+            y1={getY(tick)}
+            y2={getY(tick)}
+            stroke="#1F2228"
+            strokeWidth="1"
+          />
+        ))}
         {chartMode === 'energy' ? (
           <path
             d={targetPath}
@@ -112,7 +123,13 @@ export function EnergyArcChart({
           d={actualPath}
           fill="none"
           stroke={chartMode === 'energy' ? '#FF6B1A' : '#4DC9E6'}
-          strokeWidth="2"
+          strokeWidth="2.2"
+          style={{
+            filter:
+              chartMode === 'energy'
+                ? 'drop-shadow(0 0 6px rgba(255,107,26,0.45))'
+                : 'drop-shadow(0 0 6px rgba(77,201,230,0.45))',
+          }}
         />
         {sliced.map((item, idx) => {
           const cx = getX(idx);
