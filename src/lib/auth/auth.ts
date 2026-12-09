@@ -26,11 +26,15 @@ function resolveTrustedOrigins(): string[] {
 }
 
 function resolveBaseUrl(): string {
-  return (
+  const raw =
     process.env.BETTER_AUTH_URL?.trim() ||
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://127.0.0.1:3000')
-  );
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : 'http://localhost:3000');
+  return raw.replace(/\/+$/, '');
 }
 
 function createAuthInstance() {
