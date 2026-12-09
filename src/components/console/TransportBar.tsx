@@ -1,12 +1,24 @@
 'use client';
 
 import { useState, type RefObject } from 'react';
-import { Bookmark, BookmarkCheck, Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  Disc3,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  SkipBack,
+  SkipForward,
+  Volume2,
+} from 'lucide-react';
 import Image from 'next/image';
+import { PlaybackOptionsPopover } from '@/components/console/PlaybackOptionsPopover';
 import { SleepTimerPopover } from '@/components/console/SleepTimerPopover';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
-import type { SleepTimerState, UnifiedPlayerState } from '@/types/player';
+import type { PlaybackRate, SleepTimerState, UnifiedPlayerState } from '@/types/player';
 
 interface TransportBarProps {
   state: UnifiedPlayerState;
@@ -25,6 +37,11 @@ interface TransportBarProps {
   onStartSleepMinutes?: (minutes: number) => void;
   onSetSleepEndOfTrack?: () => void;
   onCancelSleepTimer?: () => void;
+  onCycleRepeatMode?: () => void;
+  onPlaybackRateChange?: (rate: PlaybackRate) => void;
+  onSetLoopStart?: (ms: number) => void;
+  onSetLoopEnd?: (ms: number) => void;
+  onClearLoop?: () => void;
 }
 
 function formatTime(ms: number): string {
@@ -51,6 +68,11 @@ export function TransportBar({
   onStartSleepMinutes,
   onSetSleepEndOfTrack,
   onCancelSleepTimer,
+  onCycleRepeatMode,
+  onPlaybackRateChange,
+  onSetLoopStart,
+  onSetLoopEnd,
+  onClearLoop,
 }: TransportBarProps) {
   const {
     currentTrack,
@@ -205,6 +227,36 @@ export function TransportBar({
                   <Bookmark className="h-4 w-4" aria-hidden="true" />
                 )}
               </button>
+            ) : null}
+            {onCycleRepeatMode ? (
+              <button
+                type="button"
+                aria-label={`Repeat mode: ${state.repeatMode ?? 'off'} (L)`}
+                title={`Repeat: ${state.repeatMode ?? 'off'} (L)`}
+                onClick={onCycleRepeatMode}
+                className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] border bg-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+                  (state.repeatMode ?? 'off') !== 'off'
+                    ? 'border-accent text-accent'
+                    : 'border-border text-muted hover:border-cyan hover:text-text'
+                }`}
+              >
+                {state.repeatMode === 'track' ? (
+                  <Repeat1 className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Repeat className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
+            {onPlaybackRateChange && onSetLoopStart && onSetLoopEnd && onClearLoop ? (
+              <PlaybackOptionsPopover
+                playbackRate={state.playbackRate ?? 1}
+                abLoop={state.abLoop ?? { startMs: null, endMs: null }}
+                progressMs={displayedProgressMs}
+                onRateChange={onPlaybackRateChange}
+                onSetLoopStart={onSetLoopStart}
+                onSetLoopEnd={onSetLoopEnd}
+                onClearLoop={onClearLoop}
+              />
             ) : null}
             {sleepState && onStartSleepMinutes && onSetSleepEndOfTrack && onCancelSleepTimer ? (
               <SleepTimerPopover
