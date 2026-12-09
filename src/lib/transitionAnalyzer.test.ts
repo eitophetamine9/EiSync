@@ -59,4 +59,22 @@ describe('transitionAnalyzer', () => {
     expect(sequence).toHaveLength(1);
     expect(sequence[0]?.quality).toBe('sharp');
   });
+
+  it('handles 0-track, 1-track, null BPM/energy, and invalid negative BPM edge cases', () => {
+    expect(analyzeQueueTransitions(null, [])).toEqual([]);
+    const solo = makeTrack({ id: 'solo', bpm: null, energy: null });
+    expect(analyzeQueueTransitions(null, [toQueued(solo)])).toEqual([]);
+
+    const negativeBpm = makeTrack({ id: 'neg', bpm: -120, energy: Number.NaN });
+    const zeroBpm = makeTrack({ id: 'zero', bpm: 0, energy: 0.5 });
+    expect(effectiveBpmDelta(-120, 120)).toBeNull();
+    expect(effectiveBpmDelta(0, 120)).toBeNull();
+    expect(effectiveBpmDelta(Number.NaN, 120)).toBeNull();
+
+    const fallback = evaluateTrackTransition(negativeBpm, zeroBpm);
+    expect(fallback.bpmDelta).toBeNull();
+    expect(fallback.energyDelta).toBeNull();
+    expect(fallback.score).toBeGreaterThanOrEqual(0);
+    expect(fallback.score).toBeLessThanOrEqual(100);
+  });
 });
