@@ -12,6 +12,7 @@ import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
 import { TopBar } from '@/components/console/TopBar';
 import { TransportBar } from '@/components/console/TransportBar';
+import { ZenModeOverlay } from '@/components/console/ZenModeOverlay';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { parseStoredCuesMap, upsertTrackCue } from '@/lib/cueStore';
@@ -98,6 +99,7 @@ export function ConsoleShell({
   );
   const [tourOpenOverride, setTourOpenOverride] = useState<boolean | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [zenModeOpen, setZenModeOpen] = useState(false);
   const tourOpen = tourOpenOverride ?? !tourDismissed;
   const [tourStepIndex, setTourStepIndex] = useState(0);
   const [presets, setPresets] = useState<VibePreset[]>(mergedPresets);
@@ -1442,6 +1444,9 @@ export function ConsoleShell({
           handleAddCue(st.progressMs, `Cue ${(cuesByTrack[st.currentTrack.id]?.length ?? 0) + 1}`);
         }
       },
+      onToggleZenMode: () => {
+        setZenModeOpen((prev) => !prev);
+      },
     }),
     [
       cuesByTrack,
@@ -1570,6 +1575,7 @@ export function ConsoleShell({
             setTourStepIndex(0);
             setTourOpenOverride(true);
           }}
+          onOpenZenMode={() => setZenModeOpen(true)}
         />
 
         <SpotlightTour
@@ -1580,6 +1586,19 @@ export function ConsoleShell({
         />
 
         <ShortcutOverlay open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+        <ZenModeOverlay
+          open={zenModeOpen}
+          currentTrack={playerState.currentTrack}
+          isPlaying={playerState.isPlaying}
+          progressMs={playerState.progressMs}
+          durationMs={playerState.durationMs}
+          onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
+          onNext={handleNextWithBehavior}
+          onPrevious={handlePreviousWithBehavior}
+          onSeek={(ms) => void controllerRef.current?.seek(ms)}
+          onClose={() => setZenModeOpen(false)}
+        />
 
         <AiCommandBar
           behaviorSignals={behaviorSignals}
@@ -1660,6 +1679,7 @@ export function ConsoleShell({
               onPlayNextHistory={(track) => controllerRef.current?.playNext(track)}
               onMoreLikeThis={(track) => void handleMoreLikeThis(track)}
               onBlockArtist={handleBlockArtist}
+              onOpenZenMode={() => setZenModeOpen(true)}
             />
           </div>
 
