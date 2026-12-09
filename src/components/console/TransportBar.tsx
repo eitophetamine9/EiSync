@@ -19,6 +19,7 @@ import { SleepTimerPopover } from '@/components/console/SleepTimerPopover';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import type { PlaybackRate, SleepTimerState, UnifiedPlayerState } from '@/types/player';
+import type { TrackCuePoint } from '@/types/track';
 
 interface TransportBarProps {
   state: UnifiedPlayerState;
@@ -26,6 +27,7 @@ interface TransportBarProps {
   highlighted?: boolean;
   isCurrentSaved?: boolean;
   sleepState?: SleepTimerState;
+  cuePoints?: TrackCuePoint[];
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -57,6 +59,7 @@ export function TransportBar({
   highlighted = false,
   isCurrentSaved = false,
   sleepState,
+  cuePoints = [],
   onTogglePlayPause,
   onNext,
   onPrevious,
@@ -293,37 +296,53 @@ export function TransportBar({
           <label htmlFor="transport-scrubber" className="sr-only">
             Playback position
           </label>
-          <input
-            id="transport-scrubber"
-            type="range"
-            min={0}
-            max={maxDuration}
-            step={500}
-            value={Math.min(displayedProgressMs, maxDuration)}
-            onPointerDown={() => setScrubbingMs(Math.min(progressMs, maxDuration))}
-            onChange={(event) => {
-              const nextMs = Number(event.target.value);
-              setScrubbingMs(nextMs);
-            }}
-            onPointerUp={(event) => {
-              const nextMs = Number((event.currentTarget as HTMLInputElement).value);
-              setScrubbingMs(null);
-              onSeek(nextMs);
-            }}
-            onKeyUp={(event) => {
-              const nextMs = Number((event.currentTarget as HTMLInputElement).value);
-              setScrubbingMs(null);
-              onSeek(nextMs);
-            }}
-            onBlur={() => {
-              if (scrubbingMs !== null) {
-                const target = scrubbingMs;
+          <div className="relative flex flex-1 items-center">
+            <input
+              id="transport-scrubber"
+              type="range"
+              min={0}
+              max={maxDuration}
+              step={500}
+              value={Math.min(displayedProgressMs, maxDuration)}
+              onPointerDown={() => setScrubbingMs(Math.min(progressMs, maxDuration))}
+              onChange={(event) => {
+                const nextMs = Number(event.target.value);
+                setScrubbingMs(nextMs);
+              }}
+              onPointerUp={(event) => {
+                const nextMs = Number((event.currentTarget as HTMLInputElement).value);
                 setScrubbingMs(null);
-                onSeek(target);
-              }
-            }}
-            className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-control accent-accent"
-          />
+                onSeek(nextMs);
+              }}
+              onKeyUp={(event) => {
+                const nextMs = Number((event.currentTarget as HTMLInputElement).value);
+                setScrubbingMs(null);
+                onSeek(nextMs);
+              }}
+              onBlur={() => {
+                if (scrubbingMs !== null) {
+                  const target = scrubbingMs;
+                  setScrubbingMs(null);
+                  onSeek(target);
+                }
+              }}
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-control accent-accent"
+            />
+            {cuePoints.map((cue) => {
+              const pct = Math.min(99, Math.max(1, (cue.positionMs / maxDuration) * 100));
+              return (
+                <button
+                  key={cue.id}
+                  type="button"
+                  title={`${cue.label}`}
+                  aria-label={`Jump to cue ${cue.label}`}
+                  onClick={() => onSeek(cue.positionMs)}
+                  style={{ left: `${pct}%` }}
+                  className="absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full bg-cyan shadow-[0_0_6px_rgba(77,201,230,0.85)] transition-transform hover:scale-y-125"
+                />
+              );
+            })}
+          </div>
           <span className="w-10 font-mono text-[11px] tabular-nums text-muted">
             {formatTime(durationMs || (currentTrack?.durationMs ?? 0))}
           </span>
