@@ -294,4 +294,44 @@ describe('PlaybackController', () => {
     expect(popped).toBe(10);
     expect(controller.getState().canUndoQueue).toBe(false);
   });
+
+  it('handles repeat modes (track & queue), playback rate clamping, and A-B loop wraparound edge cases', async () => {
+    const controller = new PlaybackController();
+    const youtube = createMockAdapter('youtube');
+    const setPlaybackRate = vi.fn().mockResolvedValue(undefined);
+    youtube.setPlaybackRate = setPlaybackRate;
+    controller.registerAdapter(youtube);
+
+    const t1 = makeTrack('youtube', 'rep1');
+    const t2 = makeTrack('youtube', 'rep2');
+    controller.setQueue([makeQueued(t2)]);
+    await controller.playTrack(t1);
+
+    expect(await controller.setPlaybackRate(Number.NaN)).toBe(1);
+    expect(await controller.setPlaybackRate(99)).toBe(1.5);
+    expect(await controller.setPlaybackRate(0.1)).toBe(0.75);
+    expect(setPlaybackRate).toHaveBeenLastCalledWith(0.75);
+
+    expect(controller.setLoopEnd(5000)).toBe(false);
+    expect(controller.setLoopStart(-100)).toBe(false);
+    expect(controller.setLoopStart(10_000)).toBe(true);
+    expect(controller.setLoopEnd(10_200)).toBe(false);
+    expect(controller.setLoopEnd(20_000)).toBe(true);
+
+    controller.updateProgress(20_500, 180_000);
+    expect(youtube.seek).toHaveBeenCalledWith(10_000);
+
+    controller.setRepeatMode('track');
+    await controller.next({ fromTrackEnd: true });
+    expect(controller.getState().currentTrack?.id).toBe('youtube:rep1');
+    expect(youtube.seek).toHaveBeenCalledWith(0);
+
+    controller.setRepeatMode('queue');
+    await controller.next({ fromTrackEnd: false });
+    expect(controller.getState().currentTrack?.id).toBe('youtube:rep2');
+    expect(controller.getState().abLoop).toEqual({ startMs: null, endMs: null });
+
+    await controller.next({ fromTrackEnd: true });
+    expect(controller.getState().currentTrack?.id).toBe('youtube:rep1');
+  });
 });
