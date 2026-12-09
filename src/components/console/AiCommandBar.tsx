@@ -281,45 +281,52 @@ export function AiCommandBar({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {quickPresets.map((preset) => {
             const active = preset.id === activePresetId;
             return (
               <button
                 key={preset.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelectPreset(preset)}
-                className={`cursor-pointer border-b pb-0.5 font-mono text-xs tracking-wide uppercase transition-colors ${
+                className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 font-mono text-[11px] tracking-wide uppercase transition-all ${
                   active
-                    ? 'border-accent text-accent font-semibold'
-                    : 'border-transparent text-text/80 hover:border-cyan hover:text-cyan'
+                    ? 'border-accent bg-accent/18 font-semibold text-accent shadow-[0_0_14px_rgba(255,107,26,0.2)]'
+                    : 'border-border/80 bg-control/85 text-text/80 hover:border-cyan/70 hover:text-cyan'
                 }`}
               >
                 {preset.name}
               </button>
             );
           })}
-          {contextStack.length === 0
-            ? timeVibes.map((item) => (
+          {contextStack.length === 0 && timeVibes.length > 0 ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="mx-1 hidden h-4 w-px bg-border/80 sm:inline-block"
+              />
+              {timeVibes.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   disabled={loading}
                   onClick={() => void runIntentForStack([item.prompt], item.prompt)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-control/80 px-2.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:border-cyan hover:text-cyan disabled:opacity-45"
+                  className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border/80 bg-control/85 px-3 font-mono text-[11px] tracking-wide uppercase text-text/80 transition-all hover:border-cyan/70 hover:text-cyan disabled:opacity-45"
                 >
-                  <Clock className="h-2.5 w-2.5 text-cyan" aria-hidden="true" />
+                  <Clock className="h-3 w-3 text-cyan" aria-hidden="true" />
                   {item.label}
                 </button>
-              ))
-            : null}
+              ))}
+            </>
+          ) : null}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {earlySkipsCount > 0 ? (
-            <span className="font-mono text-[11px] text-cyan uppercase">
-              ADAPTING TO {earlySkipsCount} SKIP{earlySkipsCount > 1 ? 'S' : ''}
+            <span className="rounded-full border border-cyan/35 bg-cyan/10 px-2.5 py-1 font-mono text-[10px] text-cyan uppercase">
+              Adapting · {earlySkipsCount} skip{earlySkipsCount > 1 ? 's' : ''}
             </span>
           ) : null}
 
@@ -332,7 +339,7 @@ export function AiCommandBar({
                   setTimeout(() => setCopiedShare(false), 1800);
                 });
               }}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-deck px-2.5 font-mono text-[11px] text-text transition-colors hover:border-cyan hover:text-cyan"
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border/80 bg-deck/90 px-3 font-mono text-[11px] text-text transition-colors hover:border-cyan hover:text-cyan"
             >
               {copiedShare ? (
                 <>
