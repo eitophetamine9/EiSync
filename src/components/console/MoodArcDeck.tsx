@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Ban,
@@ -70,18 +70,36 @@ export function MoodArcDeck({
   const [saving, setSaving] = useState(false);
   const [lastTapBpm, setLastTapBpm] = useState<number | null>(null);
   const tapTimestampsRef = useRef<number[]>([]);
+  const tapResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (tapResetTimerRef.current) {
+        clearTimeout(tapResetTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleTapTempo = () => {
     const now = Date.now();
     const recent = tapTimestampsRef.current.filter((ts) => now - ts <= 2500);
     const next = [...recent, now].slice(-8);
     tapTimestampsRef.current = next;
+    if (tapResetTimerRef.current) {
+      clearTimeout(tapResetTimerRef.current);
+    }
+    tapResetTimerRef.current = setTimeout(() => {
+      setLastTapBpm(null);
+      tapTimestampsRef.current = [];
+    }, 6000);
     const estimate = estimateBpmFromTimestamps(next);
     if (estimate) {
       setLastTapBpm(estimate.bpm);
+      const safeMin = Math.max(50, Math.min(180, estimate.bpmMin));
+      const safeMax = Math.max(safeMin, Math.min(200, estimate.bpmMax));
       onConfigChange({
         ...config,
-        bpmRange: { min: estimate.bpmMin, max: estimate.bpmMax },
+        bpmRange: { min: safeMin, max: safeMax },
       });
     }
   };
@@ -322,12 +340,13 @@ export function MoodArcDeck({
                 step={1}
                 value={config.bpmRange.min}
                 displayValue={`${config.bpmRange.min}`}
-                onChange={(min) =>
+                onChange={(min) => {
+                  const safeMin = Math.max(50, Math.min(180, Math.round(min)));
                   onConfigChange({
                     ...config,
-                    bpmRange: { min, max: Math.max(min, config.bpmRange.max) },
-                  })
-                }
+                    bpmRange: { min: safeMin, max: Math.max(safeMin, config.bpmRange.max) },
+                  });
+                }}
               />
               <RangeSlider
                 id="bpm-max"
@@ -337,12 +356,13 @@ export function MoodArcDeck({
                 step={1}
                 value={config.bpmRange.max}
                 displayValue={`${config.bpmRange.max}`}
-                onChange={(max) =>
+                onChange={(max) => {
+                  const safeMax = Math.max(60, Math.min(200, Math.round(max)));
                   onConfigChange({
                     ...config,
-                    bpmRange: { min: Math.min(config.bpmRange.min, max), max },
-                  })
-                }
+                    bpmRange: { min: Math.min(config.bpmRange.min, safeMax), max: safeMax },
+                  });
+                }}
               />
             </div>
 
