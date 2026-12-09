@@ -47,10 +47,10 @@ export function PlaybackOptionsPopover({
         aria-label="Playback speed and A-B loop options"
         title="Speed & A-B Loop"
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex h-11 cursor-pointer items-center gap-1 rounded-[2px] border bg-control px-2.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
+        className={`inline-flex h-11 cursor-pointer items-center gap-1 rounded-[6px] border bg-control/90 px-3 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
           active
             ? 'border-cyan text-cyan'
-            : 'border-border text-muted hover:border-cyan hover:text-text'
+            : 'border-border/80 text-muted hover:border-cyan hover:text-text'
         }`}
       >
         <Gauge className="h-3.5 w-3.5" aria-hidden="true" />

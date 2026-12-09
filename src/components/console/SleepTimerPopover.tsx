@@ -31,10 +31,10 @@ export function SleepTimerPopover({
         aria-expanded={open}
         title="Sleep Timer"
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-[2px] border bg-control px-2.5 font-mono text-[11px] transition-colors ${
+        className={`inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-[6px] border bg-control/90 px-3 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
           active
             ? 'border-cyan text-cyan'
-            : 'border-border text-muted hover:border-cyan hover:text-text'
+            : 'border-border/80 text-muted hover:border-cyan hover:text-text'
         }`}
       >
         <Moon className="h-4 w-4" aria-hidden="true" />

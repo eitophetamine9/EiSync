@@ -1735,7 +1735,7 @@ export function ConsoleShell({
         side="right"
         className="pointer-events-none fixed -right-16 top-28 z-0 hidden h-80 w-52 opacity-65 xl:block"
       />
-      <div className="relative z-10 mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 pt-3.5 pb-48 sm:gap-5 sm:px-6 sm:pt-5 sm:pb-40">
         <TopBar
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}
@@ -1928,7 +1928,7 @@ export function ConsoleShell({
         </main>
       </div>
 
-      <div className="sticky bottom-0 z-30 flex flex-col bg-deck/95 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col bg-deck/95 shadow-[0_-16px_48px_rgba(0,0,0,0.72)] backdrop-blur-xl">
         <nav
           aria-label="Mobile Console Tabs"
           className="grid grid-cols-2 border-t border-border bg-control lg:hidden"

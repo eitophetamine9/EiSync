@@ -24,7 +24,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
     <div
       aria-live="polite"
       aria-label="Deck notifications"
-      className="pointer-events-none fixed right-4 bottom-28 z-40 flex w-full max-w-xs flex-col gap-2 sm:right-6"
+      className="pointer-events-none fixed right-4 bottom-40 z-50 flex w-full max-w-xs flex-col gap-2 sm:right-6 sm:bottom-36"
     >
       {toasts.map((toast) => (
         <div
