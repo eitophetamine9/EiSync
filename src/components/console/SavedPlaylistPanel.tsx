@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   Bookmark,
@@ -39,9 +39,29 @@ export function SavedPlaylistPanel({
   onRemoveTrack,
   onLoadAllToDeck,
 }: SavedPlaylistPanelProps) {
-  const [copiedMode, setCopiedMode] = useState<'text' | 'csv' | null>(null);
+  const [copiedMode, setCopiedMode] = useState<'text' | 'csv' | 'share' | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashCopied = (mode: 'text' | 'csv' | 'share') => {
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    setCopiedMode(mode);
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedMode(null);
+      copyTimerRef.current = null;
+    }, 1800);
+  };
 
   const handleCreateSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -59,16 +79,14 @@ export function SavedPlaylistPanel({
       .map((item, idx) => `${idx + 1}. ${item.artist} - ${item.title}`)
       .join('\n');
     void navigator.clipboard?.writeText(text).then(() => {
-      setCopiedMode('text');
-      setTimeout(() => setCopiedMode(null), 1800);
+      flashCopied('text');
     });
   };
 
   const handleCopyCsv = () => {
     const csv = exportPlaylistToCsv(tracks);
     void navigator.clipboard?.writeText(csv).then(() => {
-      setCopiedMode('csv');
-      setTimeout(() => setCopiedMode(null), 1800);
+      flashCopied('csv');
     });
   };
 
