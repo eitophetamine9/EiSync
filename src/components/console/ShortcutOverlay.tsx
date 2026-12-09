@@ -9,11 +9,15 @@ interface ShortcutOverlayProps {
 }
 
 const DECK_SHORTCUTS = [
+  { key: 'Ctrl+K', label: 'Open fuzzy Command Palette for tracks, tones & actions' },
   { key: 'Space', label: 'Toggle Play / Pause across active deck' },
   { key: 'N', label: 'Skip to next track (under 20s logs early skip)' },
   { key: 'M', label: 'Mute or unmute master deck volume immediately' },
-  { key: 'J', label: 'Move selected queue track one slot lower' },
-  { key: 'K', label: 'Move selected queue track one slot higher' },
+  { key: 'L', label: 'Cycle Repeat mode (Off → Queue → Track)' },
+  { key: 'C', label: 'Drop a DJ Hot Cue at the current playback timestamp' },
+  { key: 'Z', label: 'Toggle distraction-free Zen Theater Mode' },
+  { key: 'F / X / U', label: 'Pin selected slot / Remove row / Undo last queue change' },
+  { key: 'J / K', label: 'Move selected queue track lower or higher' },
   { key: 'R', label: 'Shuffle and re-roll the unplayed queue' },
   { key: 'P', label: 'Keep or remove current track in your active Playlist' },
   { key: '/', label: 'Jump straight to AI Vibe Command Bar' },

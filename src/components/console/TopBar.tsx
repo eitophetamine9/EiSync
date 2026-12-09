@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { HelpCircle, LogIn, LogOut, Maximize2, Menu, Settings2, X } from 'lucide-react';
+import { Command, HelpCircle, LogIn, LogOut, Maximize2, Menu, Settings2, X } from 'lucide-react';
 import { Keycap } from '@/components/ui/Keycap';
 import { authClient } from '@/lib/auth/client';
 import type { ProviderConnectionStatus } from '@/types/player';
@@ -15,6 +15,7 @@ interface TopBarProps {
   onDisconnectSpotify: () => Promise<void>;
   onOpenTour: () => void;
   onOpenZenMode?: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export function TopBar({
@@ -23,6 +24,7 @@ export function TopBar({
   onDisconnectSpotify,
   onOpenTour,
   onOpenZenMode,
+  onOpenCommandPalette,
 }: TopBarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showAuthForm, setShowAuthForm] = useState(false);
@@ -149,6 +151,17 @@ export function TopBar({
         </div>
 
         <div className="hidden items-center gap-2 lg:flex">
+          {onOpenCommandPalette ? (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              title="Open Command Palette (Ctrl+K)"
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-2.5 py-1 font-mono text-[11px] text-muted transition-colors hover:border-cyan hover:text-text"
+            >
+              <Command className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
+              <span>Ctrl+K</span>
+            </button>
+          ) : null}
           {onOpenZenMode ? (
             <button
               type="button"
