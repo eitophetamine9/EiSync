@@ -15,7 +15,13 @@ import {
 import { RangeSlider } from '@/components/ui/RangeSlider';
 import { DJ_TONE_PROFILES, type DjToneProfile } from '@/lib/djToneProfiles';
 import { estimateBpmFromTimestamps } from '@/lib/tapBpmEstimator';
-import type { ArcMode, QueueConfig, VibePreset } from '@/types/queue';
+import {
+  DEFAULT_LISTENING_GUARDRAILS,
+  type ArcMode,
+  type ListeningGuardrails,
+  type QueueConfig,
+  type VibePreset,
+} from '@/types/queue';
 
 interface MoodArcDeckProps {
   config: QueueConfig;
@@ -80,6 +86,13 @@ export function MoodArcDeck({
     }
   };
 
+  const guardrails: ListeningGuardrails = config.guardrails ?? DEFAULT_LISTENING_GUARDRAILS;
+  const updateGuardrails = (patch: Partial<ListeningGuardrails>) => {
+    onConfigChange({
+      ...config,
+      guardrails: { ...guardrails, ...patch },
+    });
+  };
   const toggleMood = (mood: string) => {
     const exists = config.moodFilters.includes(mood);
     const nextMoods = exists
@@ -343,6 +356,67 @@ export function MoodArcDeck({
               displayValue={`${config.cooldownTracks} tracks`}
               onChange={(cooldownTracks) => onConfigChange({ ...config, cooldownTracks })}
             />
+
+            <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <span className="font-mono text-[10px] text-muted uppercase">
+                Listening Guardrails &amp; DJ Flow
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={guardrails.djFlowLock}
+                  onClick={() => updateGuardrails({ djFlowLock: !guardrails.djFlowLock })}
+                  className={`min-h-8 cursor-pointer rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                    guardrails.djFlowLock
+                      ? 'border-cyan bg-cyan/15 text-cyan font-semibold'
+                      : 'border-border bg-control text-muted hover:text-text'
+                  }`}
+                >
+                  DJ Flow Lock (±8 BPM)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={guardrails.excludeLive}
+                  onClick={() => updateGuardrails({ excludeLive: !guardrails.excludeLive })}
+                  className={`min-h-8 cursor-pointer rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                    guardrails.excludeLive
+                      ? 'border-accent bg-accent/15 text-accent font-semibold'
+                      : 'border-border bg-control text-muted hover:text-text'
+                  }`}
+                >
+                  Skip Live Versions
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={guardrails.excludeRemix}
+                  onClick={() => updateGuardrails({ excludeRemix: !guardrails.excludeRemix })}
+                  className={`min-h-8 cursor-pointer rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                    guardrails.excludeRemix
+                      ? 'border-accent bg-accent/15 text-accent font-semibold'
+                      : 'border-border bg-control text-muted hover:text-text'
+                  }`}
+                >
+                  Skip Remixes
+                </button>
+                <label className="flex items-center justify-between rounded-[2px] border border-border bg-control px-2 font-mono text-[10px] text-muted">
+                  <span>Max Len</span>
+                  <select
+                    aria-label="Maximum track duration"
+                    value={guardrails.maxDurationMin ?? ''}
+                    onChange={(event) => {
+                      const v = event.target.value;
+                      updateGuardrails({ maxDurationMin: v ? Number(v) : null });
+                    }}
+                    className="bg-transparent text-text focus:outline-none"
+                  >
+                    <option value="">Off</option>
+                    <option value="5">5m</option>
+                    <option value="8">8m</option>
+                    <option value="12">12m</option>
+                  </select>
+                </label>
+              </div>
+            </div>
           </div>
         ) : null}
       </div>
