@@ -22,6 +22,7 @@ export function CommandPalette({ open, actions, onClose }: CommandPaletteProps) 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const filtered = rankFuzzyItems(
     actions,
@@ -35,7 +36,18 @@ export function CommandPalette({ open, actions, onClose }: CommandPaletteProps) 
     if (!open) {
       return;
     }
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     inputRef.current?.focus();
+    return () => {
+      previousFocusRef.current?.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
