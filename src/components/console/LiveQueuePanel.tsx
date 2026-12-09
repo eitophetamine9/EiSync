@@ -13,9 +13,11 @@ import {
   ListMusic,
   Play,
   RotateCw,
+  Search,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  X,
 } from 'lucide-react';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SonicWaveVisualizer } from '@/components/ui/SonicWaveVisualizer';
@@ -66,6 +68,22 @@ export function LiveQueuePanel({
 }: LiveQueuePanelProps) {
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
   const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
+  const [queueFilter, setQueueFilter] = useState('');
+
+  const normalizedFilter = queueFilter.trim().toLowerCase();
+  const visibleQueueEntries = queue
+    .map((item, originalIndex) => ({ item, originalIndex }))
+    .filter(({ item }) => {
+      if (!normalizedFilter) {
+        return true;
+      }
+      return (
+        item.track.title.toLowerCase().includes(normalizedFilter) ||
+        item.track.artist.toLowerCase().includes(normalizedFilter) ||
+        item.track.source.toLowerCase().includes(normalizedFilter) ||
+        item.track.moodTags.some((tag) => tag.toLowerCase().includes(normalizedFilter))
+      );
+    });
   return (
     <section
       data-tour="explainable-queue"
@@ -278,13 +296,47 @@ export function LiveQueuePanel({
           </p>
         </div>
       ) : (
-        <ol
-          data-lenis-prevent
-          className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/50 lg:max-h-[42rem] lg:overflow-y-auto"
-        >
-          {queue.map((item, index) => {
-            const selected = index === selectedIndex;
-            const isNextUp = index === 0;
+        <div className="flex flex-col gap-2">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
+              aria-hidden="true"
+            />
+            <label htmlFor="live-queue-filter" className="sr-only">
+              Filter upcoming queue
+            </label>
+            <input
+              id="live-queue-filter"
+              type="text"
+              value={queueFilter}
+              onChange={(event) => setQueueFilter(event.target.value)}
+              placeholder="Filter Up Next by title, artist, mood, or source..."
+              className="min-h-9 w-full rounded-[2px] border border-border bg-control/80 pl-8 pr-8 font-mono text-xs text-text placeholder:text-muted focus:border-cyan focus:outline-none"
+            />
+            {queueFilter ? (
+              <button
+                type="button"
+                aria-label="Clear queue filter"
+                onClick={() => setQueueFilter('')}
+                className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[2px] text-muted hover:text-text"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          {visibleQueueEntries.length === 0 ? (
+            <div className="rounded-[2px] border border-dashed border-border p-6 text-center text-xs text-muted">
+              No queued tracks match &ldquo;{queueFilter}&rdquo;.
+            </div>
+          ) : (
+            <ol
+              data-lenis-prevent
+              className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/50 lg:max-h-[42rem] lg:overflow-y-auto"
+            >
+              {visibleQueueEntries.map(({ item, originalIndex: index }) => {
+                const selected = index === selectedIndex;
+                const isNextUp = index === 0;
 
             return (
               <li
@@ -509,7 +561,9 @@ export function LiveQueuePanel({
               </li>
             );
           })}
-        </ol>
+            </ol>
+          )}
+        </div>
       )}
     </section>
   );
