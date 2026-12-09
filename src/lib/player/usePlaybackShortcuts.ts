@@ -16,6 +16,7 @@ export interface PlaybackShortcutHandlers {
   onRemoveSelected?: () => void;
   onTogglePinSelected?: () => void;
   onCycleRepeat?: () => void;
+  onDropCue?: () => void;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -75,6 +76,9 @@ export function usePlaybackShortcuts(handlers: PlaybackShortcutHandlers): void {
       } else if (key === 'l' && handlers.onCycleRepeat) {
         event.preventDefault();
         handlers.onCycleRepeat();
+      } else if (key === 'c' && handlers.onDropCue) {
+        event.preventDefault();
+        handlers.onDropCue();
       } else if (event.key === '/' && handlers.onFocusCommandBar) {
         event.preventDefault();
         handlers.onFocusCommandBar();
