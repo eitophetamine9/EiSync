@@ -21,6 +21,7 @@ interface YTPlayerInstance {
   isMuted(): boolean;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   setVolume(volume: number): void;
+  setPlaybackRate?(suggestedRate: number): void;
   getVolume(): number;
   getCurrentTime(): number;
   getDuration(): number;
@@ -103,6 +104,7 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
   private stallTimer: ReturnType<typeof setTimeout> | null = null;
   private activeVideoId: string | null = null;
   private desiredVolumePercent = 85;
+  private desiredPlaybackRate = 1;
   private readonly getContainer: () => HTMLElement | null;
   private readonly callbacks: AdapterCallbacks;
 
@@ -136,6 +138,7 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
       player.unMute();
     }
     player.setVolume(this.desiredVolumePercent);
+    player.setPlaybackRate?.(this.desiredPlaybackRate);
     this.callbacks.onMuteStateChange?.(this.desiredVolumePercent > 0 && player.isMuted());
   }
 
@@ -318,6 +321,12 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
       }
       this.player.setVolume(percent);
     }
+  }
+
+  async setPlaybackRate(rate: number): Promise<void> {
+    const safe = Number.isFinite(rate) ? Math.min(2, Math.max(0.5, rate)) : 1;
+    this.desiredPlaybackRate = safe;
+    this.player?.setPlaybackRate?.(safe);
   }
 
   async rampVolume(targetNormalized: number, durationMs: number): Promise<void> {

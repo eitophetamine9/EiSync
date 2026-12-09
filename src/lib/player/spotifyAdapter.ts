@@ -262,6 +262,10 @@ export class SpotifyPlaybackAdapter implements PlaybackAdapter {
     await this.player?.setVolume(normalized);
   }
 
+  async setPlaybackRate(): Promise<void> {
+    return;
+  }
+
   async rampVolume(targetNormalized: number, durationMs: number): Promise<void> {
     const start = this.lastVolumeNormalized;
     this.lastVolumeNormalized = Math.min(1, Math.max(0, targetNormalized));

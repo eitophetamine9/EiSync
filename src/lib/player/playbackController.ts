@@ -1,7 +1,10 @@
 import type {
+  AbLoopState,
   PlaybackAdapter,
+  PlaybackRate,
   ProviderConnectionStatus,
   QueueUndoSnapshot,
+  RepeatMode,
   UnifiedPlayerState,
 } from '@/types/player';
 import type { QueuedTrack } from '@/types/queue';
@@ -26,11 +29,31 @@ export const INITIAL_PLAYER_STATE: UnifiedPlayerState = {
   },
   errorMessage: null,
   crossfadeSeconds: 0,
+  repeatMode: 'off',
+  playbackRate: 1,
+  abLoop: { startMs: null, endMs: null },
   canUndoQueue: false,
   lastUndoReason: null,
 };
 
 const MAX_UNDO_HISTORY = 10;
+const ALLOWED_PLAYBACK_RATES: readonly PlaybackRate[] = [0.75, 0.85, 1, 1.15, 1.25, 1.5];
+
+function clampPlaybackRate(rate: number): PlaybackRate {
+  if (!Number.isFinite(rate)) {
+    return 1;
+  }
+  let closest: PlaybackRate = 1;
+  let minDiff = Number.POSITIVE_INFINITY;
+  for (const candidate of ALLOWED_PLAYBACK_RATES) {
+    const diff = Math.abs(candidate - rate);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closest = candidate;
+    }
+  }
+  return closest;
+}
 
 export interface PlaybackControllerOptions {
   resolveYouTubeMatch?: (
@@ -325,13 +348,72 @@ export class PlaybackController {
     this.setState({ crossfadeSeconds: clamped });
   }
 
+  setRepeatMode(mode: RepeatMode): void {
+    this.setState({ repeatMode: mode });
+  }
+
+  cycleRepeatMode(): RepeatMode {
+    const current = this.state.repeatMode ?? 'off';
+    const next: RepeatMode =
+      current === 'off' ? 'queue' : current === 'queue' ? 'track' : 'off';
+    this.setState({ repeatMode: next });
+    return next;
+  }
+
+  async setPlaybackRate(rate: number): Promise<PlaybackRate> {
+    const safeRate = clampPlaybackRate(rate);
+    this.setState({ playbackRate: safeRate });
+    if (this.state.activeSource) {
+      await this.adapters.get(this.state.activeSource)?.setPlaybackRate?.(safeRate).catch(() => undefined);
+    }
+    return safeRate;
+  }
+
+  setLoopStart(ms: number): boolean {
+    if (!Number.isFinite(ms) || ms < 0) {
+      return false;
+    }
+    const startMs = Math.round(ms);
+    const currentEnd = this.state.abLoop?.endMs ?? null;
+    const nextLoop: AbLoopState = {
+      startMs,
+      endMs: currentEnd !== null && currentEnd > startMs + 500 ? currentEnd : null,
+    };
+    this.setState({ abLoop: nextLoop });
+    return true;
+  }
+
+  setLoopEnd(ms: number): boolean {
+    const startMs = this.state.abLoop?.startMs ?? null;
+    if (startMs === null || !Number.isFinite(ms)) {
+      return false;
+    }
+    const endMs = Math.round(ms);
+    if (endMs <= startMs + 500) {
+      return false;
+    }
+    this.setState({ abLoop: { startMs, endMs } });
+    return true;
+  }
+
+  clearLoop(): void {
+    this.setState({ abLoop: { startMs: null, endMs: null } });
+  }
+
   updateProgress(progressMs: number, durationMs?: number): void {
     const nextDuration =
       durationMs && durationMs > 0 ? durationMs : this.state.durationMs;
+    const safeProgress = Math.max(0, progressMs);
     this.setState({
-      progressMs: Math.max(0, progressMs),
+      progressMs: safeProgress,
       durationMs: nextDuration,
     });
+
+    const loop = this.state.abLoop;
+    if (loop && loop.startMs !== null && loop.endMs !== null && safeProgress >= loop.endMs) {
+      void this.seek(loop.startMs);
+      return;
+    }
 
     const crossfadeMs = (this.state.crossfadeSeconds ?? 0) * 1000;
     const activeTrack = this.state.currentTrack;
@@ -339,9 +421,10 @@ export class PlaybackController {
       crossfadeMs > 0 &&
       activeTrack &&
       nextDuration > 15_000 &&
-      progressMs >= nextDuration - crossfadeMs &&
+      safeProgress >= nextDuration - crossfadeMs &&
       this.crossfadeTriggeredForTrackId !== activeTrack.id &&
-      this.state.queue.length > 0
+      this.state.queue.length > 0 &&
+      this.state.repeatMode !== 'track'
     ) {
       this.crossfadeTriggeredForTrackId = activeTrack.id;
       void this.performCrossfadeAdvance(crossfadeMs);
@@ -421,6 +504,9 @@ export class PlaybackController {
   ): Promise<void> {
     this.pendingTrackEndAdvance = false;
     this.crossfadeTriggeredForTrackId = null;
+    if (this.state.currentTrack?.id !== track.id) {
+      this.setState({ abLoop: { startMs: null, endMs: null } });
+    }
 
     if (track.source === 'youtube' && this.unembeddableIds.has(track.sourceId)) {
       await this.handleEmbedBlocked(track.sourceId);
@@ -742,10 +828,43 @@ export class PlaybackController {
     }
   }
 
-  async next(): Promise<void> {
+  async next(options?: { fromTrackEnd?: boolean }): Promise<void> {
     this.pendingTrackEndAdvance = false;
+
+    if (options?.fromTrackEnd && this.state.repeatMode === 'track' && this.state.currentTrack) {
+      await this.seek(0);
+      if (this.state.activeSource) {
+        await this.adapters.get(this.state.activeSource)?.resume().catch(() => undefined);
+      }
+      this.setState({ isPlaying: true });
+      return;
+    }
+
     const [nextItem, ...restQueue] = this.state.queue;
     if (!nextItem) {
+      if (this.state.repeatMode === 'queue') {
+        const cyclePool: Track[] = [
+          ...this.state.history,
+          ...(this.state.currentTrack ? [this.state.currentTrack] : []),
+        ];
+        if (cyclePool.length > 0) {
+          const [first, ...rest] = cyclePool;
+          const rebuilt: QueuedTrack[] = rest.map((track) => ({
+            track,
+            score: 0.9,
+            targetEnergyAtSlot: track.energy ?? 0.5,
+            matchReasons: ['Repeat queue'],
+            matchSummary: 'Matched: Repeat queue',
+            scoreBreakdown: { mood: 90, energy: 90, bpm: 90, taste: 0 },
+          }));
+          this.setState({ queue: rebuilt, history: [] });
+          if (first) {
+            await this.playTrack(first, { pushCurrentToHistory: false });
+          }
+          return;
+        }
+      }
+
       if (this.state.activeSource) {
         await this.adapters.get(this.state.activeSource)?.pause().catch(() => undefined);
       }
