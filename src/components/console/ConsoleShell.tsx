@@ -261,9 +261,14 @@ export function ConsoleShell({
             return;
           }
           if (data.playlists && Object.keys(data.playlists).length > 0) {
+            const keys = Object.keys(data.playlists);
             setSavedPlaylists(data.playlists);
+            setActivePlaylistName((current) =>
+              data.playlists && data.playlists[current] ? current : (keys[0] ?? DEFAULT_PLAYLIST_NAME),
+            );
           } else if (Array.isArray(data.tracks) && data.tracks.length > 0) {
             setSavedPlaylists({ [DEFAULT_PLAYLIST_NAME]: data.tracks });
+            setActivePlaylistName(DEFAULT_PLAYLIST_NAME);
           }
         })
         .catch(() => undefined);
@@ -293,22 +298,18 @@ export function ConsoleShell({
 
   const handleToggleSaveTrack = useCallback(
     (track: Track) => {
-      let removed = false;
-      setSavedPlaylists((prev) => {
-        const currentList = prev[activePlaylistName] ?? [];
-        const exists = currentList.some((item) => item.id === track.id);
-        removed = exists;
-        const nextList = exists
-          ? currentList.filter((item) => item.id !== track.id)
-          : [track, ...currentList].slice(0, 200);
-        const nextMap = { ...prev, [activePlaylistName]: nextList };
-        try {
-          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(nextMap));
-        } catch {
-          void 0;
-        }
-        return nextMap;
-      });
+      const currentList = savedPlaylists[activePlaylistName] ?? [];
+      const removed = currentList.some((item) => item.id === track.id);
+      const nextList = removed
+        ? currentList.filter((item) => item.id !== track.id)
+        : [track, ...currentList].slice(0, 200);
+      const nextMap = { ...savedPlaylists, [activePlaylistName]: nextList };
+      setSavedPlaylists(nextMap);
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(nextMap));
+      } catch {
+        void 0;
+      }
 
       if (userEmail) {
         if (removed) {
@@ -328,7 +329,7 @@ export function ConsoleShell({
         }
       }
     },
-    [activePlaylistName, userEmail],
+    [activePlaylistName, savedPlaylists, userEmail],
   );
 
   const savedPlaylistIds = useMemo(
