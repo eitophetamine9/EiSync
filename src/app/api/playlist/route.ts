@@ -148,7 +148,12 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ persisted: false });
   }
 
-  const { searchParams } = new URL(request.url);
+  let searchParams: URLSearchParams;
+  try {
+    searchParams = new URL(request.url).searchParams;
+  } catch {
+    return NextResponse.json({ error: 'Malformed request URL.' }, { status: 400 });
+  }
   const trackId = sanitizeTrackField(searchParams.get('trackId') ?? '', 160);
   const playlistName = cleanPlaylistName(searchParams.get('playlistName'));
   const deleteAll = searchParams.get('all') === '1';
