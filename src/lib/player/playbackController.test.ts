@@ -246,4 +246,52 @@ describe('PlaybackController', () => {
     expect(controller.getState().isPlaying).toBe(false);
     expect(controller.getState().errorMessage).toContain('Sleep timer ended');
   });
+
+  it('supports removeQueueItem, playNext deduplication, addToQueue, and bounded undo stack', () => {
+    const controller = new PlaybackController();
+    const t1 = makeTrack('youtube', 'q1');
+    const t2 = makeTrack('youtube', 'q2');
+    const t3 = makeTrack('youtube', 'q3');
+    controller.setQueue([makeQueued(t1), makeQueued(t2)]);
+
+    expect(controller.removeQueueItem(-1)).toBeNull();
+    expect(controller.removeQueueItem(99)).toBeNull();
+    expect(controller.undoQueueChange()).toBe(false);
+
+    const removed = controller.removeQueueItem(0);
+    expect(removed?.track.id).toBe('youtube:q1');
+    expect(controller.getState().queue.map((i) => i.track.id)).toEqual(['youtube:q2']);
+    expect(controller.getState().canUndoQueue).toBe(true);
+
+    expect(controller.undoQueueChange()).toBe(true);
+    expect(controller.getState().queue.map((i) => i.track.id)).toEqual([
+      'youtube:q1',
+      'youtube:q2',
+    ]);
+
+    controller.playNext(t2);
+    expect(controller.getState().queue.map((i) => i.track.id)).toEqual([
+      'youtube:q2',
+      'youtube:q1',
+    ]);
+    expect(controller.getState().queue[0]?.pinned).toBe(true);
+
+    controller.addToQueue(t3);
+    controller.addToQueue(t3);
+    expect(controller.getState().queue.map((i) => i.track.id)).toEqual([
+      'youtube:q2',
+      'youtube:q1',
+      'youtube:q3',
+    ]);
+
+    for (let i = 0; i < 15; i += 1) {
+      controller.pushUndoSnapshot(`step ${i}`);
+    }
+    let popped = 0;
+    while (controller.undoQueueChange()) {
+      popped += 1;
+    }
+    expect(popped).toBe(10);
+    expect(controller.getState().canUndoQueue).toBe(false);
+  });
 });
