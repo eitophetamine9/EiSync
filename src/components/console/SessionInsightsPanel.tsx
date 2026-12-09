@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { BarChart3, Download, Upload } from 'lucide-react';
 import {
   parseSessionBackup,
@@ -43,7 +43,10 @@ export function SessionInsightsPanel({
 }: SessionInsightsPanelProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const stats = computeSessionStats(history, currentTrack, behaviorSignals, journalTimestampsMs);
+  const stats = useMemo(
+    () => computeSessionStats(history, currentTrack, behaviorSignals, journalTimestampsMs),
+    [behaviorSignals, currentTrack, history, journalTimestampsMs],
+  );
 
   const handleExport = () => {
     const json = serializeSessionBackup({ playlists, presets, blockedArtists });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import {
   Activity,
@@ -111,22 +111,27 @@ export function LiveQueuePanel({
   const [historyFilter, setHistoryFilter] = useState('');
   const [copiedSetlist, setCopiedSetlist] = useState(false);
 
-  const effectiveJournal: HistoryJournalEntry[] =
-    historyJournal.length > 0
-      ? historyJournal
-      : [...history].reverse().map((track) => ({ track, playedAtMs: 0 }));
+  const effectiveJournal: HistoryJournalEntry[] = useMemo(
+    () =>
+      historyJournal.length > 0
+        ? historyJournal
+        : [...history].reverse().map((track) => ({ track, playedAtMs: 0 })),
+    [history, historyJournal],
+  );
 
-  const filteredJournal = historyFilter.trim()
-    ? effectiveJournal.filter((entry) => {
-        const q = historyFilter.trim().toLowerCase();
-        return (
-          entry.track.title.toLowerCase().includes(q) ||
-          entry.track.artist.toLowerCase().includes(q)
-        );
-      })
-    : effectiveJournal;
+  const filteredJournal = useMemo(() => {
+    const q = historyFilter.trim().toLowerCase();
+    if (!q) {
+      return effectiveJournal;
+    }
+    return effectiveJournal.filter(
+      (entry) =>
+        entry.track.title.toLowerCase().includes(q) ||
+        entry.track.artist.toLowerCase().includes(q),
+    );
+  }, [effectiveJournal, historyFilter]);
 
-  const groupedHistory = groupHistoryByDay(filteredJournal);
+  const groupedHistory = useMemo(() => groupHistoryByDay(filteredJournal), [filteredJournal]);
 
   const handleCopySetlistMd = () => {
     const md = formatSetlistMarkdown(effectiveJournal);
@@ -147,24 +152,32 @@ export function LiveQueuePanel({
     URL.revokeObjectURL(url);
   };
 
-  const transitionByToId = new Map(
-    analyzeQueueTransitions(currentTrack, queue).map((metric) => [metric.toTrackId, metric]),
+  const transitionByToId = useMemo(
+    () =>
+      new Map(
+        analyzeQueueTransitions(currentTrack, queue).map((metric) => [metric.toTrackId, metric]),
+      ),
+    [currentTrack, queue],
   );
 
   const normalizedFilter = queueFilter.trim().toLowerCase();
-  const visibleQueueEntries = queue
-    .map((item, originalIndex) => ({ item, originalIndex }))
-    .filter(({ item }) => {
-      if (!normalizedFilter) {
-        return true;
-      }
-      return (
-        item.track.title.toLowerCase().includes(normalizedFilter) ||
-        item.track.artist.toLowerCase().includes(normalizedFilter) ||
-        item.track.source.toLowerCase().includes(normalizedFilter) ||
-        item.track.moodTags.some((tag) => tag.toLowerCase().includes(normalizedFilter))
-      );
-    });
+  const visibleQueueEntries = useMemo(
+    () =>
+      queue
+        .map((item, originalIndex) => ({ item, originalIndex }))
+        .filter(({ item }) => {
+          if (!normalizedFilter) {
+            return true;
+          }
+          return (
+            item.track.title.toLowerCase().includes(normalizedFilter) ||
+            item.track.artist.toLowerCase().includes(normalizedFilter) ||
+            item.track.source.toLowerCase().includes(normalizedFilter) ||
+            item.track.moodTags.some((tag) => tag.toLowerCase().includes(normalizedFilter))
+          );
+        }),
+    [normalizedFilter, queue],
+  );
   return (
     <section
       data-tour="explainable-queue"
