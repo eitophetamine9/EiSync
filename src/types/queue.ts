@@ -71,6 +71,11 @@ export interface ScoreBreakdown {
   taste: number;
 }
 
+export interface PinnedQueueSlot {
+  trackId: string;
+  index: number;
+}
+
 export interface QueuedTrack {
   track: Track;
   score: number;
@@ -78,6 +83,7 @@ export interface QueuedTrack {
   matchReasons: string[];
   matchSummary: string;
   scoreBreakdown: ScoreBreakdown;
+  pinned?: boolean;
 }
 
 export interface VibePreset {

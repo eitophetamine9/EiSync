@@ -11,6 +11,12 @@ export interface SleepTimerState {
   targetEndMs: number | null;
 }
 
+export interface QueueUndoSnapshot {
+  queue: QueuedTrack[];
+  reason: string;
+  timestampMs: number;
+}
+
 export interface UnifiedPlayerState {
   currentTrack: Track | null;
   isPlaying: boolean;
@@ -25,6 +31,8 @@ export interface UnifiedPlayerState {
   errorMessage: string | null;
   crossfadeSeconds?: number;
   radioAutoplay?: boolean;
+  canUndoQueue?: boolean;
+  lastUndoReason?: string | null;
 }
 
 export interface AdapterSyncSnapshot {
