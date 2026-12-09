@@ -1,6 +1,6 @@
 'use client';
 
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Bookmark, BookmarkCheck, Disc3, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react';
 import Image from 'next/image';
 import { SleepTimerPopover } from '@/components/console/SleepTimerPopover';
@@ -64,6 +64,8 @@ export function TransportBar({
     errorMessage,
   } = state;
   const maxDuration = Math.max(durationMs, currentTrack?.durationMs ?? 0, 1);
+  const [scrubbingMs, setScrubbingMs] = useState<number | null>(null);
+  const displayedProgressMs = scrubbingMs ?? Math.min(progressMs, maxDuration);
   const showSpotifyFallbackAction =
     Boolean(errorMessage) &&
     currentTrack?.source === 'spotify' &&
@@ -234,7 +236,7 @@ export function TransportBar({
 
         <div className="flex items-center gap-3">
           <span className="w-10 text-right font-mono text-[11px] tabular-nums text-muted">
-            {formatTime(progressMs)}
+            {formatTime(displayedProgressMs)}
           </span>
           <label htmlFor="transport-scrubber" className="sr-only">
             Playback position
@@ -245,8 +247,29 @@ export function TransportBar({
             min={0}
             max={maxDuration}
             step={500}
-            value={Math.min(progressMs, maxDuration)}
-            onChange={(event) => onSeek(Number(event.target.value))}
+            value={Math.min(displayedProgressMs, maxDuration)}
+            onPointerDown={() => setScrubbingMs(Math.min(progressMs, maxDuration))}
+            onChange={(event) => {
+              const nextMs = Number(event.target.value);
+              setScrubbingMs(nextMs);
+            }}
+            onPointerUp={(event) => {
+              const nextMs = Number((event.currentTarget as HTMLInputElement).value);
+              setScrubbingMs(null);
+              onSeek(nextMs);
+            }}
+            onKeyUp={(event) => {
+              const nextMs = Number((event.currentTarget as HTMLInputElement).value);
+              setScrubbingMs(null);
+              onSeek(nextMs);
+            }}
+            onBlur={() => {
+              if (scrubbingMs !== null) {
+                const target = scrubbingMs;
+                setScrubbingMs(null);
+                onSeek(target);
+              }
+            }}
             className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-control accent-accent"
           />
           <span className="w-10 font-mono text-[11px] tabular-nums text-muted">
