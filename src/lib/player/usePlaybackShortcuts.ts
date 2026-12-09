@@ -17,6 +17,7 @@ export interface PlaybackShortcutHandlers {
   onTogglePinSelected?: () => void;
   onCycleRepeat?: () => void;
   onDropCue?: () => void;
+  onToggleZenMode?: () => void;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -79,6 +80,9 @@ export function usePlaybackShortcuts(handlers: PlaybackShortcutHandlers): void {
       } else if (key === 'c' && handlers.onDropCue) {
         event.preventDefault();
         handlers.onDropCue();
+      } else if (key === 'z' && handlers.onToggleZenMode) {
+        event.preventDefault();
+        handlers.onToggleZenMode();
       } else if (event.key === '/' && handlers.onFocusCommandBar) {
         event.preventDefault();
         handlers.onFocusCommandBar();
