@@ -17,6 +17,7 @@ import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { applyDjToneProfile } from '@/lib/djToneProfiles';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
+import { useMediaSession } from '@/lib/player/useMediaSession';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { useSleepTimer } from '@/lib/player/useSleepTimer';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
@@ -520,7 +521,7 @@ export function ConsoleShell({
         if (notifyTrackEndedRef.current()) {
           return;
         }
-        void controller.next();
+        void controller.next({ fromTrackEnd: true });
       },
       onStatusChange: (status, message) =>
         controller.setProviderStatus('spotify', status, message),
@@ -538,7 +539,7 @@ export function ConsoleShell({
           if (notifyTrackEndedRef.current()) {
             return;
           }
-          void controller.next();
+          void controller.next({ fromTrackEnd: true });
         },
         onStatusChange: (status, message) =>
           controller.setProviderStatus('youtube', status, message),
@@ -1089,6 +1090,9 @@ export function ConsoleShell({
           handleTogglePinTrack(item.track.id, selectedQueueIndex);
         }
       },
+      onCycleRepeat: () => {
+        controllerRef.current?.cycleRepeatMode();
+      },
     }),
     [
       handleMoveQueueItem,
@@ -1103,6 +1107,31 @@ export function ConsoleShell({
   );
 
   usePlaybackShortcuts(shortcutHandlers);
+
+  const mediaSessionBinding = useMemo(
+    () => ({
+      currentTrack: playerState.currentTrack,
+      isPlaying: playerState.isPlaying,
+      progressMs: playerState.progressMs,
+      durationMs: playerState.durationMs,
+      playbackRate: playerState.playbackRate ?? 1,
+      onPlay: () => void controllerRef.current?.resumePlayback(),
+      onPause: () => void controllerRef.current?.pausePlayback(),
+      onNext: handleNextWithBehavior,
+      onPrevious: handlePreviousWithBehavior,
+      onSeekTo: (positionMs: number) => void controllerRef.current?.seek(positionMs),
+    }),
+    [
+      handleNextWithBehavior,
+      handlePreviousWithBehavior,
+      playerState.currentTrack,
+      playerState.durationMs,
+      playerState.isPlaying,
+      playerState.playbackRate,
+      playerState.progressMs,
+    ],
+  );
+  useMediaSession(mediaSessionBinding);
 
   const handleRestoreBackup = useCallback((payload: EiSyncBackupPayload) => {
     if (Object.keys(payload.playlists).length > 0) {
@@ -1385,6 +1414,11 @@ export function ConsoleShell({
           onStartSleepMinutes={handleStartSleepMinutes}
           onSetSleepEndOfTrack={handleSetSleepEndOfTrack}
           onCancelSleepTimer={handleCancelSleepTimer}
+          onCycleRepeatMode={() => controllerRef.current?.cycleRepeatMode()}
+          onPlaybackRateChange={(rate) => void controllerRef.current?.setPlaybackRate(rate)}
+          onSetLoopStart={(ms) => controllerRef.current?.setLoopStart(ms)}
+          onSetLoopEnd={(ms) => controllerRef.current?.setLoopEnd(ms)}
+          onClearLoop={() => controllerRef.current?.clearLoop()}
           onToggleSaveCurrent={() => {
             if (playerState.currentTrack) {
               handleToggleSaveTrack(playerState.currentTrack);
