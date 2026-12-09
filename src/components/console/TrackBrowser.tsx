@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FileText, Link2, ListEnd, ListStart, Play, Plus, Search, Tag } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import { searchClientProviders } from '@/lib/providers';
@@ -52,13 +52,15 @@ export function TrackBrowser({
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [pasteModeOpen, setPasteModeOpen] = useState(false);
   const [pastedTracklist, setPastedTracklist] = useState('');
+  const importLockRef = useRef(false);
 
   const handleImportTracklistText = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = pastedTracklist.trim();
-    if (!trimmed || importing) {
+    if (!trimmed || importing || importLockRef.current) {
       return;
     }
+    importLockRef.current = true;
     setImporting(true);
     setImportStatus(null);
     try {
@@ -84,6 +86,7 @@ export function TrackBrowser({
     } catch {
       setImportStatus('Network error while resolving pasted tracklist.');
     } finally {
+      importLockRef.current = false;
       setImporting(false);
     }
   };
@@ -141,9 +144,10 @@ export function TrackBrowser({
   const handleImportPlaylist = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = playlistUrl.trim();
-    if (!trimmed || importing) {
+    if (!trimmed || importing || importLockRef.current) {
       return;
     }
+    importLockRef.current = true;
     setImporting(true);
     setImportStatus(null);
     try {
@@ -170,6 +174,7 @@ export function TrackBrowser({
     } catch {
       setImportStatus('Network error while importing playlist.');
     } finally {
+      importLockRef.current = false;
       setImporting(false);
     }
   };
@@ -240,7 +245,12 @@ export function TrackBrowser({
             <textarea
               rows={3}
               value={pastedTracklist}
-              onChange={(event) => setPastedTracklist(event.target.value)}
+              onChange={(event) => {
+                setPastedTracklist(event.target.value);
+                if (importStatus) {
+                  setImportStatus(null);
+                }
+              }}
               placeholder={'Paste lines like:\nFrank Ocean - Ivy\nSZA - Kill Bill'}
               className="w-full rounded-[2px] border border-border bg-deck p-2 font-mono text-xs text-text placeholder:text-muted"
             />
@@ -260,7 +270,12 @@ export function TrackBrowser({
             id="playlist-import-url"
             type="url"
             value={playlistUrl}
-            onChange={(event) => setPlaylistUrl(event.target.value)}
+            onChange={(event) => {
+              setPlaylistUrl(event.target.value);
+              if (importStatus) {
+                setImportStatus(null);
+              }
+            }}
             placeholder="Paste YouTube or public Spotify playlist URL"
             className="min-h-10 min-w-0 flex-1 rounded-[2px] border border-border bg-deck px-2.5 text-xs text-text placeholder:text-muted"
           />
