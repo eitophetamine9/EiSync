@@ -384,4 +384,73 @@ describe('buildDynamicQueue', () => {
     });
     expect(queue).toEqual([]);
   });
+
+  it('enforces DJ Flow Lock tempo continuity and guardrail filtering including empty fallback', () => {
+    const current = makeTrack({
+      id: 'yt:now',
+      artist: 'Now Artist',
+      moodTags: ['Late-Night'],
+      bpm: 110,
+      energy: 0.5,
+    });
+    const smoothNext = makeTrack({
+      id: 'yt:smooth',
+      artist: 'Smooth Artist',
+      moodTags: ['Late-Night'],
+      bpm: 114,
+      energy: 0.5,
+    });
+    const jumpNext = makeTrack({
+      id: 'yt:jump',
+      artist: 'Jump Artist',
+      moodTags: ['Late-Night'],
+      bpm: 148,
+      energy: 0.5,
+    });
+    const liveTrack = makeTrack({
+      id: 'yt:live',
+      title: 'Concert Track (Live)',
+      artist: 'Live Artist',
+      moodTags: ['Late-Night'],
+      bpm: 110,
+    });
+    const nullBpmTrack = makeTrack({
+      id: 'yt:nullbpm',
+      artist: 'Mystery BPM',
+      moodTags: ['Late-Night'],
+      bpm: null,
+    });
+
+    const queue = buildDynamicQueue({
+      candidates: [jumpNext, liveTrack, nullBpmTrack, smoothNext],
+      currentTrack: current,
+      config: {
+        ...baseConfig,
+        bpmRange: { min: 90, max: 160 },
+        guardrails: {
+          maxDurationMin: 10,
+          excludeLive: true,
+          excludeRemix: false,
+          djFlowLock: true,
+        },
+      },
+    });
+
+    expect(queue.map((i) => i.track.id)).not.toContain('yt:live');
+    expect(queue[0]?.track.id).toBe('yt:smooth');
+
+    const allFiltered = buildDynamicQueue({
+      candidates: [liveTrack],
+      config: {
+        ...baseConfig,
+        guardrails: {
+          maxDurationMin: null,
+          excludeLive: true,
+          excludeRemix: false,
+          djFlowLock: false,
+        },
+      },
+    });
+    expect(allFiltered).toEqual([]);
+  });
 });
