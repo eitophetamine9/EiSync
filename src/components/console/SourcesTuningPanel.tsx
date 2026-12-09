@@ -30,6 +30,8 @@ interface SourcesTuningPanelProps {
   activeTab?: DeckSideTab;
   onTabChange?: (tab: DeckSideTab) => void;
   onPlayTrack: (track: Track) => void;
+  onPlayNext?: (track: Track) => void;
+  onAddToQueue?: (track: Track) => void;
   onAddTracksToPool: (tracks: Track[]) => void;
   onUpdateTrackMeta: (
     track: Track,
@@ -69,6 +71,8 @@ export function SourcesTuningPanel({
   activeTab: controlledTab,
   onTabChange,
   onPlayTrack,
+  onPlayNext,
+  onAddToQueue,
   onAddTracksToPool,
   onUpdateTrackMeta,
   onConfigChange,
@@ -182,6 +186,8 @@ export function SourcesTuningPanel({
           poolTracks={poolTracks}
           isAuthenticated={isAuthenticated}
           onPlayTrack={onPlayTrack}
+          onPlayNext={onPlayNext}
+          onAddToQueue={onAddToQueue}
           onAddTracksToPool={onAddTracksToPool}
           onUpdateTrackMeta={onUpdateTrackMeta}
         />

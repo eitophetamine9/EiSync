@@ -28,6 +28,7 @@ import type {
   BehaviorSignal,
   BehaviorSignalKind,
   IntentConfigResult,
+  PinnedQueueSlot,
   QueueConfig,
   VibePreset,
 } from '@/types/queue';
@@ -106,6 +107,7 @@ export function ConsoleShell({
   const [activePlaylistName, setActivePlaylistName] = useState<string>(DEFAULT_PLAYLIST_NAME);
   const [contextStack, setContextStack] = useState<string[]>([]);
   const [blockedArtists, setBlockedArtists] = useState<string[]>([]);
+  const [pinnedSlots, setPinnedSlots] = useState<PinnedQueueSlot[]>([]);
   const [radioAutoplay, setRadioAutoplay] = useState(true);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
@@ -571,6 +573,31 @@ export function ConsoleShell({
     };
   }, [initialSpotifyConnected, recordBehaviorSignal]);
 
+  const pinnedTrackIds = useMemo(
+    () => new Set(pinnedSlots.map((slot) => slot.trackId)),
+    [pinnedSlots],
+  );
+
+  const handleTogglePinTrack = useCallback((trackId: string, index: number) => {
+    setPinnedSlots((prev) => {
+      if (prev.some((slot) => slot.trackId === trackId)) {
+        return prev.filter((slot) => slot.trackId !== trackId);
+      }
+      return [...prev, { trackId, index }];
+    });
+  }, []);
+
+  const handleRemoveQueueItem = useCallback((index: number) => {
+    const removed = controllerRef.current?.removeQueueItem(index);
+    if (removed) {
+      setPinnedSlots((prev) => prev.filter((slot) => slot.trackId !== removed.track.id));
+    }
+  }, []);
+
+  const handleUndoQueueChange = useCallback(() => {
+    controllerRef.current?.undoQueueChange();
+  }, []);
+
   const rebuildQueue = useCallback(
     (
       nextConfig: QueueConfig,
@@ -578,6 +605,7 @@ export function ConsoleShell({
       signals: BehaviorSignal[],
       blockedIds: ReadonlySet<string>,
       blockedArtistNames: ReadonlySet<string>,
+      pins: PinnedQueueSlot[],
     ) => {
       const controller = controllerRef.current;
       const current = controller?.getState().currentTrack ?? null;
@@ -590,6 +618,7 @@ export function ConsoleShell({
         behaviorSignals: signals,
         excludedVideoIds: blockedIds,
         blockedArtists: blockedArtistNames,
+        pinnedSlots: pins,
       });
       controller?.setQueue(built);
       setSelectedQueueIndex((prev) =>
@@ -600,8 +629,23 @@ export function ConsoleShell({
   );
 
   useEffect(() => {
-    rebuildQueue(config, poolTracks, behaviorSignals, unembeddableIds, blockedArtistsSet);
-  }, [config, poolTracks, behaviorSignals, unembeddableIds, blockedArtistsSet, rebuildQueue]);
+    rebuildQueue(
+      config,
+      poolTracks,
+      behaviorSignals,
+      unembeddableIds,
+      blockedArtistsSet,
+      pinnedSlots,
+    );
+  }, [
+    config,
+    poolTracks,
+    behaviorSignals,
+    unembeddableIds,
+    blockedArtistsSet,
+    pinnedSlots,
+    rebuildQueue,
+  ]);
 
   useEffect(() => {
     if (!radioAutoplay || playerState.queue.length >= 4 || poolTracks.length === 0) {
@@ -767,7 +811,14 @@ export function ConsoleShell({
       }
     }
 
-    rebuildQueue(nextConfig, nextPool, behaviorSignals, unembeddableIds, blockedArtistsSet);
+    rebuildQueue(
+      nextConfig,
+      nextPool,
+      behaviorSignals,
+      unembeddableIds,
+      blockedArtistsSet,
+      pinnedSlots,
+    );
     const nextTopTrack = controllerRef.current?.getState().queue[0]?.track;
     if (nextTopTrack) {
       void controllerRef.current?.playTrack(nextTopTrack);
@@ -975,14 +1026,15 @@ export function ConsoleShell({
       behaviorSignals,
       excludedVideoIds: unembeddableIds,
       blockedArtists: blockedArtistsSet,
+      pinnedSlots,
     });
     const nextQueue =
-      built.length > 1 && built[0]?.track.id === previousFirstId
+      built.length > 1 && built[0]?.track.id === previousFirstId && !built[0]?.pinned
         ? [...built.slice(1), built[0]!]
         : built;
-    controller?.setQueue(nextQueue);
+    controller?.setQueue(nextQueue, { recordUndoReason: 'Re-rolled queue' });
     setSelectedQueueIndex(0);
-  }, [behaviorSignals, blockedArtistsSet, config, poolTracks, unembeddableIds]);
+  }, [behaviorSignals, blockedArtistsSet, config, pinnedSlots, poolTracks, unembeddableIds]);
 
   const shortcutHandlers = useMemo(
     () => ({
@@ -1027,12 +1079,25 @@ export function ConsoleShell({
           void controller.setVolume(lastNonZeroVolumeRef.current || 0.8);
         }
       },
+      onUndoQueue: handleUndoQueueChange,
+      onRemoveSelected: () => {
+        handleRemoveQueueItem(selectedQueueIndex);
+      },
+      onTogglePinSelected: () => {
+        const item = controllerRef.current?.getState().queue[selectedQueueIndex];
+        if (item) {
+          handleTogglePinTrack(item.track.id, selectedQueueIndex);
+        }
+      },
     }),
     [
       handleMoveQueueItem,
       handleNextWithBehavior,
+      handleRemoveQueueItem,
       handleRerollQueue,
+      handleTogglePinTrack,
       handleToggleSaveTrack,
+      handleUndoQueueChange,
       selectedQueueIndex,
     ],
   );
@@ -1197,13 +1262,20 @@ export function ConsoleShell({
               likedTrackIds={likedTrackIds}
               dislikedTrackIds={dislikedTrackIds}
               savedPlaylistIds={savedPlaylistIds}
+              pinnedTrackIds={pinnedTrackIds}
+              canUndoQueue={playerState.canUndoQueue ?? false}
+              lastUndoReason={playerState.lastUndoReason ?? null}
               onSelectIndex={setSelectedQueueIndex}
               onPlayQueueIndex={handlePlayQueueIndex}
               onMoveItem={handleMoveQueueItem}
               onRerollQueue={handleRerollQueue}
+              onTogglePinTrack={handleTogglePinTrack}
+              onRemoveQueueItem={handleRemoveQueueItem}
+              onUndoQueueChange={handleUndoQueueChange}
               onSignalTrack={recordBehaviorSignal}
               onToggleSaveTrack={handleToggleSaveTrack}
               onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
+              onPlayNextHistory={(track) => controllerRef.current?.playNext(track)}
               onMoreLikeThis={(track) => void handleMoreLikeThis(track)}
               onBlockArtist={handleBlockArtist}
             />
@@ -1233,6 +1305,8 @@ export function ConsoleShell({
               onUnblockArtist={handleUnblockArtist}
               onRestoreBackup={handleRestoreBackup}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
+              onPlayNext={(track) => controllerRef.current?.playNext(track)}
+              onAddToQueue={(track) => controllerRef.current?.addToQueue(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
               onConfigChange={handleConfigChange}

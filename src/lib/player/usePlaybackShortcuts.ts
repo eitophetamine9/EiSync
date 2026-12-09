@@ -12,6 +12,9 @@ export interface PlaybackShortcutHandlers {
   onToggleShortcuts?: () => void;
   onToggleSavePlaylist?: () => void;
   onToggleMute?: () => void;
+  onUndoQueue?: () => void;
+  onRemoveSelected?: () => void;
+  onTogglePinSelected?: () => void;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -59,6 +62,15 @@ export function usePlaybackShortcuts(handlers: PlaybackShortcutHandlers): void {
       } else if (key === 'm' && handlers.onToggleMute) {
         event.preventDefault();
         handlers.onToggleMute();
+      } else if (key === 'u' && handlers.onUndoQueue) {
+        event.preventDefault();
+        handlers.onUndoQueue();
+      } else if (key === 'x' && handlers.onRemoveSelected) {
+        event.preventDefault();
+        handlers.onRemoveSelected();
+      } else if (key === 'f' && handlers.onTogglePinSelected) {
+        event.preventDefault();
+        handlers.onTogglePinSelected();
       } else if (event.key === '/' && handlers.onFocusCommandBar) {
         event.preventDefault();
         handlers.onFocusCommandBar();
