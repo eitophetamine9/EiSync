@@ -9,6 +9,7 @@ import type { DeckSideTab } from '@/components/console/SessionStatusStrip';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
 import type { DjToneProfile } from '@/lib/djToneProfiles';
 import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
+import type { StudioThemePrefs } from '@/lib/studioTheme';
 import type { BehaviorSignal, QueueConfig, VibePreset } from '@/types/queue';
 import type { Track, TrackCuePoint } from '@/types/track';
 
@@ -60,6 +61,8 @@ interface SourcesTuningPanelProps {
   onShareMixtape?: (title: string, tracks: Track[]) => Promise<string | null>;
   blockedArtists?: string[];
   onUnblockArtist?: (artist: string) => void;
+  themePrefs?: StudioThemePrefs;
+  onThemePrefsChange?: (next: StudioThemePrefs) => void;
   onRestoreBackup?: (payload: EiSyncBackupPayload) => void;
 }
 
@@ -106,6 +109,8 @@ export function SourcesTuningPanel({
   onShareMixtape,
   blockedArtists,
   onUnblockArtist,
+  themePrefs,
+  onThemePrefsChange,
   onRestoreBackup,
 }: SourcesTuningPanelProps) {
   const [internalTab, setInternalTab] = useState<DeckSideTab>('sources');
@@ -259,6 +264,8 @@ export function SourcesTuningPanel({
           playlists={savedPlaylistsMap}
           presets={presets}
           blockedArtists={blockedArtists ?? []}
+          themePrefs={themePrefs}
+          onThemePrefsChange={onThemePrefsChange}
           onRestoreBackup={(payload) => onRestoreBackup?.(payload)}
         />
       )}

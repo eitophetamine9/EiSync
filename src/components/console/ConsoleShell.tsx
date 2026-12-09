@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
+import { CommandPalette, type CommandPaletteAction } from '@/components/console/CommandPalette';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
 import {
   SessionStatusStrip,
@@ -14,9 +15,10 @@ import { TopBar } from '@/components/console/TopBar';
 import { TransportBar } from '@/components/console/TransportBar';
 import { ZenModeOverlay } from '@/components/console/ZenModeOverlay';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
+import { ToastStack, type ToastNotification } from '@/components/ui/ToastStack';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { parseStoredCuesMap, upsertTrackCue } from '@/lib/cueStore';
-import { applyDjToneProfile } from '@/lib/djToneProfiles';
+import { applyDjToneProfile, DJ_TONE_PROFILES } from '@/lib/djToneProfiles';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { useMediaSession } from '@/lib/player/useMediaSession';
@@ -30,6 +32,11 @@ import {
 } from '@/lib/playlistUtils';
 import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
 import type { HistoryJournalEntry } from '@/lib/setlistExport';
+import {
+  DEFAULT_STUDIO_THEME,
+  parseStudioThemePrefs,
+  type StudioThemePrefs,
+} from '@/lib/studioTheme';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
 import {
@@ -53,6 +60,7 @@ const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
 const GUARDRAILS_STORAGE_KEY = 'eisync_listening_guardrails';
 const HISTORY_JOURNAL_STORAGE_KEY = 'eisync_history_journal_v1';
 const TRACK_CUES_STORAGE_KEY = 'eisync_track_cues_v1';
+const STUDIO_THEME_STORAGE_KEY = 'eisync_studio_theme_v1';
 const MIXTAPE_CLONE_STORAGE_KEY = 'eisync_pending_mixtape_clone';
 const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
@@ -100,6 +108,9 @@ export function ConsoleShell({
   const [tourOpenOverride, setTourOpenOverride] = useState<boolean | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [zenModeOpen, setZenModeOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastNotification[]>([]);
+  const [themePrefs, setThemePrefs] = useState<StudioThemePrefs>(DEFAULT_STUDIO_THEME);
   const tourOpen = tourOpenOverride ?? !tourDismissed;
   const [tourStepIndex, setTourStepIndex] = useState(0);
   const [presets, setPresets] = useState<VibePreset[]>(mergedPresets);
@@ -147,6 +158,41 @@ export function ConsoleShell({
   const prefetchInFlightRef = useRef(false);
   const lastPrefetchAtRef = useRef(0);
   const lastNonZeroVolumeRef = useRef(0.8);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (message: string, options?: Omit<ToastNotification, 'id' | 'message'>) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-2), { id, message, ...options }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, 3200);
+    },
+    [],
+  );
+
+  const handleThemePrefsChange = useCallback((next: StudioThemePrefs) => {
+    setThemePrefs(next);
+    try {
+      window.localStorage.setItem(STUDIO_THEME_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      void 0;
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePaletteShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handlePaletteShortcut);
+    return () => window.removeEventListener('keydown', handlePaletteShortcut);
+  }, []);
 
   const recordBehaviorSignal = useCallback(
     (track: Track, kind: BehaviorSignalKind) => {
@@ -542,6 +588,10 @@ export function ConsoleShell({
             }
           }
         }
+        const parsedTheme = parseStudioThemePrefs(
+          window.localStorage.getItem(STUDIO_THEME_STORAGE_KEY),
+        );
+        setThemePrefs(parsedTheme);
         const rawCues = window.localStorage.getItem(TRACK_CUES_STORAGE_KEY);
         const parsedCues = parseStoredCuesMap(rawCues);
         if (Object.keys(parsedCues).length > 0) {
@@ -694,6 +744,7 @@ export function ConsoleShell({
         void 0;
       }
       const created = updated.find((cue) => Math.abs(cue.positionMs - positionMs) < 1000);
+      pushToast(`Dropped cue "${label}"`, { tone: 'cyan' });
       if (userEmail && created) {
         void fetch('/api/tracks/cues', {
           method: 'POST',
@@ -702,7 +753,7 @@ export function ConsoleShell({
         }).catch(() => undefined);
       }
     },
-    [cuesByTrack, userEmail],
+    [cuesByTrack, pushToast, userEmail],
   );
 
   const handleDeleteCue = useCallback(
@@ -724,8 +775,9 @@ export function ConsoleShell({
         const qs = new URLSearchParams({ id: cueId });
         void fetch(`/api/tracks/cues?${qs.toString()}`, { method: 'DELETE' }).catch(() => undefined);
       }
+      pushToast('Removed cue point', { tone: 'accent' });
     },
-    [cuesByTrack, userEmail],
+    [cuesByTrack, pushToast, userEmail],
   );
 
   const blockedArtistsSet = useMemo(
@@ -910,16 +962,28 @@ export function ConsoleShell({
     });
   }, []);
 
-  const handleRemoveQueueItem = useCallback((index: number) => {
-    const removed = controllerRef.current?.removeQueueItem(index);
-    if (removed) {
-      setPinnedSlots((prev) => prev.filter((slot) => slot.trackId !== removed.track.id));
-    }
-  }, []);
+  const handleRemoveQueueItem = useCallback(
+    (index: number) => {
+      const removed = controllerRef.current?.removeQueueItem(index);
+      if (removed) {
+        setPinnedSlots((prev) => prev.filter((slot) => slot.trackId !== removed.track.id));
+        pushToast(`Removed "${removed.track.title}"`, {
+          tone: 'accent',
+          actionLabel: 'Undo',
+          onAction: () => {
+            controllerRef.current?.undoQueueChange();
+          },
+        });
+      }
+    },
+    [pushToast],
+  );
 
   const handleUndoQueueChange = useCallback(() => {
-    controllerRef.current?.undoQueueChange();
-  }, []);
+    if (controllerRef.current?.undoQueueChange()) {
+      pushToast('Restored previous queue snapshot', { tone: 'cyan' });
+    }
+  }, [pushToast]);
 
   const rebuildQueue = useCallback(
     (
@@ -1551,8 +1615,113 @@ export function ConsoleShell({
 
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
+  const commandActions = useMemo<CommandPaletteAction[]>(() => {
+    const base: CommandPaletteAction[] = [
+      {
+        id: 'cmd-play-pause',
+        group: 'Action',
+        label: playerState.isPlaying ? 'Pause Playback' : 'Resume Playback',
+        hint: 'Space',
+        run: () => void controllerRef.current?.togglePlayPause(),
+      },
+      {
+        id: 'cmd-reroll',
+        group: 'Action',
+        label: 'Re-roll Queue',
+        hint: 'R',
+        run: handleRerollQueue,
+      },
+      {
+        id: 'cmd-zen',
+        group: 'Action',
+        label: zenModeOpen ? 'Exit Zen Mode' : 'Open Zen Theater Mode',
+        hint: 'Z',
+        run: () => setZenModeOpen((prev) => !prev),
+      },
+      {
+        id: 'cmd-radio',
+        group: 'Action',
+        label: radioAutoplay ? 'Disable Radio Autoplay' : 'Enable Radio Autoplay',
+        run: () => {
+          const next = !radioAutoplay;
+          setRadioAutoplay(next);
+          controllerRef.current?.setRadioAutoplay(next);
+          pushToast(`Radio Autoplay ${next ? 'ON' : 'OFF'}`);
+        },
+      },
+      {
+        id: 'cmd-sleep-30',
+        group: 'Action',
+        label: 'Start 30m Sleep Timer',
+        run: () => {
+          handleStartSleepMinutes(30);
+          pushToast('Sleep Timer set for 30 minutes');
+        },
+      },
+      {
+        id: 'cmd-insights',
+        group: 'Action',
+        label: 'Open Session Insights & Backup',
+        run: () => {
+          setActiveSideTab('insights');
+          setMobileTab('sources');
+        },
+      },
+    ];
+
+    const toneActions: CommandPaletteAction[] = DJ_TONE_PROFILES.map((profile) => ({
+      id: `tone-${profile.id}`,
+      group: 'Tone',
+      label: `Apply ${profile.label}`,
+      hint: profile.subtitle,
+      run: () => {
+        setActivePresetId(null);
+        setLastIntentReasoning(`DJ Tone: ${profile.label} (${profile.subtitle})`);
+        setConfig((prev) => applyDjToneProfile(prev, profile));
+        controllerRef.current?.setCrossfadeSeconds(profile.crossfadeSeconds);
+        pushToast(`Switched DJ Tone to ${profile.label}`);
+      },
+    }));
+
+    const playlistActions: CommandPaletteAction[] = playlistNames.map((name) => ({
+      id: `pl-${name}`,
+      group: 'Playlist',
+      label: `Switch to "${name}"`,
+      hint: `${savedPlaylists[name]?.length ?? 0} tracks`,
+      run: () => {
+        setActivePlaylistName(name);
+        setActiveSideTab('playlist');
+        setMobileTab('sources');
+      },
+    }));
+
+    const trackActions: CommandPaletteAction[] = poolTracks.slice(0, 24).map((track) => ({
+      id: `trk-${track.id}`,
+      group: 'Track',
+      label: `${track.title} — ${track.artist}`,
+      hint: track.bpm ? `${Math.round(track.bpm)} BPM` : undefined,
+      run: () => void controllerRef.current?.playTrack(track),
+    }));
+
+    return [...base, ...toneActions, ...playlistActions, ...trackActions];
+  }, [
+    handleRerollQueue,
+    handleStartSleepMinutes,
+    playerState.isPlaying,
+    playlistNames,
+    poolTracks,
+    pushToast,
+    radioAutoplay,
+    savedPlaylists,
+    zenModeOpen,
+  ]);
+
   return (
-    <div className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text">
+    <div
+      data-studio-accent={themePrefs.accent}
+      data-deck-density={themePrefs.density}
+      className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text"
+    >
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {playerState.currentTrack
           ? `${playerState.isPlaying ? 'Now playing' : 'Paused'}: ${playerState.currentTrack.title} by ${playerState.currentTrack.artist}`
@@ -1576,6 +1745,7 @@ export function ConsoleShell({
             setTourOpenOverride(true);
           }}
           onOpenZenMode={() => setZenModeOpen(true)}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
 
         <SpotlightTour
@@ -1586,6 +1756,14 @@ export function ConsoleShell({
         />
 
         <ShortcutOverlay open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+        <CommandPalette
+          open={commandPaletteOpen}
+          actions={commandActions}
+          onClose={() => setCommandPaletteOpen(false)}
+        />
+
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
         <ZenModeOverlay
           open={zenModeOpen}
@@ -1715,6 +1893,8 @@ export function ConsoleShell({
               onShareMixtape={handleShareMixtape}
               blockedArtists={blockedArtists}
               onUnblockArtist={handleUnblockArtist}
+              themePrefs={themePrefs}
+              onThemePrefsChange={handleThemePrefsChange}
               onRestoreBackup={handleRestoreBackup}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
               onPlayNext={(track) => controllerRef.current?.playNext(track)}
