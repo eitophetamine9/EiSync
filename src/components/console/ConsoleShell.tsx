@@ -22,6 +22,10 @@ import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { useSleepTimer } from '@/lib/player/useSleepTimer';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
+import {
+  generateUniquePlaylistName,
+  mergePlaylistsDeduplicated,
+} from '@/lib/playlistUtils';
 import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
@@ -41,6 +45,7 @@ const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
 const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
 const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
+const MIXTAPE_CLONE_STORAGE_KEY = 'eisync_pending_mixtape_clone';
 const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
 
@@ -294,6 +299,149 @@ export function ConsoleShell({
       return next;
     });
     setActivePlaylistName(cleaned);
+  }, []);
+
+  const handleRenamePlaylist = useCallback(
+    (fromName: string, toName: string) => {
+      const cleaned = toName.trim().slice(0, 60);
+      if (!cleaned || cleaned === fromName) {
+        return;
+      }
+      setSavedPlaylists((prev) => {
+        const sourceTracks = prev[fromName] ?? [];
+        const existingTarget = prev[cleaned] ?? [];
+        const merged = mergePlaylistsDeduplicated(existingTarget, sourceTracks);
+        const next: Record<string, Track[]> = {};
+        for (const [key, list] of Object.entries(prev)) {
+          if (key !== fromName) {
+            next[key] = list;
+          }
+        }
+        next[cleaned] = merged;
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      setActivePlaylistName(cleaned);
+      if (userEmail) {
+        void fetch('/api/playlist', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fromName, toName: cleaned }),
+        }).catch(() => undefined);
+      }
+    },
+    [userEmail],
+  );
+
+  const handleDeletePlaylist = useCallback(
+    (name: string) => {
+      const keys = Object.keys(savedPlaylists);
+      if (keys.length <= 1) {
+        return;
+      }
+      const next: Record<string, Track[]> = {};
+      for (const [key, list] of Object.entries(savedPlaylists)) {
+        if (key !== name) {
+          next[key] = list;
+        }
+      }
+      const fallback = Object.keys(next)[0] ?? DEFAULT_PLAYLIST_NAME;
+      setSavedPlaylists(next);
+      setActivePlaylistName(fallback);
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
+      }
+      if (userEmail) {
+        const qs = new URLSearchParams({ playlistName: name, all: '1' });
+        void fetch(`/api/playlist?${qs.toString()}`, { method: 'DELETE' }).catch(() => undefined);
+      }
+    },
+    [savedPlaylists, userEmail],
+  );
+
+  const handleDuplicatePlaylist = useCallback(
+    (name: string) => {
+      const sourceTracks = savedPlaylists[name] ?? [];
+      const copyName = generateUniquePlaylistName(`${name} Copy`, Object.keys(savedPlaylists));
+      const next = { ...savedPlaylists, [copyName]: [...sourceTracks] };
+      setSavedPlaylists(next);
+      setActivePlaylistName(copyName);
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
+      }
+    },
+    [savedPlaylists],
+  );
+
+  const handleShareMixtape = useCallback(
+    async (title: string, tracks: Track[]): Promise<string | null> => {
+      if (tracks.length === 0) {
+        return null;
+      }
+      try {
+        const res = await fetch('/api/mixtapes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, tracks }),
+        });
+        if (!res.ok) {
+          return null;
+        }
+        const data = (await res.json()) as { url?: string };
+        return data.url ? `${window.location.origin}${data.url}` : null;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('cloneMixtape') !== '1') {
+      return;
+    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) {
+        return;
+      }
+      try {
+        const raw = window.localStorage.getItem(MIXTAPE_CLONE_STORAGE_KEY);
+        window.localStorage.removeItem(MIXTAPE_CLONE_STORAGE_KEY);
+        if (!raw) {
+          return;
+        }
+        const parsed = JSON.parse(raw) as { title?: string; tracks?: Track[] };
+        if (!Array.isArray(parsed.tracks) || parsed.tracks.length === 0) {
+          return;
+        }
+        const tracksToImport = parsed.tracks;
+        const targetName = (parsed.title?.trim() || 'Cloned Mixtape').slice(0, 60);
+        setSavedPlaylists((prev) => {
+          const uniqueName = generateUniquePlaylistName(targetName, Object.keys(prev));
+          const next = { ...prev, [uniqueName]: tracksToImport };
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        setActivePlaylistName(targetName);
+        setPoolTracks((prev) => mergePlaylistsDeduplicated(tracksToImport, prev));
+        setActiveSideTab('playlist');
+      } catch {
+        return;
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleToggleSaveTrack = useCallback(
@@ -1331,6 +1479,10 @@ export function ConsoleShell({
               onTabChange={setActiveSideTab}
               onSelectPlaylist={setActivePlaylistName}
               onCreatePlaylist={handleCreatePlaylist}
+              onRenamePlaylist={handleRenamePlaylist}
+              onDeletePlaylist={handleDeletePlaylist}
+              onDuplicatePlaylist={handleDuplicatePlaylist}
+              onShareMixtape={handleShareMixtape}
               blockedArtists={blockedArtists}
               onUnblockArtist={handleUnblockArtist}
               onRestoreBackup={handleRestoreBackup}

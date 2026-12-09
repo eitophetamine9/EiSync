@@ -48,6 +48,10 @@ interface SourcesTuningPanelProps {
   onLoadSavedPlaylist: () => void;
   onSelectPlaylist?: (name: string) => void;
   onCreatePlaylist?: (name: string) => void;
+  onRenamePlaylist?: (fromName: string, toName: string) => void;
+  onDeletePlaylist?: (name: string) => void;
+  onDuplicatePlaylist?: (name: string) => void;
+  onShareMixtape?: (title: string, tracks: Track[]) => Promise<string | null>;
   blockedArtists?: string[];
   onUnblockArtist?: (artist: string) => void;
   onRestoreBackup?: (payload: EiSyncBackupPayload) => void;
@@ -84,6 +88,10 @@ export function SourcesTuningPanel({
   onLoadSavedPlaylist,
   onSelectPlaylist,
   onCreatePlaylist,
+  onRenamePlaylist,
+  onDeletePlaylist,
+  onDuplicatePlaylist,
+  onShareMixtape,
   blockedArtists,
   onUnblockArtist,
   onRestoreBackup,
@@ -213,6 +221,10 @@ export function SourcesTuningPanel({
           activePlaylistName={activePlaylistName}
           onSelectPlaylist={onSelectPlaylist}
           onCreatePlaylist={onCreatePlaylist}
+          onRenamePlaylist={onRenamePlaylist}
+          onDeletePlaylist={onDeletePlaylist}
+          onDuplicatePlaylist={onDuplicatePlaylist}
+          onShareMixtape={onShareMixtape}
           onPlayTrack={onPlayTrack}
           onRemoveTrack={onToggleSaveTrack}
           onLoadAllToDeck={onLoadSavedPlaylist}
