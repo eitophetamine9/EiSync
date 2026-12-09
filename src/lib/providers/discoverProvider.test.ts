@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cleanDiscoveryQuery,
+  deduplicateTracksById,
   isExcludedCatalogTrack,
   isRelevantSeedMatch,
   normalizeDeezerTrack,
@@ -8,10 +9,34 @@ import {
 } from './discoverProvider';
 
 describe('discoverProvider normalization', () => {
-  it('strips YouTube-specific tokens cleanly from search queries', () => {
+  it('strips YouTube-specific tokens while preserving legitimate titles containing Song', () => {
     expect(cleanDiscoveryQuery('90s R&B rainy night official audio songs')).toBe(
       '90s R&B rainy night',
     );
+    expect(cleanDiscoveryQuery('Blur Song 2')).toBe('Blur Song 2');
+    expect(cleanDiscoveryQuery('   <>   ')).toBe('');
+    expect(cleanDiscoveryQuery('OFFICIAL VIDEO Lo-Fi Chill TOPIC')).toBe('Lo-Fi Chill');
+  });
+
+  it('deduplicates tracks colliding on the same enriched YouTube ID', () => {
+    const first = normalizeItunesTrack({
+      trackId: 10,
+      trackName: 'Midnight City',
+      artistName: 'M83',
+      trackTimeMillis: 243000,
+    })!;
+    const duplicate = { ...first, title: 'Midnight City (Remaster)' };
+    const other = normalizeDeezerTrack({
+      id: 20,
+      title: 'Wait',
+      duration: 343,
+      artist: { name: 'M83' },
+    })!;
+
+    const unique = deduplicateTracksById([first, duplicate, other]);
+    expect(unique).toHaveLength(2);
+    expect(unique[0]?.title).toBe('Midnight City');
+    expect(unique[1]?.id).toBe(other.id);
   });
 
   it('normalizes iTunes items into lazy-resolved catalog tracks', () => {

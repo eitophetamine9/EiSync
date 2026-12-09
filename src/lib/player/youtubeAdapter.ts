@@ -21,6 +21,7 @@ interface YTPlayerInstance {
   isMuted(): boolean;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   setVolume(volume: number): void;
+  setPlaybackRate?(suggestedRate: number): void;
   getVolume(): number;
   getCurrentTime(): number;
   getDuration(): number;
@@ -81,8 +82,15 @@ function loadYouTubeIframeApi(): Promise<void> {
     const script = document.createElement('script');
     script.src = 'https://www.youtube.com/iframe_api';
     script.async = true;
-    script.onerror = () => reject(new Error('Failed to load YouTube IFrame API'));
+    script.onerror = () => {
+      ytApiPromise = null;
+      reject(new Error('Failed to load YouTube IFrame API'));
+    };
     document.body.appendChild(script);
+  });
+
+  ytApiPromise.catch(() => {
+    ytApiPromise = null;
   });
 
   return ytApiPromise;
@@ -96,6 +104,7 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
   private stallTimer: ReturnType<typeof setTimeout> | null = null;
   private activeVideoId: string | null = null;
   private desiredVolumePercent = 85;
+  private desiredPlaybackRate = 1;
   private readonly getContainer: () => HTMLElement | null;
   private readonly callbacks: AdapterCallbacks;
 
@@ -129,6 +138,7 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
       player.unMute();
     }
     player.setVolume(this.desiredVolumePercent);
+    player.setPlaybackRate?.(this.desiredPlaybackRate);
     this.callbacks.onMuteStateChange?.(this.desiredVolumePercent > 0 && player.isMuted());
   }
 
@@ -154,6 +164,7 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
           10_000,
         );
 
+        let settled = false;
         const created = new YT.Player(container, {
           width: '100%',
           height: '100%',
@@ -173,7 +184,10 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
               this.callbacks.onStatusChange('ready');
               this.syncUnmuteAndVolume(created);
               created.playVideo();
-              resolve(created);
+              if (!settled) {
+                settled = true;
+                resolve(created);
+              }
             },
             onStateChange: (event) => {
               if (event.data === 1) {
@@ -193,9 +207,17 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
               this.clearStallTimer();
               if (event.data === 150 || event.data === 101 || event.data === 100) {
                 this.callbacks.onEmbedBlocked?.(this.activeVideoId ?? initialVideoId, event.data);
+                if (!settled) {
+                  settled = true;
+                  resolve(created);
+                }
                 return;
               }
               this.callbacks.onStatusChange('error', `YouTube player error (${event.data})`);
+              if (!settled) {
+                settled = true;
+                reject(new Error(`YouTube player error (${event.data})`));
+              }
             },
           },
         });
@@ -204,7 +226,10 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
       this.player = instance;
       this.startProgressPoll();
       return instance;
-    })();
+    })().catch((err) => {
+      this.readyPromise = null;
+      throw err;
+    });
 
     return this.readyPromise;
   }
@@ -296,6 +321,12 @@ export class YouTubePlaybackAdapter implements PlaybackAdapter {
       }
       this.player.setVolume(percent);
     }
+  }
+
+  async setPlaybackRate(rate: number): Promise<void> {
+    const safe = Number.isFinite(rate) ? Math.min(2, Math.max(0.5, rate)) : 1;
+    this.desiredPlaybackRate = safe;
+    this.player?.setPlaybackRate?.(safe);
   }
 
   async rampVolume(targetNormalized: number, durationMs: number): Promise<void> {

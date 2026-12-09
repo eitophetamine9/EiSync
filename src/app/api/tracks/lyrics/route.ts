@@ -10,8 +10,15 @@ interface LrclibRecord {
 
 function cleanQueryPart(value: string): string {
   return value
-    .replace(/\((official|lyric|audio|video|hd|4k|remastered)[^)]*\)/gi, ' ')
-    .replace(/\[(official|lyric|audio|video|hd|4k|remastered)[^\]]*\]/gi, ' ')
+    .replace(
+      /\((official|lyric|audio|video|hd|4k|remaster|live|deluxe|radio edit|feat\.?|ft\.?)[^)]*\)/gi,
+      ' ',
+    )
+    .replace(
+      /\[(official|lyric|audio|video|hd|4k|remaster|live|deluxe|radio edit|feat\.?|ft\.?)[^\]]*\]/gi,
+      ' ',
+    )
+    .replace(/\s*-\s*(remaster(ed)?(\s+\d{4})?|live.*|radio edit|single version|deluxe.*)$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -55,7 +62,9 @@ export async function GET(request: NextRequest) {
 
     const items = (await res.json()) as LrclibRecord[];
     const match =
-      items.find((item) => Boolean(item.plainLyrics) || Boolean(item.syncedLyrics)) ?? items[0];
+      items.find((item) => Boolean(item.syncedLyrics?.trim())) ??
+      items.find((item) => Boolean(item.plainLyrics?.trim())) ??
+      items[0];
 
     return NextResponse.json({
       plainLyrics: match?.plainLyrics ?? null,

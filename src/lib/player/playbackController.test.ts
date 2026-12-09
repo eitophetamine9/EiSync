@@ -14,6 +14,7 @@ function createMockAdapter(source: TrackSource) {
     syncState: vi.fn<NonNullable<PlaybackAdapter['syncState']>>().mockResolvedValue(null),
     seek: vi.fn<PlaybackAdapter['seek']>().mockResolvedValue(undefined),
     setVolume: vi.fn<PlaybackAdapter['setVolume']>().mockResolvedValue(undefined),
+    setPlaybackRate: vi.fn<NonNullable<PlaybackAdapter['setPlaybackRate']>>().mockResolvedValue(undefined),
     rampVolume: vi.fn<NonNullable<PlaybackAdapter['rampVolume']>>().mockResolvedValue(undefined),
     destroy: vi.fn<PlaybackAdapter['destroy']>(),
   };
@@ -245,5 +246,91 @@ describe('PlaybackController', () => {
     expect(youtube.pause).toHaveBeenCalledTimes(1);
     expect(controller.getState().isPlaying).toBe(false);
     expect(controller.getState().errorMessage).toContain('Sleep timer ended');
+  });
+
+  it('supports removeQueueItem, playNext deduplication, addToQueue, and bounded undo stack', () => {
+    const controller = new PlaybackController();
+    const t1 = makeTrack('youtube', 'q1');
+    const t2 = makeTrack('youtube', 'q2');
+    const t3 = makeTrack('youtube', 'q3');
+    controller.setQueue([makeQueued(t1), makeQueued(t2)]);
+
+    expect(controller.removeQueueItem(-1)).toBeNull();
+    expect(controller.removeQueueItem(99)).toBeNull();
+    expect(controller.undoQueueChange()).toBe(false);
+
+    const removed = controller.removeQueueItem(0);
+    expect(removed?.track.id).toBe('youtube:q1');
+    expect(controller.getState().queue.map((i) => i.track.id)).toEqual(['youtube:q2']);
+    expect(controller.getState().canUndoQueue).toBe(true);
+
+    expect(controller.undoQueueChange()).toBe(true);
+    expect(controller.getState().queue.map((i) => i.track.id)).toEqual([
+      'youtube:q1',
+      'youtube:q2',
+    ]);
+
+    controller.playNext(t2);
+    expect(controller.getState().queue.map((i) => i.track.id)).toEqual([
+      'youtube:q2',
+      'youtube:q1',
+    ]);
+    expect(controller.getState().queue[0]?.pinned).toBe(true);
+
+    controller.addToQueue(t3);
+    controller.addToQueue(t3);
+    expect(controller.getState().queue.map((i) => i.track.id)).toEqual([
+      'youtube:q2',
+      'youtube:q1',
+      'youtube:q3',
+    ]);
+
+    for (let i = 0; i < 15; i += 1) {
+      controller.pushUndoSnapshot(`step ${i}`);
+    }
+    let popped = 0;
+    while (controller.undoQueueChange()) {
+      popped += 1;
+    }
+    expect(popped).toBe(10);
+    expect(controller.getState().canUndoQueue).toBe(false);
+  });
+
+  it('handles repeat modes (track & queue), playback rate clamping, and A-B loop wraparound edge cases', async () => {
+    const controller = new PlaybackController();
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const t1 = makeTrack('youtube', 'rep1');
+    const t2 = makeTrack('youtube', 'rep2');
+    controller.setQueue([makeQueued(t2)]);
+    await controller.playTrack(t1);
+
+    expect(await controller.setPlaybackRate(Number.NaN)).toBe(1);
+    expect(await controller.setPlaybackRate(99)).toBe(1.5);
+    expect(await controller.setPlaybackRate(0.1)).toBe(0.75);
+    expect(youtube.setPlaybackRate).toHaveBeenLastCalledWith(0.75);
+
+    expect(controller.setLoopEnd(5000)).toBe(false);
+    expect(controller.setLoopStart(-100)).toBe(false);
+    expect(controller.setLoopStart(10_000)).toBe(true);
+    expect(controller.setLoopEnd(10_200)).toBe(false);
+    expect(controller.setLoopEnd(20_000)).toBe(true);
+
+    controller.updateProgress(20_500, 180_000);
+    expect(youtube.seek).toHaveBeenCalledWith(10_000);
+
+    controller.setRepeatMode('track');
+    await controller.next({ fromTrackEnd: true });
+    expect(controller.getState().currentTrack?.id).toBe('youtube:rep1');
+    expect(youtube.seek).toHaveBeenCalledWith(0);
+
+    controller.setRepeatMode('queue');
+    await controller.next({ fromTrackEnd: false });
+    expect(controller.getState().currentTrack?.id).toBe('youtube:rep2');
+    expect(controller.getState().abLoop).toEqual({ startMs: null, endMs: null });
+
+    await controller.next({ fromTrackEnd: true });
+    expect(controller.getState().currentTrack?.id).toBe('youtube:rep1');
   });
 });

@@ -9,8 +9,9 @@ import type { DeckSideTab } from '@/components/console/SessionStatusStrip';
 import { TrackBrowser } from '@/components/console/TrackBrowser';
 import type { DjToneProfile } from '@/lib/djToneProfiles';
 import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
+import type { StudioThemePrefs } from '@/lib/studioTheme';
 import type { BehaviorSignal, QueueConfig, VibePreset } from '@/types/queue';
-import type { Track } from '@/types/track';
+import type { Track, TrackCuePoint } from '@/types/track';
 
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
@@ -19,7 +20,13 @@ interface SourcesTuningPanelProps {
   playlistNames?: string[];
   activePlaylistName?: string;
   currentTrack: Track | null;
+  progressMs?: number;
+  activeTrackCues?: TrackCuePoint[];
+  onAddCue?: (positionMs: number, label: string) => void;
+  onJumpCue?: (positionMs: number) => void;
+  onDeleteCue?: (cueId: string) => void;
   history?: Track[];
+  journalTimestampsMs?: number[];
   behaviorSignals?: BehaviorSignal[];
   config: QueueConfig;
   crossfadeSeconds: number;
@@ -30,6 +37,8 @@ interface SourcesTuningPanelProps {
   activeTab?: DeckSideTab;
   onTabChange?: (tab: DeckSideTab) => void;
   onPlayTrack: (track: Track) => void;
+  onPlayNext?: (track: Track) => void;
+  onAddToQueue?: (track: Track) => void;
   onAddTracksToPool: (tracks: Track[]) => void;
   onUpdateTrackMeta: (
     track: Track,
@@ -46,8 +55,14 @@ interface SourcesTuningPanelProps {
   onLoadSavedPlaylist: () => void;
   onSelectPlaylist?: (name: string) => void;
   onCreatePlaylist?: (name: string) => void;
+  onRenamePlaylist?: (fromName: string, toName: string) => void;
+  onDeletePlaylist?: (name: string) => void;
+  onDuplicatePlaylist?: (name: string) => void;
+  onShareMixtape?: (title: string, tracks: Track[]) => Promise<string | null>;
   blockedArtists?: string[];
   onUnblockArtist?: (artist: string) => void;
+  themePrefs?: StudioThemePrefs;
+  onThemePrefsChange?: (next: StudioThemePrefs) => void;
   onRestoreBackup?: (payload: EiSyncBackupPayload) => void;
 }
 
@@ -58,7 +73,13 @@ export function SourcesTuningPanel({
   playlistNames,
   activePlaylistName,
   currentTrack,
+  progressMs = 0,
+  activeTrackCues = [],
+  onAddCue,
+  onJumpCue,
+  onDeleteCue,
   history = [],
+  journalTimestampsMs = [],
   behaviorSignals = [],
   config,
   crossfadeSeconds,
@@ -69,6 +90,8 @@ export function SourcesTuningPanel({
   activeTab: controlledTab,
   onTabChange,
   onPlayTrack,
+  onPlayNext,
+  onAddToQueue,
   onAddTracksToPool,
   onUpdateTrackMeta,
   onConfigChange,
@@ -80,8 +103,14 @@ export function SourcesTuningPanel({
   onLoadSavedPlaylist,
   onSelectPlaylist,
   onCreatePlaylist,
+  onRenamePlaylist,
+  onDeletePlaylist,
+  onDuplicatePlaylist,
+  onShareMixtape,
   blockedArtists,
   onUnblockArtist,
+  themePrefs,
+  onThemePrefsChange,
   onRestoreBackup,
 }: SourcesTuningPanelProps) {
   const [internalTab, setInternalTab] = useState<DeckSideTab>('sources');
@@ -95,13 +124,13 @@ export function SourcesTuningPanel({
     <section
       data-tour="sources-tuning"
       aria-label="Sources and Tuning"
-      className={`flex w-full min-w-0 flex-col gap-4 rounded-[2px] border bg-deck/75 p-3.5 backdrop-blur-md sm:p-4 transition-colors ${
-        highlighted ? 'border-accent' : 'border-border'
+      className={`flex w-full min-w-0 flex-col gap-4 rounded-[8px] border bg-deck/80 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_20px_50px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-5 transition-colors ${
+        highlighted ? 'border-accent' : 'border-border/80'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-3.5">
         <div
-          className="console-scroll flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          className="console-scroll flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto rounded-[6px] border border-border/70 bg-control/90 p-1 sm:flex-wrap sm:overflow-visible"
           role="tablist"
           aria-label="Sources and Tuning tabs"
         >
@@ -110,10 +139,10 @@ export function SourcesTuningPanel({
             role="tab"
             aria-selected={activeTab === 'sources'}
             onClick={() => setActiveTab('sources')}
-            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
+            className={`min-h-8 shrink-0 cursor-pointer rounded-[4px] px-2.5 font-mono text-[11px] uppercase transition-all ${
               activeTab === 'sources'
-                ? 'border-accent bg-accent text-on-accent font-semibold'
-                : 'border-border bg-control text-muted hover:text-text'
+                ? 'bg-accent text-on-accent font-semibold shadow-[0_0_12px_rgba(255,107,26,0.28)]'
+                : 'text-muted hover:bg-deck/70 hover:text-text'
             }`}
           >
             Sources ({poolTracks.length})
@@ -123,10 +152,10 @@ export function SourcesTuningPanel({
             role="tab"
             aria-selected={activeTab === 'tuning'}
             onClick={() => setActiveTab('tuning')}
-            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
+            className={`min-h-8 shrink-0 cursor-pointer rounded-[4px] px-2.5 font-mono text-[11px] uppercase transition-all ${
               activeTab === 'tuning'
-                ? 'border-accent bg-accent text-on-accent font-semibold'
-                : 'border-border bg-control text-muted hover:text-text'
+                ? 'bg-accent text-on-accent font-semibold shadow-[0_0_12px_rgba(255,107,26,0.28)]'
+                : 'text-muted hover:bg-deck/70 hover:text-text'
             }`}
           >
             Tuning
@@ -136,10 +165,10 @@ export function SourcesTuningPanel({
             role="tab"
             aria-selected={activeTab === 'playlist'}
             onClick={() => setActiveTab('playlist')}
-            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
+            className={`min-h-8 shrink-0 cursor-pointer rounded-[4px] px-2.5 font-mono text-[11px] uppercase transition-all ${
               activeTab === 'playlist'
-                ? 'border-cyan bg-cyan text-canvas font-semibold'
-                : 'border-border bg-control text-muted hover:text-text'
+                ? 'bg-cyan text-canvas font-semibold shadow-[0_0_12px_rgba(77,201,230,0.28)]'
+                : 'text-muted hover:bg-deck/70 hover:text-text'
             }`}
           >
             Playlist ({savedPlaylist.length})
@@ -149,10 +178,10 @@ export function SourcesTuningPanel({
             role="tab"
             aria-selected={activeTab === 'lyrics'}
             onClick={() => setActiveTab('lyrics')}
-            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
+            className={`min-h-8 shrink-0 cursor-pointer rounded-[4px] px-2.5 font-mono text-[11px] uppercase transition-all ${
               activeTab === 'lyrics'
-                ? 'border-accent bg-accent text-on-accent font-semibold'
-                : 'border-border bg-control text-muted hover:text-text'
+                ? 'bg-accent text-on-accent font-semibold shadow-[0_0_12px_rgba(255,107,26,0.28)]'
+                : 'text-muted hover:bg-deck/70 hover:text-text'
             }`}
           >
             Lyrics
@@ -162,17 +191,17 @@ export function SourcesTuningPanel({
             role="tab"
             aria-selected={activeTab === 'insights'}
             onClick={() => setActiveTab('insights')}
-            className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
+            className={`min-h-8 shrink-0 cursor-pointer rounded-[4px] px-2.5 font-mono text-[11px] uppercase transition-all ${
               activeTab === 'insights'
-                ? 'border-cyan bg-cyan text-canvas font-semibold'
-                : 'border-border bg-control text-muted hover:text-text'
+                ? 'bg-cyan text-canvas font-semibold shadow-[0_0_12px_rgba(77,201,230,0.28)]'
+                : 'text-muted hover:bg-deck/70 hover:text-text'
             }`}
           >
             Insights
           </button>
         </div>
 
-        <span className="font-mono text-[10px] text-cyan uppercase">
+        <span className="shrink-0 rounded-full border border-cyan/35 bg-cyan/10 px-2.5 py-1 font-mono text-[10px] text-cyan uppercase">
           {config.arcMode.replace('_', ' ')}
         </span>
       </div>
@@ -182,6 +211,8 @@ export function SourcesTuningPanel({
           poolTracks={poolTracks}
           isAuthenticated={isAuthenticated}
           onPlayTrack={onPlayTrack}
+          onPlayNext={onPlayNext}
+          onAddToQueue={onAddToQueue}
           onAddTracksToPool={onAddTracksToPool}
           onUpdateTrackMeta={onUpdateTrackMeta}
         />
@@ -207,20 +238,34 @@ export function SourcesTuningPanel({
           activePlaylistName={activePlaylistName}
           onSelectPlaylist={onSelectPlaylist}
           onCreatePlaylist={onCreatePlaylist}
+          onRenamePlaylist={onRenamePlaylist}
+          onDeletePlaylist={onDeletePlaylist}
+          onDuplicatePlaylist={onDuplicatePlaylist}
+          onShareMixtape={onShareMixtape}
           onPlayTrack={onPlayTrack}
           onRemoveTrack={onToggleSaveTrack}
           onLoadAllToDeck={onLoadSavedPlaylist}
         />
       ) : activeTab === 'lyrics' ? (
-        <LyricsTelemetryPanel currentTrack={currentTrack} />
+        <LyricsTelemetryPanel
+          currentTrack={currentTrack}
+          progressMs={progressMs}
+          cuePoints={activeTrackCues}
+          onAddCue={onAddCue}
+          onJumpCue={onJumpCue}
+          onDeleteCue={onDeleteCue}
+        />
       ) : (
         <SessionInsightsPanel
           history={history}
+          journalTimestampsMs={journalTimestampsMs}
           currentTrack={currentTrack}
           behaviorSignals={behaviorSignals}
           playlists={savedPlaylistsMap}
           presets={presets}
           blockedArtists={blockedArtists ?? []}
+          themePrefs={themePrefs}
+          onThemePrefsChange={onThemePrefsChange}
           onRestoreBackup={(payload) => onRestoreBackup?.(payload)}
         />
       )}

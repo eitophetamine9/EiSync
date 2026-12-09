@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { BarChart3, Download, Upload } from 'lucide-react';
 import {
   parseSessionBackup,
@@ -8,31 +8,45 @@ import {
   type EiSyncBackupPayload,
 } from '@/lib/sessionBackup';
 import { computeSessionStats } from '@/lib/sessionStats';
+import {
+  DEFAULT_STUDIO_THEME,
+  STUDIO_ACCENT_OPTIONS,
+  type StudioThemePrefs,
+} from '@/lib/studioTheme';
 import type { BehaviorSignal, VibePreset } from '@/types/queue';
 import type { Track } from '@/types/track';
 
 interface SessionInsightsPanelProps {
   history: Track[];
+  journalTimestampsMs?: number[];
   currentTrack: Track | null;
   behaviorSignals: BehaviorSignal[];
   playlists: Record<string, Track[]>;
   presets: VibePreset[];
   blockedArtists: string[];
+  themePrefs?: StudioThemePrefs;
+  onThemePrefsChange?: (next: StudioThemePrefs) => void;
   onRestoreBackup: (payload: EiSyncBackupPayload) => void;
 }
 
 export function SessionInsightsPanel({
   history,
+  journalTimestampsMs = [],
   currentTrack,
   behaviorSignals,
   playlists,
   presets,
   blockedArtists,
+  themePrefs = DEFAULT_STUDIO_THEME,
+  onThemePrefsChange,
   onRestoreBackup,
 }: SessionInsightsPanelProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const stats = computeSessionStats(history, currentTrack, behaviorSignals);
+  const stats = useMemo(
+    () => computeSessionStats(history, currentTrack, behaviorSignals, journalTimestampsMs),
+    [behaviorSignals, currentTrack, history, journalTimestampsMs],
+  );
 
   const handleExport = () => {
     const json = serializeSessionBackup({ playlists, presets, blockedArtists });
@@ -112,6 +126,22 @@ export function SessionInsightsPanel({
             {stats.skipsCount}
           </p>
         </div>
+        <div className="rounded-[2px] border border-border/90 bg-control/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+            Listening Time
+          </span>
+          <p className="mt-1 font-mono text-base font-semibold text-cyan tabular-nums">
+            {stats.totalListeningMinutes} min
+          </p>
+        </div>
+        <div className="rounded-[2px] border border-border/90 bg-control/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+            Day Streak
+          </span>
+          <p className="mt-1 font-mono text-base font-semibold text-accent tabular-nums">
+            {stats.dayStreak}d
+          </p>
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -152,6 +182,51 @@ export function SessionInsightsPanel({
           </ul>
         )}
       </div>
+
+      {onThemePrefsChange ? (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <span className="font-mono text-[11px] text-muted uppercase">Studio Appearance</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STUDIO_ACCENT_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={themePrefs.accent === option.id}
+                onClick={() => onThemePrefsChange({ ...themePrefs, accent: option.id })}
+                className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[10px] transition-colors ${
+                  themePrefs.accent === option.id
+                    ? 'border-cyan bg-cyan/15 text-text font-semibold'
+                    : 'border-border bg-control text-muted hover:text-text'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: option.swatch }}
+                />
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5">
+            {(['comfortable', 'compact'] as const).map((density) => (
+              <button
+                key={density}
+                type="button"
+                aria-pressed={themePrefs.density === density}
+                onClick={() => onThemePrefsChange({ ...themePrefs, density })}
+                className={`min-h-8 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[10px] uppercase transition-colors ${
+                  themePrefs.density === density
+                    ? 'border-accent bg-accent/15 text-accent font-semibold'
+                    : 'border-border bg-control text-muted hover:text-text'
+                }`}
+              >
+                {density}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2 border-t border-border pt-3">
         <span className="font-mono text-[11px] text-muted uppercase">Session Backup &amp; Restore</span>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Ban,
@@ -15,7 +15,13 @@ import {
 import { RangeSlider } from '@/components/ui/RangeSlider';
 import { DJ_TONE_PROFILES, type DjToneProfile } from '@/lib/djToneProfiles';
 import { estimateBpmFromTimestamps } from '@/lib/tapBpmEstimator';
-import type { ArcMode, QueueConfig, VibePreset } from '@/types/queue';
+import {
+  DEFAULT_LISTENING_GUARDRAILS,
+  type ArcMode,
+  type ListeningGuardrails,
+  type QueueConfig,
+  type VibePreset,
+} from '@/types/queue';
 
 interface MoodArcDeckProps {
   config: QueueConfig;
@@ -64,22 +70,47 @@ export function MoodArcDeck({
   const [saving, setSaving] = useState(false);
   const [lastTapBpm, setLastTapBpm] = useState<number | null>(null);
   const tapTimestampsRef = useRef<number[]>([]);
+  const tapResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (tapResetTimerRef.current) {
+        clearTimeout(tapResetTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleTapTempo = () => {
     const now = Date.now();
     const recent = tapTimestampsRef.current.filter((ts) => now - ts <= 2500);
     const next = [...recent, now].slice(-8);
     tapTimestampsRef.current = next;
+    if (tapResetTimerRef.current) {
+      clearTimeout(tapResetTimerRef.current);
+    }
+    tapResetTimerRef.current = setTimeout(() => {
+      setLastTapBpm(null);
+      tapTimestampsRef.current = [];
+    }, 6000);
     const estimate = estimateBpmFromTimestamps(next);
     if (estimate) {
       setLastTapBpm(estimate.bpm);
+      const safeMin = Math.max(50, Math.min(180, estimate.bpmMin));
+      const safeMax = Math.max(safeMin, Math.min(200, estimate.bpmMax));
       onConfigChange({
         ...config,
-        bpmRange: { min: estimate.bpmMin, max: estimate.bpmMax },
+        bpmRange: { min: safeMin, max: safeMax },
       });
     }
   };
 
+  const guardrails: ListeningGuardrails = config.guardrails ?? DEFAULT_LISTENING_GUARDRAILS;
+  const updateGuardrails = (patch: Partial<ListeningGuardrails>) => {
+    onConfigChange({
+      ...config,
+      guardrails: { ...guardrails, ...patch },
+    });
+  };
   const toggleMood = (mood: string) => {
     const exists = config.moodFilters.includes(mood);
     const nextMoods = exists
@@ -309,12 +340,13 @@ export function MoodArcDeck({
                 step={1}
                 value={config.bpmRange.min}
                 displayValue={`${config.bpmRange.min}`}
-                onChange={(min) =>
+                onChange={(min) => {
+                  const safeMin = Math.max(50, Math.min(180, Math.round(min)));
                   onConfigChange({
                     ...config,
-                    bpmRange: { min, max: Math.max(min, config.bpmRange.max) },
-                  })
-                }
+                    bpmRange: { min: safeMin, max: Math.max(safeMin, config.bpmRange.max) },
+                  });
+                }}
               />
               <RangeSlider
                 id="bpm-max"
@@ -324,12 +356,13 @@ export function MoodArcDeck({
                 step={1}
                 value={config.bpmRange.max}
                 displayValue={`${config.bpmRange.max}`}
-                onChange={(max) =>
+                onChange={(max) => {
+                  const safeMax = Math.max(60, Math.min(200, Math.round(max)));
                   onConfigChange({
                     ...config,
-                    bpmRange: { min: Math.min(config.bpmRange.min, max), max },
-                  })
-                }
+                    bpmRange: { min: Math.min(config.bpmRange.min, safeMax), max: safeMax },
+                  });
+                }}
               />
             </div>
 
@@ -343,6 +376,67 @@ export function MoodArcDeck({
               displayValue={`${config.cooldownTracks} tracks`}
               onChange={(cooldownTracks) => onConfigChange({ ...config, cooldownTracks })}
             />
+
+            <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <span className="font-mono text-[10px] text-muted uppercase">
+                Listening Guardrails &amp; DJ Flow
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={guardrails.djFlowLock}
+                  onClick={() => updateGuardrails({ djFlowLock: !guardrails.djFlowLock })}
+                  className={`min-h-8 cursor-pointer rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                    guardrails.djFlowLock
+                      ? 'border-cyan bg-cyan/15 text-cyan font-semibold'
+                      : 'border-border bg-control text-muted hover:text-text'
+                  }`}
+                >
+                  DJ Flow Lock (±8 BPM)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={guardrails.excludeLive}
+                  onClick={() => updateGuardrails({ excludeLive: !guardrails.excludeLive })}
+                  className={`min-h-8 cursor-pointer rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                    guardrails.excludeLive
+                      ? 'border-accent bg-accent/15 text-accent font-semibold'
+                      : 'border-border bg-control text-muted hover:text-text'
+                  }`}
+                >
+                  Skip Live Versions
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={guardrails.excludeRemix}
+                  onClick={() => updateGuardrails({ excludeRemix: !guardrails.excludeRemix })}
+                  className={`min-h-8 cursor-pointer rounded-[2px] border px-2 font-mono text-[10px] uppercase transition-colors ${
+                    guardrails.excludeRemix
+                      ? 'border-accent bg-accent/15 text-accent font-semibold'
+                      : 'border-border bg-control text-muted hover:text-text'
+                  }`}
+                >
+                  Skip Remixes
+                </button>
+                <label className="flex items-center justify-between rounded-[2px] border border-border bg-control px-2 font-mono text-[10px] text-muted">
+                  <span>Max Len</span>
+                  <select
+                    aria-label="Maximum track duration"
+                    value={guardrails.maxDurationMin ?? ''}
+                    onChange={(event) => {
+                      const v = event.target.value;
+                      updateGuardrails({ maxDurationMin: v ? Number(v) : null });
+                    }}
+                    className="bg-transparent text-text focus:outline-none"
+                  >
+                    <option value="">Off</option>
+                    <option value="5">5m</option>
+                    <option value="8">8m</option>
+                    <option value="12">12m</option>
+                  </select>
+                </label>
+              </div>
+            </div>
           </div>
         ) : null}
       </div>

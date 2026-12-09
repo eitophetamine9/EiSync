@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { Geist_Mono, Space_Grotesk } from 'next/font/google';
 import { AmbientSmoke } from '@/components/layout/AmbientSmoke';
@@ -53,7 +54,9 @@ export default function RootLayout({
       className={`${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="relative min-h-dvh bg-canvas text-text flex flex-col">
-        <AmbientSmoke />
+        <Suspense fallback={null}>
+          <AmbientSmoke />
+        </Suspense>
         <SmoothScrollProvider>
           <div className="relative z-10 flex min-h-dvh flex-1 flex-col">{children}</div>
         </SmoothScrollProvider>

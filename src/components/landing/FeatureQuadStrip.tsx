@@ -13,10 +13,10 @@ interface FeatureColumn {
 
 const FEATURE_COLUMNS: readonly FeatureColumn[] = [
   {
-    label: 'Discover',
-    headline: 'Free multi-genre curation',
+    label: 'Mixtapes',
+    headline: 'Crates & shareable links',
     description:
-      'Pull real vocal tracks across hip-hop, R&B, indie, pop, and rock from iTunes and Deezer at zero YouTube quota.',
+      'Organize named playlists, sort by BPM or energy, export M3U/CSV, or publish a live /mix link friends can clone in one click.',
     ctaLabel: 'Open Deck',
     href: '/deck',
     accent: 'cyan',
@@ -24,29 +24,29 @@ const FEATURE_COLUMNS: readonly FeatureColumn[] = [
   },
   {
     label: 'Steer AI',
-    headline: 'Live conversational control',
+    headline: 'Guardrails & DJ Flow Lock',
     description:
-      'Prompt any mood or adjust on the fly with follow-ups like faster or softer while skips refine future picks.',
+      'Stack conversational moods, pin queue slots, enforce ±8 BPM DJ Flow Lock, and jump anywhere instantly with Ctrl+K.',
     ctaLabel: 'Try Command Bar',
     href: '/deck',
     accent: 'orange',
     Icon: Sparkles,
   },
   {
-    label: 'Crossfade',
-    headline: 'Smooth 0–6s deck transitions',
+    label: 'Precision',
+    headline: 'Cue points, A-B loop & speed',
     description:
-      'Fade outgoing tracks into incoming picks automatically across embedded YouTube and connected Spotify decks.',
+      'Drop timestamped hot cues on the scrubber, loop sections, adjust 0.75x–1.5x speed, and blend 0–6s crossfades seamlessly.',
     ctaLabel: 'Explore Tuning',
     href: '/guide',
     accent: 'cyan',
     Icon: AudioLines,
   },
   {
-    label: 'Lyrics',
-    headline: 'Telemetry & taste memory',
+    label: 'Zen Lyrics',
+    headline: 'Synced LRC & taste journal',
     description:
-      'Inspect live lyrics, BPM, and energy curves side by side while signed-in likes and skips persist in Postgres.',
+      'Follow auto-scrolling synced lyrics with click-to-seek, enter distraction-free Zen Mode (Z), and export full Markdown setlists.',
     ctaLabel: 'Read Manual',
     href: '/guide',
     accent: 'orange',

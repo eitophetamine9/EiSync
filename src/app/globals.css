@@ -15,6 +15,16 @@
   --color-youtube: #ff0000;
 }
 
+[data-studio-accent='cyan'] {
+  --color-accent: #4dc9e6;
+  --color-cyan: #ff6b1a;
+}
+
+[data-studio-accent='amber'] {
+  --color-accent: #f59e0b;
+  --color-cyan: #4dc9e6;
+}
+
 @theme inline {
   --color-canvas: var(--color-canvas);
   --color-deck: var(--color-deck);

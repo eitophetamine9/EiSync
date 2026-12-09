@@ -4,14 +4,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SleepTimerMode, SleepTimerState } from '@/types/player';
 
 export function formatSleepCountdown(seconds: number): string {
-  const safe = Math.max(0, Math.floor(seconds));
+  const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
+export function normalizeSleepMinutes(minutes: number): number {
+  if (!Number.isFinite(minutes)) {
+    return 15;
+  }
+  return Math.min(180, Math.max(1, Math.round(minutes)));
+}
+
 export function computeRemainingSeconds(targetEndMs: number | null, nowMs = Date.now()): number {
-  if (!targetEndMs) {
+  if (targetEndMs === null || !Number.isFinite(targetEndMs) || !Number.isFinite(nowMs)) {
     return 0;
   }
   return Math.max(0, Math.ceil((targetEndMs - nowMs) / 1000));
@@ -32,7 +39,7 @@ export function useSleepTimer(onExpire: () => void) {
   }, [onExpire]);
 
   const startMinutes = useCallback((minutes: number) => {
-    const safeMinutes = Math.min(180, Math.max(1, Math.round(minutes)));
+    const safeMinutes = normalizeSleepMinutes(minutes);
     const targetEndMs = Date.now() + safeMinutes * 60_000;
     setState({
       mode: 'countdown',
@@ -68,9 +75,15 @@ export function useSleepTimer(onExpire: () => void) {
     }
 
     const targetEndMs = state.targetEndMs;
-    const timer = setInterval(() => {
-      const remaining = computeRemainingSeconds(targetEndMs);
+    let expired = false;
+
+    const tick = () => {
+      if (expired) {
+        return;
+      }
+      const remaining = computeRemainingSeconds(targetEndMs, Date.now());
       if (remaining <= 0) {
+        expired = true;
         clearInterval(timer);
         setState(INITIAL_SLEEP_STATE);
         onExpireRef.current();
@@ -79,9 +92,20 @@ export function useSleepTimer(onExpire: () => void) {
       setState((prev) =>
         prev.remainingSeconds === remaining ? prev : { ...prev, remainingSeconds: remaining },
       );
-    }, 1000);
+    };
 
-    return () => clearInterval(timer);
+    const timer = setInterval(tick, 1000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        tick();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [state.mode, state.targetEndMs]);
 
   return {

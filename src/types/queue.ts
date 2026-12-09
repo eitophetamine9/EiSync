@@ -51,6 +51,20 @@ export interface IntentConfigResult {
   provider: 'gemini' | 'heuristic';
 }
 
+export interface ListeningGuardrails {
+  maxDurationMin: number | null;
+  excludeLive: boolean;
+  excludeRemix: boolean;
+  djFlowLock: boolean;
+}
+
+export const DEFAULT_LISTENING_GUARDRAILS: ListeningGuardrails = {
+  maxDurationMin: null,
+  excludeLive: false,
+  excludeRemix: false,
+  djFlowLock: false,
+};
+
 export interface QueueConfig {
   moodFilters: MoodTag[];
   targetEnergy: number;
@@ -62,6 +76,7 @@ export interface QueueConfig {
   arcMode: ArcMode;
   cooldownTracks: number;
   maxQueueLength?: number;
+  guardrails?: ListeningGuardrails;
 }
 
 export interface ScoreBreakdown {
@@ -71,6 +86,11 @@ export interface ScoreBreakdown {
   taste: number;
 }
 
+export interface PinnedQueueSlot {
+  trackId: string;
+  index: number;
+}
+
 export interface QueuedTrack {
   track: Track;
   score: number;
@@ -78,6 +98,7 @@ export interface QueuedTrack {
   matchReasons: string[];
   matchSummary: string;
   scoreBreakdown: ScoreBreakdown;
+  pinned?: boolean;
 }
 
 export interface VibePreset {

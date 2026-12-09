@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
+import { CommandPalette, type CommandPaletteAction } from '@/components/console/CommandPalette';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
 import {
   SessionStatusStrip,
@@ -12,26 +13,43 @@ import { SourcesTuningPanel } from '@/components/console/SourcesTuningPanel';
 import { DECK_TOUR_STEPS, SpotlightTour } from '@/components/console/SpotlightTour';
 import { TopBar } from '@/components/console/TopBar';
 import { TransportBar } from '@/components/console/TransportBar';
+import { ZenModeOverlay } from '@/components/console/ZenModeOverlay';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
+import { ToastStack, type ToastNotification } from '@/components/ui/ToastStack';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
-import { applyDjToneProfile } from '@/lib/djToneProfiles';
+import { parseStoredCuesMap, upsertTrackCue } from '@/lib/cueStore';
+import { applyDjToneProfile, DJ_TONE_PROFILES } from '@/lib/djToneProfiles';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
+import { useMediaSession } from '@/lib/player/useMediaSession';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { useSleepTimer } from '@/lib/player/useSleepTimer';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
+import {
+  generateUniquePlaylistName,
+  mergePlaylistsDeduplicated,
+} from '@/lib/playlistUtils';
 import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
+import type { HistoryJournalEntry } from '@/lib/setlistExport';
+import {
+  DEFAULT_STUDIO_THEME,
+  parseStudioThemePrefs,
+  type StudioThemePrefs,
+} from '@/lib/studioTheme';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
-import type {
-  BehaviorSignal,
-  BehaviorSignalKind,
-  IntentConfigResult,
-  QueueConfig,
-  VibePreset,
+import {
+  DEFAULT_LISTENING_GUARDRAILS,
+  type BehaviorSignal,
+  type BehaviorSignalKind,
+  type IntentConfigResult,
+  type ListeningGuardrails,
+  type PinnedQueueSlot,
+  type QueueConfig,
+  type VibePreset,
 } from '@/types/queue';
-import type { Track } from '@/types/track';
+import type { Track, TrackCuePoint } from '@/types/track';
 
 type MobileDeckTab = 'queue' | 'sources';
 
@@ -39,6 +57,11 @@ const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
 const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
 const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
+const GUARDRAILS_STORAGE_KEY = 'eisync_listening_guardrails';
+const HISTORY_JOURNAL_STORAGE_KEY = 'eisync_history_journal_v1';
+const TRACK_CUES_STORAGE_KEY = 'eisync_track_cues_v1';
+const STUDIO_THEME_STORAGE_KEY = 'eisync_studio_theme_v1';
+const MIXTAPE_CLONE_STORAGE_KEY = 'eisync_pending_mixtape_clone';
 const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
 
@@ -84,6 +107,10 @@ export function ConsoleShell({
   );
   const [tourOpenOverride, setTourOpenOverride] = useState<boolean | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [zenModeOpen, setZenModeOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastNotification[]>([]);
+  const [themePrefs, setThemePrefs] = useState<StudioThemePrefs>(DEFAULT_STUDIO_THEME);
   const tourOpen = tourOpenOverride ?? !tourDismissed;
   const [tourStepIndex, setTourStepIndex] = useState(0);
   const [presets, setPresets] = useState<VibePreset[]>(mergedPresets);
@@ -98,6 +125,7 @@ export function ConsoleShell({
     bpmRange: { min: defaultPreset.bpmMin, max: defaultPreset.bpmMax },
     arcMode: defaultPreset.arcMode,
     cooldownTracks: defaultPreset.cooldownTracks,
+    guardrails: DEFAULT_LISTENING_GUARDRAILS,
   });
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
   const [savedPlaylists, setSavedPlaylists] = useState<Record<string, Track[]>>({
@@ -106,7 +134,11 @@ export function ConsoleShell({
   const [activePlaylistName, setActivePlaylistName] = useState<string>(DEFAULT_PLAYLIST_NAME);
   const [contextStack, setContextStack] = useState<string[]>([]);
   const [blockedArtists, setBlockedArtists] = useState<string[]>([]);
+  const [pinnedSlots, setPinnedSlots] = useState<PinnedQueueSlot[]>([]);
+  const [historyJournal, setHistoryJournal] = useState<HistoryJournalEntry[]>([]);
+  const [cuesByTrack, setCuesByTrack] = useState<Record<string, TrackCuePoint[]>>({});
   const [radioAutoplay, setRadioAutoplay] = useState(true);
+  const lastLoggedTrackIdRef = useRef<string | null>(null);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
@@ -126,6 +158,41 @@ export function ConsoleShell({
   const prefetchInFlightRef = useRef(false);
   const lastPrefetchAtRef = useRef(0);
   const lastNonZeroVolumeRef = useRef(0.8);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (message: string, options?: Omit<ToastNotification, 'id' | 'message'>) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-2), { id, message, ...options }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, 3200);
+    },
+    [],
+  );
+
+  const handleThemePrefsChange = useCallback((next: StudioThemePrefs) => {
+    setThemePrefs(next);
+    try {
+      window.localStorage.setItem(STUDIO_THEME_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      void 0;
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePaletteShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handlePaletteShortcut);
+    return () => window.removeEventListener('keydown', handlePaletteShortcut);
+  }, []);
 
   const recordBehaviorSignal = useCallback(
     (track: Track, kind: BehaviorSignalKind) => {
@@ -258,9 +325,14 @@ export function ConsoleShell({
             return;
           }
           if (data.playlists && Object.keys(data.playlists).length > 0) {
+            const keys = Object.keys(data.playlists);
             setSavedPlaylists(data.playlists);
+            setActivePlaylistName((current) =>
+              data.playlists && data.playlists[current] ? current : (keys[0] ?? DEFAULT_PLAYLIST_NAME),
+            );
           } else if (Array.isArray(data.tracks) && data.tracks.length > 0) {
             setSavedPlaylists({ [DEFAULT_PLAYLIST_NAME]: data.tracks });
+            setActivePlaylistName(DEFAULT_PLAYLIST_NAME);
           }
         })
         .catch(() => undefined);
@@ -288,24 +360,163 @@ export function ConsoleShell({
     setActivePlaylistName(cleaned);
   }, []);
 
-  const handleToggleSaveTrack = useCallback(
-    (track: Track) => {
-      let removed = false;
+  const handleRenamePlaylist = useCallback(
+    (fromName: string, toName: string) => {
+      const cleaned = toName.trim().slice(0, 60);
+      if (!cleaned || cleaned === fromName) {
+        return;
+      }
       setSavedPlaylists((prev) => {
-        const currentList = prev[activePlaylistName] ?? [];
-        const exists = currentList.some((item) => item.id === track.id);
-        removed = exists;
-        const nextList = exists
-          ? currentList.filter((item) => item.id !== track.id)
-          : [track, ...currentList].slice(0, 200);
-        const nextMap = { ...prev, [activePlaylistName]: nextList };
+        const sourceTracks = prev[fromName] ?? [];
+        const existingTarget = prev[cleaned] ?? [];
+        const merged = mergePlaylistsDeduplicated(existingTarget, sourceTracks);
+        const next: Record<string, Track[]> = {};
+        for (const [key, list] of Object.entries(prev)) {
+          if (key !== fromName) {
+            next[key] = list;
+          }
+        }
+        next[cleaned] = merged;
         try {
-          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(nextMap));
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
         } catch {
           void 0;
         }
-        return nextMap;
+        return next;
       });
+      setActivePlaylistName(cleaned);
+      if (userEmail) {
+        void fetch('/api/playlist', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fromName, toName: cleaned }),
+        }).catch(() => undefined);
+      }
+    },
+    [userEmail],
+  );
+
+  const handleDeletePlaylist = useCallback(
+    (name: string) => {
+      const keys = Object.keys(savedPlaylists);
+      if (keys.length <= 1) {
+        return;
+      }
+      const next: Record<string, Track[]> = {};
+      for (const [key, list] of Object.entries(savedPlaylists)) {
+        if (key !== name) {
+          next[key] = list;
+        }
+      }
+      const fallback = Object.keys(next)[0] ?? DEFAULT_PLAYLIST_NAME;
+      setSavedPlaylists(next);
+      setActivePlaylistName(fallback);
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
+      }
+      if (userEmail) {
+        const qs = new URLSearchParams({ playlistName: name, all: '1' });
+        void fetch(`/api/playlist?${qs.toString()}`, { method: 'DELETE' }).catch(() => undefined);
+      }
+    },
+    [savedPlaylists, userEmail],
+  );
+
+  const handleDuplicatePlaylist = useCallback(
+    (name: string) => {
+      const sourceTracks = savedPlaylists[name] ?? [];
+      const copyName = generateUniquePlaylistName(`${name} Copy`, Object.keys(savedPlaylists));
+      const next = { ...savedPlaylists, [copyName]: [...sourceTracks] };
+      setSavedPlaylists(next);
+      setActivePlaylistName(copyName);
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
+      }
+    },
+    [savedPlaylists],
+  );
+
+  const handleShareMixtape = useCallback(
+    async (title: string, tracks: Track[]): Promise<string | null> => {
+      if (tracks.length === 0) {
+        return null;
+      }
+      try {
+        const res = await fetch('/api/mixtapes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, tracks }),
+        });
+        if (!res.ok) {
+          return null;
+        }
+        const data = (await res.json()) as { url?: string };
+        return data.url ? `${window.location.origin}${data.url}` : null;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('cloneMixtape') !== '1') {
+      return;
+    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) {
+        return;
+      }
+      try {
+        const raw = window.localStorage.getItem(MIXTAPE_CLONE_STORAGE_KEY);
+        window.localStorage.removeItem(MIXTAPE_CLONE_STORAGE_KEY);
+        if (!raw) {
+          return;
+        }
+        const parsed = JSON.parse(raw) as { title?: string; tracks?: Track[] };
+        if (!Array.isArray(parsed.tracks) || parsed.tracks.length === 0) {
+          return;
+        }
+        const tracksToImport = parsed.tracks;
+        const targetName = (parsed.title?.trim() || 'Cloned Mixtape').slice(0, 60);
+        setSavedPlaylists((prev) => {
+          const uniqueName = generateUniquePlaylistName(targetName, Object.keys(prev));
+          const next = { ...prev, [uniqueName]: tracksToImport };
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        setActivePlaylistName(targetName);
+        setPoolTracks((prev) => mergePlaylistsDeduplicated(tracksToImport, prev));
+        setActiveSideTab('playlist');
+      } catch {
+        return;
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleSaveTrack = useCallback(
+    (track: Track) => {
+      const currentList = savedPlaylists[activePlaylistName] ?? [];
+      const removed = currentList.some((item) => item.id === track.id);
+      const nextList = removed
+        ? currentList.filter((item) => item.id !== track.id)
+        : [track, ...currentList].slice(0, 200);
+      const nextMap = { ...savedPlaylists, [activePlaylistName]: nextList };
+      setSavedPlaylists(nextMap);
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(nextMap));
+      } catch {
+        void 0;
+      }
 
       if (userEmail) {
         if (removed) {
@@ -325,7 +536,7 @@ export function ConsoleShell({
         }
       }
     },
-    [activePlaylistName, userEmail],
+    [activePlaylistName, savedPlaylists, userEmail],
   );
 
   const savedPlaylistIds = useMemo(
@@ -340,6 +551,52 @@ export function ConsoleShell({
         return;
       }
       try {
+        const rawGuardrails = window.localStorage.getItem(GUARDRAILS_STORAGE_KEY);
+        if (rawGuardrails) {
+          const parsedGuardrails = JSON.parse(rawGuardrails) as Partial<ListeningGuardrails>;
+          if (parsedGuardrails && typeof parsedGuardrails === 'object') {
+            setConfig((prev) => ({
+              ...prev,
+              guardrails: {
+                maxDurationMin:
+                  typeof parsedGuardrails.maxDurationMin === 'number' &&
+                  Number.isFinite(parsedGuardrails.maxDurationMin) &&
+                  parsedGuardrails.maxDurationMin > 0
+                    ? parsedGuardrails.maxDurationMin
+                    : null,
+                excludeLive: Boolean(parsedGuardrails.excludeLive),
+                excludeRemix: Boolean(parsedGuardrails.excludeRemix),
+                djFlowLock: Boolean(parsedGuardrails.djFlowLock),
+              },
+            }));
+          }
+        }
+        const rawHistory = window.localStorage.getItem(HISTORY_JOURNAL_STORAGE_KEY);
+        if (rawHistory) {
+          const parsedHistory = JSON.parse(rawHistory) as unknown;
+          if (Array.isArray(parsedHistory)) {
+            const validEntries = parsedHistory
+              .filter(
+                (entry): entry is HistoryJournalEntry =>
+                  Boolean(entry) &&
+                  typeof (entry as HistoryJournalEntry).playedAtMs === 'number' &&
+                  Boolean((entry as HistoryJournalEntry).track?.id),
+              )
+              .slice(0, 120);
+            if (validEntries.length > 0) {
+              setHistoryJournal(validEntries);
+            }
+          }
+        }
+        const parsedTheme = parseStudioThemePrefs(
+          window.localStorage.getItem(STUDIO_THEME_STORAGE_KEY),
+        );
+        setThemePrefs(parsedTheme);
+        const rawCues = window.localStorage.getItem(TRACK_CUES_STORAGE_KEY);
+        const parsedCues = parseStoredCuesMap(rawCues);
+        if (Object.keys(parsedCues).length > 0) {
+          setCuesByTrack(parsedCues);
+        }
         const raw = window.localStorage.getItem(BLOCKED_ARTISTS_STORAGE_KEY);
         if (!raw) {
           return;
@@ -398,10 +655,130 @@ export function ConsoleShell({
         }
       })
       .catch(() => undefined);
+    if (userEmail) {
+      void fetch('/api/tracks/cues')
+        .then(async (res) => {
+          if (!res.ok) {
+            return;
+          }
+          const data = (await res.json()) as { cues?: TrackCuePoint[] };
+          if (active && Array.isArray(data.cues) && data.cues.length > 0) {
+            const grouped: Record<string, TrackCuePoint[]> = {};
+            for (const cue of data.cues) {
+              const bucket = grouped[cue.trackId] ?? [];
+              bucket.push(cue);
+              grouped[cue.trackId] = bucket;
+            }
+            setCuesByTrack((prev) => ({ ...prev, ...grouped }));
+          }
+        })
+        .catch(() => undefined);
+      void fetch('/api/history')
+        .then(async (res) => {
+          if (!res.ok) {
+            return;
+          }
+          const data = (await res.json()) as { entries?: HistoryJournalEntry[] };
+          if (active && Array.isArray(data.entries) && data.entries.length > 0) {
+            setHistoryJournal(data.entries.slice(0, 120));
+          }
+        })
+        .catch(() => undefined);
+    }
+
     return () => {
       active = false;
     };
   }, [userEmail]);
+
+  useEffect(() => {
+    const activeTrack = playerState.currentTrack;
+    if (!activeTrack || lastLoggedTrackIdRef.current === activeTrack.id) {
+      return;
+    }
+    lastLoggedTrackIdRef.current = activeTrack.id;
+    const entry: HistoryJournalEntry = { track: activeTrack, playedAtMs: Date.now() };
+    void Promise.resolve().then(() => {
+      setHistoryJournal((prev) => {
+        const next = [entry, ...prev].slice(0, 120);
+        try {
+          window.localStorage.setItem(HISTORY_JOURNAL_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+    });
+    if (userEmail) {
+      void fetch('/api/history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ track: activeTrack }),
+      }).catch(() => undefined);
+    }
+  }, [playerState.currentTrack, userEmail]);
+
+  const journalTimestampsMs = useMemo(
+    () => historyJournal.map((item) => item.playedAtMs),
+    [historyJournal],
+  );
+
+  const activeTrackCues = useMemo(
+    () => (playerState.currentTrack ? (cuesByTrack[playerState.currentTrack.id] ?? []) : []),
+    [cuesByTrack, playerState.currentTrack],
+  );
+
+  const handleAddCue = useCallback(
+    (positionMs: number, label: string) => {
+      const active = controllerRef.current?.getState().currentTrack;
+      if (!active) {
+        return;
+      }
+      const existing = cuesByTrack[active.id] ?? [];
+      const updated = upsertTrackCue(existing, active.id, positionMs, label, active.durationMs);
+      const nextMap = { ...cuesByTrack, [active.id]: updated };
+      setCuesByTrack(nextMap);
+      try {
+        window.localStorage.setItem(TRACK_CUES_STORAGE_KEY, JSON.stringify(nextMap));
+      } catch {
+        void 0;
+      }
+      const created = updated.find((cue) => Math.abs(cue.positionMs - positionMs) < 1000);
+      pushToast(`Dropped cue "${label}"`, { tone: 'cyan' });
+      if (userEmail && created) {
+        void fetch('/api/tracks/cues', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(created),
+        }).catch(() => undefined);
+      }
+    },
+    [cuesByTrack, pushToast, userEmail],
+  );
+
+  const handleDeleteCue = useCallback(
+    (cueId: string) => {
+      const active = controllerRef.current?.getState().currentTrack;
+      if (!active) {
+        return;
+      }
+      const existing = cuesByTrack[active.id] ?? [];
+      const updated = existing.filter((cue) => cue.id !== cueId);
+      const nextMap = { ...cuesByTrack, [active.id]: updated };
+      setCuesByTrack(nextMap);
+      try {
+        window.localStorage.setItem(TRACK_CUES_STORAGE_KEY, JSON.stringify(nextMap));
+      } catch {
+        void 0;
+      }
+      if (userEmail) {
+        const qs = new URLSearchParams({ id: cueId });
+        void fetch(`/api/tracks/cues?${qs.toString()}`, { method: 'DELETE' }).catch(() => undefined);
+      }
+      pushToast('Removed cue point', { tone: 'accent' });
+    },
+    [cuesByTrack, pushToast, userEmail],
+  );
 
   const blockedArtistsSet = useMemo(
     () => new Set(blockedArtists.map((artist) => artist.trim().toLowerCase())),
@@ -518,7 +895,7 @@ export function ConsoleShell({
         if (notifyTrackEndedRef.current()) {
           return;
         }
-        void controller.next();
+        void controller.next({ fromTrackEnd: true });
       },
       onStatusChange: (status, message) =>
         controller.setProviderStatus('spotify', status, message),
@@ -536,7 +913,7 @@ export function ConsoleShell({
           if (notifyTrackEndedRef.current()) {
             return;
           }
-          void controller.next();
+          void controller.next({ fromTrackEnd: true });
         },
         onStatusChange: (status, message) =>
           controller.setProviderStatus('youtube', status, message),
@@ -571,6 +948,43 @@ export function ConsoleShell({
     };
   }, [initialSpotifyConnected, recordBehaviorSignal]);
 
+  const pinnedTrackIds = useMemo(
+    () => new Set(pinnedSlots.map((slot) => slot.trackId)),
+    [pinnedSlots],
+  );
+
+  const handleTogglePinTrack = useCallback((trackId: string, index: number) => {
+    setPinnedSlots((prev) => {
+      if (prev.some((slot) => slot.trackId === trackId)) {
+        return prev.filter((slot) => slot.trackId !== trackId);
+      }
+      return [...prev, { trackId, index }];
+    });
+  }, []);
+
+  const handleRemoveQueueItem = useCallback(
+    (index: number) => {
+      const removed = controllerRef.current?.removeQueueItem(index);
+      if (removed) {
+        setPinnedSlots((prev) => prev.filter((slot) => slot.trackId !== removed.track.id));
+        pushToast(`Removed "${removed.track.title}"`, {
+          tone: 'accent',
+          actionLabel: 'Undo',
+          onAction: () => {
+            controllerRef.current?.undoQueueChange();
+          },
+        });
+      }
+    },
+    [pushToast],
+  );
+
+  const handleUndoQueueChange = useCallback(() => {
+    if (controllerRef.current?.undoQueueChange()) {
+      pushToast('Restored previous queue snapshot', { tone: 'cyan' });
+    }
+  }, [pushToast]);
+
   const rebuildQueue = useCallback(
     (
       nextConfig: QueueConfig,
@@ -578,6 +992,7 @@ export function ConsoleShell({
       signals: BehaviorSignal[],
       blockedIds: ReadonlySet<string>,
       blockedArtistNames: ReadonlySet<string>,
+      pins: PinnedQueueSlot[],
     ) => {
       const controller = controllerRef.current;
       const current = controller?.getState().currentTrack ?? null;
@@ -590,6 +1005,7 @@ export function ConsoleShell({
         behaviorSignals: signals,
         excludedVideoIds: blockedIds,
         blockedArtists: blockedArtistNames,
+        pinnedSlots: pins,
       });
       controller?.setQueue(built);
       setSelectedQueueIndex((prev) =>
@@ -600,8 +1016,23 @@ export function ConsoleShell({
   );
 
   useEffect(() => {
-    rebuildQueue(config, poolTracks, behaviorSignals, unembeddableIds, blockedArtistsSet);
-  }, [config, poolTracks, behaviorSignals, unembeddableIds, blockedArtistsSet, rebuildQueue]);
+    rebuildQueue(
+      config,
+      poolTracks,
+      behaviorSignals,
+      unembeddableIds,
+      blockedArtistsSet,
+      pinnedSlots,
+    );
+  }, [
+    config,
+    poolTracks,
+    behaviorSignals,
+    unembeddableIds,
+    blockedArtistsSet,
+    pinnedSlots,
+    rebuildQueue,
+  ]);
 
   useEffect(() => {
     if (!radioAutoplay || playerState.queue.length >= 4 || poolTracks.length === 0) {
@@ -639,7 +1070,12 @@ export function ConsoleShell({
         setPoolTracks((prev) => {
           const seen = new Set(prev.map((item) => item.id));
           const additions = incoming
-            .filter((item) => !seen.has(item.id) && !unembeddableIds.has(item.sourceId))
+            .filter(
+              (item) =>
+                !seen.has(item.id) &&
+                !unembeddableIds.has(item.sourceId) &&
+                !blockedArtistsSet.has(item.artist.trim().toLowerCase()),
+            )
             .map((item) => ({
               ...item,
               moodTags: item.moodTags.length > 0 ? item.moodTags : config.moodFilters,
@@ -653,7 +1089,14 @@ export function ConsoleShell({
       .finally(() => {
         prefetchInFlightRef.current = false;
       });
-  }, [config, playerState.queue.length, poolTracks, radioAutoplay, unembeddableIds]);
+  }, [
+    blockedArtistsSet,
+    config,
+    playerState.queue.length,
+    poolTracks,
+    radioAutoplay,
+    unembeddableIds,
+  ]);
 
   const handleCloseTour = () => {
     setTourOpenOverride(false);
@@ -677,6 +1120,13 @@ export function ConsoleShell({
   const handleConfigChange = (nextConfig: QueueConfig) => {
     setActivePresetId(null);
     setConfig(nextConfig);
+    if (nextConfig.guardrails) {
+      try {
+        window.localStorage.setItem(GUARDRAILS_STORAGE_KEY, JSON.stringify(nextConfig.guardrails));
+      } catch {
+        void 0;
+      }
+    }
   };
 
   const handleApplyIntent = async (intent: IntentConfigResult) => {
@@ -751,6 +1201,9 @@ export function ConsoleShell({
           if (track.source === 'youtube' && unembeddableIds.has(track.sourceId)) {
             continue;
           }
+          if (blockedArtistsSet.has(track.artist.trim().toLowerCase())) {
+            continue;
+          }
           seen.add(track.id);
           curated.push({
             ...track,
@@ -767,7 +1220,14 @@ export function ConsoleShell({
       }
     }
 
-    rebuildQueue(nextConfig, nextPool, behaviorSignals, unembeddableIds, blockedArtistsSet);
+    rebuildQueue(
+      nextConfig,
+      nextPool,
+      behaviorSignals,
+      unembeddableIds,
+      blockedArtistsSet,
+      pinnedSlots,
+    );
     const nextTopTrack = controllerRef.current?.getState().queue[0]?.track;
     if (nextTopTrack) {
       void controllerRef.current?.playTrack(nextTopTrack);
@@ -813,14 +1273,15 @@ export function ConsoleShell({
     setActivePresetId(preset.id);
     setContextStack([]);
     setLastIntentReasoning(null);
-    setConfig({
+    setConfig((prev) => ({
       moodFilters: preset.moodFilters,
       targetEnergy: preset.targetEnergy,
       energyTolerance: preset.energyTolerance,
       bpmRange: { min: preset.bpmMin, max: preset.bpmMax },
       arcMode: preset.arcMode,
       cooldownTracks: preset.cooldownTracks,
-    });
+      guardrails: prev.guardrails ?? DEFAULT_LISTENING_GUARDRAILS,
+    }));
   };
 
   const handleSavePreset = async (name: string) => {
@@ -975,14 +1436,15 @@ export function ConsoleShell({
       behaviorSignals,
       excludedVideoIds: unembeddableIds,
       blockedArtists: blockedArtistsSet,
+      pinnedSlots,
     });
     const nextQueue =
-      built.length > 1 && built[0]?.track.id === previousFirstId
+      built.length > 1 && built[0]?.track.id === previousFirstId && !built[0]?.pinned
         ? [...built.slice(1), built[0]!]
         : built;
-    controller?.setQueue(nextQueue);
+    controller?.setQueue(nextQueue, { recordUndoReason: 'Re-rolled queue' });
     setSelectedQueueIndex(0);
-  }, [behaviorSignals, blockedArtistsSet, config, poolTracks, unembeddableIds]);
+  }, [behaviorSignals, blockedArtistsSet, config, pinnedSlots, poolTracks, unembeddableIds]);
 
   const shortcutHandlers = useMemo(
     () => ({
@@ -1027,17 +1489,69 @@ export function ConsoleShell({
           void controller.setVolume(lastNonZeroVolumeRef.current || 0.8);
         }
       },
+      onUndoQueue: handleUndoQueueChange,
+      onRemoveSelected: () => {
+        handleRemoveQueueItem(selectedQueueIndex);
+      },
+      onTogglePinSelected: () => {
+        const item = controllerRef.current?.getState().queue[selectedQueueIndex];
+        if (item) {
+          handleTogglePinTrack(item.track.id, selectedQueueIndex);
+        }
+      },
+      onCycleRepeat: () => {
+        controllerRef.current?.cycleRepeatMode();
+      },
+      onDropCue: () => {
+        const st = controllerRef.current?.getState();
+        if (st?.currentTrack) {
+          handleAddCue(st.progressMs, `Cue ${(cuesByTrack[st.currentTrack.id]?.length ?? 0) + 1}`);
+        }
+      },
+      onToggleZenMode: () => {
+        setZenModeOpen((prev) => !prev);
+      },
     }),
     [
+      cuesByTrack,
+      handleAddCue,
       handleMoveQueueItem,
       handleNextWithBehavior,
+      handleRemoveQueueItem,
       handleRerollQueue,
+      handleTogglePinTrack,
       handleToggleSaveTrack,
+      handleUndoQueueChange,
       selectedQueueIndex,
     ],
   );
 
   usePlaybackShortcuts(shortcutHandlers);
+
+  const mediaSessionBinding = useMemo(
+    () => ({
+      currentTrack: playerState.currentTrack,
+      isPlaying: playerState.isPlaying,
+      progressMs: playerState.progressMs,
+      durationMs: playerState.durationMs,
+      playbackRate: playerState.playbackRate ?? 1,
+      onPlay: () => void controllerRef.current?.resumePlayback(),
+      onPause: () => void controllerRef.current?.pausePlayback(),
+      onNext: handleNextWithBehavior,
+      onPrevious: handlePreviousWithBehavior,
+      onSeekTo: (positionMs: number) => void controllerRef.current?.seek(positionMs),
+    }),
+    [
+      handleNextWithBehavior,
+      handlePreviousWithBehavior,
+      playerState.currentTrack,
+      playerState.durationMs,
+      playerState.isPlaying,
+      playerState.playbackRate,
+      playerState.progressMs,
+    ],
+  );
+  useMediaSession(mediaSessionBinding);
 
   const handleRestoreBackup = useCallback((payload: EiSyncBackupPayload) => {
     if (Object.keys(payload.playlists).length > 0) {
@@ -1101,8 +1615,113 @@ export function ConsoleShell({
 
   const activeTourStepId = tourOpen ? DECK_TOUR_STEPS[tourStepIndex]?.id ?? null : null;
 
+  const commandActions = useMemo<CommandPaletteAction[]>(() => {
+    const base: CommandPaletteAction[] = [
+      {
+        id: 'cmd-play-pause',
+        group: 'Action',
+        label: playerState.isPlaying ? 'Pause Playback' : 'Resume Playback',
+        hint: 'Space',
+        run: () => void controllerRef.current?.togglePlayPause(),
+      },
+      {
+        id: 'cmd-reroll',
+        group: 'Action',
+        label: 'Re-roll Queue',
+        hint: 'R',
+        run: handleRerollQueue,
+      },
+      {
+        id: 'cmd-zen',
+        group: 'Action',
+        label: zenModeOpen ? 'Exit Zen Mode' : 'Open Zen Theater Mode',
+        hint: 'Z',
+        run: () => setZenModeOpen((prev) => !prev),
+      },
+      {
+        id: 'cmd-radio',
+        group: 'Action',
+        label: radioAutoplay ? 'Disable Radio Autoplay' : 'Enable Radio Autoplay',
+        run: () => {
+          const next = !radioAutoplay;
+          setRadioAutoplay(next);
+          controllerRef.current?.setRadioAutoplay(next);
+          pushToast(`Radio Autoplay ${next ? 'ON' : 'OFF'}`);
+        },
+      },
+      {
+        id: 'cmd-sleep-30',
+        group: 'Action',
+        label: 'Start 30m Sleep Timer',
+        run: () => {
+          handleStartSleepMinutes(30);
+          pushToast('Sleep Timer set for 30 minutes');
+        },
+      },
+      {
+        id: 'cmd-insights',
+        group: 'Action',
+        label: 'Open Session Insights & Backup',
+        run: () => {
+          setActiveSideTab('insights');
+          setMobileTab('sources');
+        },
+      },
+    ];
+
+    const toneActions: CommandPaletteAction[] = DJ_TONE_PROFILES.map((profile) => ({
+      id: `tone-${profile.id}`,
+      group: 'Tone',
+      label: `Apply ${profile.label}`,
+      hint: profile.subtitle,
+      run: () => {
+        setActivePresetId(null);
+        setLastIntentReasoning(`DJ Tone: ${profile.label} (${profile.subtitle})`);
+        setConfig((prev) => applyDjToneProfile(prev, profile));
+        controllerRef.current?.setCrossfadeSeconds(profile.crossfadeSeconds);
+        pushToast(`Switched DJ Tone to ${profile.label}`);
+      },
+    }));
+
+    const playlistActions: CommandPaletteAction[] = playlistNames.map((name) => ({
+      id: `pl-${name}`,
+      group: 'Playlist',
+      label: `Switch to "${name}"`,
+      hint: `${savedPlaylists[name]?.length ?? 0} tracks`,
+      run: () => {
+        setActivePlaylistName(name);
+        setActiveSideTab('playlist');
+        setMobileTab('sources');
+      },
+    }));
+
+    const trackActions: CommandPaletteAction[] = poolTracks.slice(0, 24).map((track) => ({
+      id: `trk-${track.id}`,
+      group: 'Track',
+      label: `${track.title} — ${track.artist}`,
+      hint: track.bpm ? `${Math.round(track.bpm)} BPM` : undefined,
+      run: () => void controllerRef.current?.playTrack(track),
+    }));
+
+    return [...base, ...toneActions, ...playlistActions, ...trackActions];
+  }, [
+    handleRerollQueue,
+    handleStartSleepMinutes,
+    playerState.isPlaying,
+    playlistNames,
+    poolTracks,
+    pushToast,
+    radioAutoplay,
+    savedPlaylists,
+    zenModeOpen,
+  ]);
+
   return (
-    <div className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text">
+    <div
+      data-studio-accent={themePrefs.accent}
+      data-deck-density={themePrefs.density}
+      className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text"
+    >
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {playerState.currentTrack
           ? `${playerState.isPlaying ? 'Now playing' : 'Paused'}: ${playerState.currentTrack.title} by ${playerState.currentTrack.artist}`
@@ -1116,7 +1735,7 @@ export function ConsoleShell({
         side="right"
         className="pointer-events-none fixed -right-16 top-28 z-0 hidden h-80 w-52 opacity-65 xl:block"
       />
-      <div className="relative z-10 mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-6 sm:py-5">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-3.5 pt-3.5 pb-48 sm:gap-5 sm:px-6 sm:pt-5 sm:pb-40">
         <TopBar
           userEmail={userEmail}
           providerStatus={playerState.providerStatus}
@@ -1125,6 +1744,8 @@ export function ConsoleShell({
             setTourStepIndex(0);
             setTourOpenOverride(true);
           }}
+          onOpenZenMode={() => setZenModeOpen(true)}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
 
         <SpotlightTour
@@ -1135,6 +1756,27 @@ export function ConsoleShell({
         />
 
         <ShortcutOverlay open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+        <CommandPalette
+          open={commandPaletteOpen}
+          actions={commandActions}
+          onClose={() => setCommandPaletteOpen(false)}
+        />
+
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+
+        <ZenModeOverlay
+          open={zenModeOpen}
+          currentTrack={playerState.currentTrack}
+          isPlaying={playerState.isPlaying}
+          progressMs={playerState.progressMs}
+          durationMs={playerState.durationMs}
+          onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
+          onNext={handleNextWithBehavior}
+          onPrevious={handlePreviousWithBehavior}
+          onSeek={(ms) => void controllerRef.current?.seek(ms)}
+          onClose={() => setZenModeOpen(false)}
+        />
 
         <AiCommandBar
           behaviorSignals={behaviorSignals}
@@ -1189,23 +1831,33 @@ export function ConsoleShell({
           <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-7 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
+              arcMode={config.arcMode}
               currentTrack={playerState.currentTrack}
               isPlaying={playerState.isPlaying}
               history={playerState.history}
+              historyJournal={historyJournal}
               selectedIndex={selectedQueueIndex}
               highlighted={activeTourStepId === 'explainable-queue'}
               likedTrackIds={likedTrackIds}
               dislikedTrackIds={dislikedTrackIds}
               savedPlaylistIds={savedPlaylistIds}
+              pinnedTrackIds={pinnedTrackIds}
+              canUndoQueue={playerState.canUndoQueue ?? false}
+              lastUndoReason={playerState.lastUndoReason ?? null}
               onSelectIndex={setSelectedQueueIndex}
               onPlayQueueIndex={handlePlayQueueIndex}
               onMoveItem={handleMoveQueueItem}
               onRerollQueue={handleRerollQueue}
+              onTogglePinTrack={handleTogglePinTrack}
+              onRemoveQueueItem={handleRemoveQueueItem}
+              onUndoQueueChange={handleUndoQueueChange}
               onSignalTrack={recordBehaviorSignal}
               onToggleSaveTrack={handleToggleSaveTrack}
               onReplayHistory={(track) => void controllerRef.current?.replayFromHistory(track)}
+              onPlayNextHistory={(track) => controllerRef.current?.playNext(track)}
               onMoreLikeThis={(track) => void handleMoreLikeThis(track)}
               onBlockArtist={handleBlockArtist}
+              onOpenZenMode={() => setZenModeOpen(true)}
             />
           </div>
 
@@ -1217,7 +1869,13 @@ export function ConsoleShell({
               playlistNames={playlistNames}
               activePlaylistName={activePlaylistName}
               currentTrack={playerState.currentTrack}
+              progressMs={playerState.progressMs}
+              activeTrackCues={activeTrackCues}
+              onAddCue={handleAddCue}
+              onJumpCue={(ms) => void controllerRef.current?.seek(ms)}
+              onDeleteCue={handleDeleteCue}
               history={playerState.history}
+              journalTimestampsMs={journalTimestampsMs}
               behaviorSignals={behaviorSignals}
               config={config}
               crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
@@ -1229,10 +1887,18 @@ export function ConsoleShell({
               onTabChange={setActiveSideTab}
               onSelectPlaylist={setActivePlaylistName}
               onCreatePlaylist={handleCreatePlaylist}
+              onRenamePlaylist={handleRenamePlaylist}
+              onDeletePlaylist={handleDeletePlaylist}
+              onDuplicatePlaylist={handleDuplicatePlaylist}
+              onShareMixtape={handleShareMixtape}
               blockedArtists={blockedArtists}
               onUnblockArtist={handleUnblockArtist}
+              themePrefs={themePrefs}
+              onThemePrefsChange={handleThemePrefsChange}
               onRestoreBackup={handleRestoreBackup}
               onPlayTrack={(track) => void controllerRef.current?.playTrack(track)}
+              onPlayNext={(track) => controllerRef.current?.playNext(track)}
+              onAddToQueue={(track) => controllerRef.current?.addToQueue(track)}
               onAddTracksToPool={handleAddTracksToPool}
               onUpdateTrackMeta={handleUpdateTrackMeta}
               onConfigChange={handleConfigChange}
@@ -1262,7 +1928,7 @@ export function ConsoleShell({
         </main>
       </div>
 
-      <div className="sticky bottom-0 z-30 flex flex-col bg-deck/95 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col bg-deck/95 shadow-[0_-16px_48px_rgba(0,0,0,0.72)] backdrop-blur-xl">
         <nav
           aria-label="Mobile Console Tabs"
           className="grid grid-cols-2 border-t border-border bg-control lg:hidden"
@@ -1301,6 +1967,7 @@ export function ConsoleShell({
             playerState.currentTrack ? savedPlaylistIds.has(playerState.currentTrack.id) : false
           }
           sleepState={sleepState}
+          cuePoints={activeTrackCues}
           onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
           onNext={handleNextWithBehavior}
           onPrevious={handlePreviousWithBehavior}
@@ -1311,6 +1978,11 @@ export function ConsoleShell({
           onStartSleepMinutes={handleStartSleepMinutes}
           onSetSleepEndOfTrack={handleSetSleepEndOfTrack}
           onCancelSleepTimer={handleCancelSleepTimer}
+          onCycleRepeatMode={() => controllerRef.current?.cycleRepeatMode()}
+          onPlaybackRateChange={(rate) => void controllerRef.current?.setPlaybackRate(rate)}
+          onSetLoopStart={(ms) => controllerRef.current?.setLoopStart(ms)}
+          onSetLoopEnd={(ms) => controllerRef.current?.setLoopEnd(ms)}
+          onClearLoop={() => controllerRef.current?.clearLoop()}
           onToggleSaveCurrent={() => {
             if (playerState.currentTrack) {
               handleToggleSaveTrack(playerState.currentTrack);

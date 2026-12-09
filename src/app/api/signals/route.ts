@@ -67,7 +67,11 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   let body: PostSignalBody;
   try {
-    body = (await request.json()) as PostSignalBody;
+    const parsed = (await request.json()) as unknown;
+    if (!parsed || typeof parsed !== 'object') {
+      return NextResponse.json({ error: 'JSON object body is required.' }, { status: 400 });
+    }
+    body = parsed as PostSignalBody;
   } catch {
     return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
   }

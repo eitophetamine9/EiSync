@@ -12,6 +12,12 @@ export interface PlaybackShortcutHandlers {
   onToggleShortcuts?: () => void;
   onToggleSavePlaylist?: () => void;
   onToggleMute?: () => void;
+  onUndoQueue?: () => void;
+  onRemoveSelected?: () => void;
+  onTogglePinSelected?: () => void;
+  onCycleRepeat?: () => void;
+  onDropCue?: () => void;
+  onToggleZenMode?: () => void;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -59,6 +65,24 @@ export function usePlaybackShortcuts(handlers: PlaybackShortcutHandlers): void {
       } else if (key === 'm' && handlers.onToggleMute) {
         event.preventDefault();
         handlers.onToggleMute();
+      } else if (key === 'u' && handlers.onUndoQueue) {
+        event.preventDefault();
+        handlers.onUndoQueue();
+      } else if (key === 'x' && handlers.onRemoveSelected) {
+        event.preventDefault();
+        handlers.onRemoveSelected();
+      } else if (key === 'f' && handlers.onTogglePinSelected) {
+        event.preventDefault();
+        handlers.onTogglePinSelected();
+      } else if (key === 'l' && handlers.onCycleRepeat) {
+        event.preventDefault();
+        handlers.onCycleRepeat();
+      } else if (key === 'c' && handlers.onDropCue) {
+        event.preventDefault();
+        handlers.onDropCue();
+      } else if (key === 'z' && handlers.onToggleZenMode) {
+        event.preventDefault();
+        handlers.onToggleZenMode();
       } else if (event.key === '/' && handlers.onFocusCommandBar) {
         event.preventDefault();
         handlers.onFocusCommandBar();

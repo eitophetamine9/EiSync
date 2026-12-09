@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { FileText, Link2, Play, Plus, Search, Tag } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { FileText, Link2, ListEnd, ListStart, Play, Plus, Search, Tag } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import { searchClientProviders } from '@/lib/providers';
 import { CORE_MOOD_TAGS, type CoreMoodTag, type Track, type TrackSource } from '@/types/track';
@@ -10,6 +10,8 @@ interface TrackBrowserProps {
   poolTracks: Track[];
   isAuthenticated: boolean;
   onPlayTrack: (track: Track) => void;
+  onPlayNext?: (track: Track) => void;
+  onAddToQueue?: (track: Track) => void;
   onAddTracksToPool: (tracks: Track[]) => void;
   onUpdateTrackMeta: (
     track: Track,
@@ -40,6 +42,8 @@ export function TrackBrowser({
   poolTracks,
   isAuthenticated,
   onPlayTrack,
+  onPlayNext,
+  onAddToQueue,
   onAddTracksToPool,
   onUpdateTrackMeta,
 }: TrackBrowserProps) {
@@ -48,13 +52,15 @@ export function TrackBrowser({
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [pasteModeOpen, setPasteModeOpen] = useState(false);
   const [pastedTracklist, setPastedTracklist] = useState('');
+  const importLockRef = useRef(false);
 
   const handleImportTracklistText = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = pastedTracklist.trim();
-    if (!trimmed || importing) {
+    if (!trimmed || importing || importLockRef.current) {
       return;
     }
+    importLockRef.current = true;
     setImporting(true);
     setImportStatus(null);
     try {
@@ -80,6 +86,7 @@ export function TrackBrowser({
     } catch {
       setImportStatus('Network error while resolving pasted tracklist.');
     } finally {
+      importLockRef.current = false;
       setImporting(false);
     }
   };
@@ -137,9 +144,10 @@ export function TrackBrowser({
   const handleImportPlaylist = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = playlistUrl.trim();
-    if (!trimmed || importing) {
+    if (!trimmed || importing || importLockRef.current) {
       return;
     }
+    importLockRef.current = true;
     setImporting(true);
     setImportStatus(null);
     try {
@@ -166,6 +174,7 @@ export function TrackBrowser({
     } catch {
       setImportStatus('Network error while importing playlist.');
     } finally {
+      importLockRef.current = false;
       setImporting(false);
     }
   };
@@ -211,7 +220,7 @@ export function TrackBrowser({
 
       <form
         onSubmit={handleImportPlaylist}
-        className="flex flex-col gap-2 rounded-[2px] border border-border bg-control p-2.5"
+        className="flex flex-col gap-2.5 rounded-[6px] border border-border/80 bg-control/75 p-3"
       >
         <div className="flex items-center justify-between gap-2">
           <label
@@ -236,7 +245,12 @@ export function TrackBrowser({
             <textarea
               rows={3}
               value={pastedTracklist}
-              onChange={(event) => setPastedTracklist(event.target.value)}
+              onChange={(event) => {
+                setPastedTracklist(event.target.value);
+                if (importStatus) {
+                  setImportStatus(null);
+                }
+              }}
               placeholder={'Paste lines like:\nFrank Ocean - Ivy\nSZA - Kill Bill'}
               className="w-full rounded-[2px] border border-border bg-deck p-2 font-mono text-xs text-text placeholder:text-muted"
             />
@@ -256,7 +270,12 @@ export function TrackBrowser({
             id="playlist-import-url"
             type="url"
             value={playlistUrl}
-            onChange={(event) => setPlaylistUrl(event.target.value)}
+            onChange={(event) => {
+              setPlaylistUrl(event.target.value);
+              if (importStatus) {
+                setImportStatus(null);
+              }
+            }}
             placeholder="Paste YouTube or public Spotify playlist URL"
             className="min-h-10 min-w-0 flex-1 rounded-[2px] border border-border bg-deck px-2.5 text-xs text-text placeholder:text-muted"
           />
@@ -306,25 +325,27 @@ export function TrackBrowser({
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {(['all', 'youtube', 'spotify'] as const).map((src) => (
-            <button
-              key={src}
-              type="button"
-              onClick={() => setSourceFilter(src)}
-              className={`min-h-9 cursor-pointer rounded-[2px] border px-2.5 font-mono text-[11px] uppercase transition-colors ${
-                sourceFilter === src
-                  ? 'border-accent bg-accent/15 text-accent'
-                  : 'border-border bg-control text-muted hover:text-text'
-              }`}
-            >
-              {src}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1 rounded-[6px] border border-border/70 bg-control/90 p-0.5">
+            {(['all', 'youtube', 'spotify'] as const).map((src) => (
+              <button
+                key={src}
+                type="button"
+                onClick={() => setSourceFilter(src)}
+                className={`min-h-8 cursor-pointer rounded-[4px] px-2.5 font-mono text-[11px] uppercase transition-colors ${
+                  sourceFilter === src
+                    ? 'bg-accent/20 text-accent font-semibold'
+                    : 'text-muted hover:text-text'
+                }`}
+              >
+                {src}
+              </button>
+            ))}
+          </div>
           <button
             type="submit"
             disabled={searching}
-            className="ml-auto min-h-9 cursor-pointer rounded-[2px] bg-accent px-3.5 text-xs font-semibold text-on-accent uppercase transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="ml-auto min-h-9 cursor-pointer rounded-[6px] bg-accent px-4 text-xs font-semibold text-on-accent uppercase transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {searching ? 'Searching…' : 'Search'}
           </button>
@@ -333,7 +354,7 @@ export function TrackBrowser({
 
       <ul
         data-lenis-prevent
-        className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/40 lg:max-h-[26rem] lg:overflow-y-auto"
+        className="console-scroll flex flex-col divide-y divide-border/70 overflow-hidden rounded-[6px] border border-border/80 bg-control/55 lg:max-h-[26rem] lg:overflow-y-auto"
       >
         {displayedTracks.map((track) => {
           const isEditing = editingTrackId === track.id;
@@ -342,22 +363,22 @@ export function TrackBrowser({
           return (
             <li
               key={track.id}
-              className="flex flex-col gap-2 p-2.5 transition-colors hover:bg-control"
+              className="flex flex-col gap-2 px-3 py-3 transition-colors hover:bg-deck/75"
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start justify-between gap-2.5">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <SourceBadge source={track.source} compact />
-                    <span className="truncate text-sm font-medium text-text">
+                    <span className="truncate text-sm font-semibold text-text">
                       {track.title}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted">
-                    <span className="truncate">{track.artist}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-muted">
+                    <span className="truncate font-medium">{track.artist}</span>
                     <span className="font-mono text-[11px] tabular-nums">
                       {formatDuration(track.durationMs)}
                     </span>
-                    <span className="font-mono text-[11px] tabular-nums">
+                    <span className="font-mono text-[11px] text-cyan/85 tabular-nums">
                       {track.energy !== null ? `E:${track.energy.toFixed(2)}` : 'E:--'}
                     </span>
                     <span className="font-mono text-[11px] tabular-nums">
@@ -371,18 +392,40 @@ export function TrackBrowser({
                     type="button"
                     aria-label={`Play ${track.title}`}
                     onClick={() => onPlayTrack(track)}
-                    className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent transition-colors hover:border-accent"
+                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[5px] border border-border/80 bg-deck text-accent transition-colors hover:border-accent hover:bg-accent hover:text-on-accent"
                   >
-                    <Play className="h-4 w-4" aria-hidden="true" />
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
+                  {onPlayNext ? (
+                    <button
+                      type="button"
+                      aria-label={`Play ${track.title} next`}
+                      title="Play next"
+                      onClick={() => onPlayNext(track)}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[5px] border border-border/80 bg-deck text-cyan transition-colors hover:border-cyan"
+                    >
+                      <ListStart className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {onAddToQueue ? (
+                    <button
+                      type="button"
+                      aria-label={`Append ${track.title} to queue`}
+                      title="Add to queue"
+                      onClick={() => onAddToQueue(track)}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[5px] border border-border/80 bg-deck text-muted transition-colors hover:border-cyan hover:text-text"
+                    >
+                      <ListEnd className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
                   {!inPool ? (
                     <button
                       type="button"
                       aria-label={`Add ${track.title} to crate`}
                       onClick={() => onAddTracksToPool([track])}
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-text transition-colors hover:border-accent"
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[5px] border border-border/80 bg-deck text-text transition-colors hover:border-accent"
                     >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   ) : null}
                   <button
@@ -390,10 +433,10 @@ export function TrackBrowser({
                     aria-label={`Edit tags for ${track.title}`}
                     aria-expanded={isEditing}
                     onClick={() => setEditingTrackId(isEditing ? null : track.id)}
-                    className={`inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border transition-colors ${
+                    className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[5px] border transition-colors ${
                       isEditing
                         ? 'border-accent bg-accent/15 text-accent'
-                        : 'border-border bg-deck text-muted hover:text-text'
+                        : 'border-border/80 bg-deck text-muted hover:text-text'
                     }`}
                   >
                     <Tag className="h-3.5 w-3.5" aria-hidden="true" />
