@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import {
+  Activity,
   ArrowDown,
   ArrowUp,
   Ban,
@@ -24,6 +25,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { EnergyArcChart } from '@/components/console/EnergyArcChart';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SonicWaveVisualizer } from '@/components/ui/SonicWaveVisualizer';
 import { SourceBadge } from '@/components/ui/SourceBadge';
@@ -33,6 +35,7 @@ import type { Track } from '@/types/track';
 
 interface LiveQueuePanelProps {
   queue: QueuedTrack[];
+  arcMode?: ArcMode;
   currentTrack?: Track | null;
   isPlaying?: boolean;
   history?: Track[];
@@ -61,6 +64,7 @@ interface LiveQueuePanelProps {
 
 export function LiveQueuePanel({
   queue,
+  arcMode = 'steady',
   currentTrack = null,
   isPlaying = false,
   history = [],
@@ -87,6 +91,7 @@ export function LiveQueuePanel({
   onBlockArtist,
 }: LiveQueuePanelProps) {
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
+  const [arcOpen, setArcOpen] = useState(false);
   const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
   const [queueFilter, setQueueFilter] = useState('');
 
@@ -347,33 +352,59 @@ export function LiveQueuePanel({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
-              aria-hidden="true"
-            />
-            <label htmlFor="live-queue-filter" className="sr-only">
-              Filter upcoming queue
-            </label>
-            <input
-              id="live-queue-filter"
-              type="text"
-              value={queueFilter}
-              onChange={(event) => setQueueFilter(event.target.value)}
-              placeholder="Filter Up Next by title, artist, mood, or source..."
-              className="min-h-9 w-full rounded-[2px] border border-border bg-control/80 pl-8 pr-8 font-mono text-xs text-text placeholder:text-muted focus:border-cyan focus:outline-none"
-            />
-            {queueFilter ? (
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
+                aria-hidden="true"
+              />
+              <label htmlFor="live-queue-filter" className="sr-only">
+                Filter upcoming queue
+              </label>
+              <input
+                id="live-queue-filter"
+                type="text"
+                value={queueFilter}
+                onChange={(event) => setQueueFilter(event.target.value)}
+                placeholder="Filter Up Next by title, artist, mood, or source..."
+                className="min-h-9 w-full rounded-[2px] border border-border bg-control/80 pl-8 pr-8 font-mono text-xs text-text placeholder:text-muted focus:border-cyan focus:outline-none"
+              />
+              {queueFilter ? (
+                <button
+                  type="button"
+                  aria-label="Clear queue filter"
+                  onClick={() => setQueueFilter('')}
+                  className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[2px] text-muted hover:text-text"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+            {queue.length >= 2 ? (
               <button
                 type="button"
-                aria-label="Clear queue filter"
-                onClick={() => setQueueFilter('')}
-                className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[2px] text-muted hover:text-text"
+                aria-expanded={arcOpen}
+                onClick={() => setArcOpen((prev) => !prev)}
+                className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-[2px] border px-2.5 font-mono text-[10px] uppercase transition-colors ${
+                  arcOpen
+                    ? 'border-cyan bg-cyan/15 text-cyan'
+                    : 'border-border bg-control text-muted hover:border-cyan hover:text-text'
+                }`}
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                Arc
               </button>
             ) : null}
           </div>
+
+          {arcOpen ? (
+            <EnergyArcChart
+              queue={queue}
+              arcMode={arcMode}
+              selectedIndex={selectedIndex}
+              onSelectIndex={onSelectIndex}
+            />
+          ) : null}
 
           {visibleQueueEntries.length === 0 ? (
             <div className="rounded-[2px] border border-dashed border-border p-6 text-center text-xs text-muted">
