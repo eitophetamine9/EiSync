@@ -5,6 +5,15 @@ export type ProviderConnectionStatus = 'disconnected' | 'ready' | 'error';
 
 export type SleepTimerMode = 'off' | 'countdown' | 'end_of_track';
 
+export type RepeatMode = 'off' | 'track' | 'queue';
+
+export type PlaybackRate = 0.75 | 0.85 | 1 | 1.15 | 1.25 | 1.5;
+
+export interface AbLoopState {
+  startMs: number | null;
+  endMs: number | null;
+}
+
 export interface SleepTimerState {
   mode: SleepTimerMode;
   remainingSeconds: number;
@@ -31,6 +40,9 @@ export interface UnifiedPlayerState {
   errorMessage: string | null;
   crossfadeSeconds?: number;
   radioAutoplay?: boolean;
+  repeatMode?: RepeatMode;
+  playbackRate?: PlaybackRate;
+  abLoop?: AbLoopState;
   canUndoQueue?: boolean;
   lastUndoReason?: string | null;
 }
@@ -51,6 +63,7 @@ export interface PlaybackAdapter {
   syncState?(): Promise<AdapterSyncSnapshot | null>;
   seek(positionMs: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
+  setPlaybackRate?(rate: number): Promise<void>;
   rampVolume?(targetPercent: number, durationMs: number): Promise<void>;
   destroy(): void;
 }
