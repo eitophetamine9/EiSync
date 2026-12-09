@@ -31,6 +31,14 @@ export interface Track {
   bpm: number | null;
 }
 
+export interface TrackCuePoint {
+  id: string;
+  trackId: string;
+  positionMs: number;
+  label: string;
+  createdAtMs: number;
+}
+
 export interface TrackSearchResult {
   tracks: Track[];
   source: TrackSource | 'all';
