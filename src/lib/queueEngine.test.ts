@@ -329,4 +329,59 @@ describe('buildDynamicQueue', () => {
     expect(queue).toHaveLength(1);
     expect(queue[0]?.track.id).toBe('youtube:orig');
   });
+
+  it('preserves pinned slots across scoring updates and handles edge-case pins cleanly', () => {
+    const lowMatch = makeTrack({
+      id: 'yt:low',
+      artist: 'Low Match',
+      moodTags: ['Upbeat'],
+      energy: 0.95,
+      bpm: 170,
+    });
+    const highMatch = makeTrack({
+      id: 'yt:high',
+      artist: 'High Match',
+      moodTags: ['Late-Night'],
+      energy: 0.5,
+      bpm: 110,
+    });
+    const midMatch = makeTrack({
+      id: 'yt:mid',
+      artist: 'Mid Match',
+      moodTags: ['Late-Night'],
+      energy: 0.55,
+      bpm: 115,
+    });
+    const blocked = makeTrack({
+      id: 'yt:blocked',
+      artist: 'Blocked Artist',
+      moodTags: ['Late-Night'],
+    });
+
+    const queue = buildDynamicQueue({
+      candidates: [lowMatch, highMatch, midMatch, blocked],
+      config: baseConfig,
+      blockedArtists: new Set(['blocked artist']),
+      pinnedSlots: [
+        { trackId: 'yt:low', index: 0 },
+        { trackId: 'yt:mid', index: 99 },
+        { trackId: 'yt:blocked', index: 1 },
+        { trackId: 'yt:missing', index: -5 },
+      ],
+    });
+
+    expect(queue.map((item) => item.track.id)).toEqual(['yt:low', 'yt:high', 'yt:mid']);
+    expect(queue[0]?.pinned).toBe(true);
+    expect(queue[1]?.pinned).toBeUndefined();
+    expect(queue[2]?.pinned).toBe(true);
+  });
+
+  it('handles empty candidate pools gracefully even when stale pins are provided', () => {
+    const queue = buildDynamicQueue({
+      candidates: [],
+      config: baseConfig,
+      pinnedSlots: [{ trackId: 'yt:ghost', index: 0 }],
+    });
+    expect(queue).toEqual([]);
+  });
 });
