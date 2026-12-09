@@ -84,7 +84,7 @@ export function ZenModeOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Zen Theater Mode"
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-canvas/95 p-5 backdrop-blur-lg sm:p-8"
+      className="fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-[radial-gradient(ellipse_at_top,rgba(77,201,230,0.12),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(255,107,26,0.12),transparent_55%),rgba(12,13,16,0.97)] p-5 backdrop-blur-xl sm:p-8"
     >
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-2 font-mono text-xs tracking-wider text-cyan uppercase">
