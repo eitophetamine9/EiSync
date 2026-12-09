@@ -1,6 +1,7 @@
 import type {
   PlaybackAdapter,
   ProviderConnectionStatus,
+  QueueUndoSnapshot,
   UnifiedPlayerState,
 } from '@/types/player';
 import type { QueuedTrack } from '@/types/queue';
@@ -25,7 +26,11 @@ export const INITIAL_PLAYER_STATE: UnifiedPlayerState = {
   },
   errorMessage: null,
   crossfadeSeconds: 0,
+  canUndoQueue: false,
+  lastUndoReason: null,
 };
+
+const MAX_UNDO_HISTORY = 10;
 
 export interface PlaybackControllerOptions {
   resolveYouTubeMatch?: (
@@ -41,6 +46,7 @@ export class PlaybackController {
   private readonly unembeddableIds = new Set<string>();
   private readonly unembeddableListeners = new Set<UnembeddableListener>();
   private readonly resolvedYouTubeIds = new Map<string, string>();
+  private readonly undoStack: QueueUndoSnapshot[] = [];
   private readonly resolveYouTubeMatchFn: (
     track: Track,
     excludedIds: ReadonlySet<string>,
@@ -212,11 +218,87 @@ export class PlaybackController {
     }
   }
 
-  setQueue(queue: QueuedTrack[]): void {
+  setQueue(queue: QueuedTrack[], options?: { recordUndoReason?: string }): void {
+    if (options?.recordUndoReason) {
+      this.pushUndoSnapshot(options.recordUndoReason);
+    }
     const filtered = queue.filter(
       (item) => !(item.track.source === 'youtube' && this.unembeddableIds.has(item.track.sourceId)),
     );
     this.setState({ queue: filtered });
+  }
+
+  pushUndoSnapshot(reason: string): void {
+    this.undoStack.push({
+      queue: [...this.state.queue],
+      reason,
+      timestampMs: Date.now(),
+    });
+    if (this.undoStack.length > MAX_UNDO_HISTORY) {
+      this.undoStack.shift();
+    }
+    this.setState({
+      canUndoQueue: this.undoStack.length > 0,
+      lastUndoReason: this.undoStack[this.undoStack.length - 1]?.reason ?? null,
+    });
+  }
+
+  undoQueueChange(): boolean {
+    const snapshot = this.undoStack.pop();
+    if (!snapshot) {
+      return false;
+    }
+    this.setState({
+      queue: snapshot.queue,
+      canUndoQueue: this.undoStack.length > 0,
+      lastUndoReason: this.undoStack[this.undoStack.length - 1]?.reason ?? null,
+    });
+    return true;
+  }
+
+  removeQueueItem(index: number): QueuedTrack | null {
+    if (!Number.isInteger(index) || index < 0 || index >= this.state.queue.length) {
+      return null;
+    }
+    const target = this.state.queue[index];
+    if (!target) {
+      return null;
+    }
+    this.pushUndoSnapshot(`Removed "${target.track.title}"`);
+    const nextQueue = this.state.queue.filter((_, idx) => idx !== index);
+    this.setState({ queue: nextQueue });
+    return target;
+  }
+
+  playNext(track: Track): void {
+    const withoutDup = this.state.queue.filter((item) => item.track.id !== track.id);
+    const entry: QueuedTrack = {
+      track,
+      score: 1,
+      targetEnergyAtSlot: track.energy ?? 0.5,
+      matchReasons: ['Queued next'],
+      matchSummary: 'Matched: Queued next',
+      scoreBreakdown: { mood: 100, energy: 100, bpm: 100, taste: 0 },
+      pinned: true,
+    };
+    this.pushUndoSnapshot(`Queued "${track.title}" next`);
+    this.setState({ queue: [entry, ...withoutDup] });
+  }
+
+  addToQueue(track: Track): void {
+    if (this.state.queue.some((item) => item.track.id === track.id)) {
+      return;
+    }
+    const entry: QueuedTrack = {
+      track,
+      score: 0.9,
+      targetEnergyAtSlot: track.energy ?? 0.5,
+      matchReasons: ['Added to queue'],
+      matchSummary: 'Matched: Added to queue',
+      scoreBreakdown: { mood: 90, energy: 90, bpm: 90, taste: 0 },
+    };
+    this.pushUndoSnapshot(`Added "${track.title}" to queue`);
+    this.setState({ queue: [...this.state.queue, entry] });
   }
 
   moveQueueItem(fromIndex: number, toIndex: number): void {
