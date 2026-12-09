@@ -3,19 +3,25 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
+  ArrowUpDown,
   Bookmark,
   Check,
   Copy,
+  CopyPlus,
   Disc3,
   Download,
   FileSpreadsheet,
   FolderPlus,
   ListPlus,
+  Pencil,
   Play,
+  Search,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import { exportPlaylistToCsv, exportPlaylistToM3u } from '@/lib/playlistFormats';
+import { sortPlaylistTracks, type PlaylistSortKey } from '@/lib/playlistUtils';
 import type { Track } from '@/types/track';
 
 interface SavedPlaylistPanelProps {
@@ -24,6 +30,10 @@ interface SavedPlaylistPanelProps {
   activePlaylistName?: string;
   onSelectPlaylist?: (name: string) => void;
   onCreatePlaylist?: (name: string) => void;
+  onRenamePlaylist?: (fromName: string, toName: string) => void;
+  onDeletePlaylist?: (name: string) => void;
+  onDuplicatePlaylist?: (name: string) => void;
+  onShareMixtape?: (title: string, tracks: Track[]) => Promise<string | null>;
   onPlayTrack: (track: Track) => void;
   onRemoveTrack: (track: Track) => void;
   onLoadAllToDeck: () => void;
@@ -35,13 +45,23 @@ export function SavedPlaylistPanel({
   activePlaylistName = 'My Playlist',
   onSelectPlaylist,
   onCreatePlaylist,
+  onRenamePlaylist,
+  onDeletePlaylist,
+  onDuplicatePlaylist,
+  onShareMixtape,
   onPlayTrack,
   onRemoveTrack,
   onLoadAllToDeck,
 }: SavedPlaylistPanelProps) {
   const [copiedMode, setCopiedMode] = useState<'text' | 'csv' | 'share' | null>(null);
   const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState('');
+  const [renameDraft, setRenameDraft] = useState('');
+  const [filterText, setFilterText] = useState('');
+  const [sortKey, setSortKey] = useState<PlaylistSortKey>('added');
+  const [sharing, setSharing] = useState(false);
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -73,6 +93,50 @@ export function SavedPlaylistPanel({
     setNewName('');
     setCreating(false);
   };
+
+  const handleRenameSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleaned = renameDraft.trim();
+    if (!cleaned || cleaned === activePlaylistName || !onRenamePlaylist) {
+      setRenaming(false);
+      return;
+    }
+    onRenamePlaylist(activePlaylistName, cleaned);
+    setRenameDraft('');
+    setRenaming(false);
+  };
+
+  const handleShareClick = async () => {
+    if (!onShareMixtape || tracks.length === 0 || sharing) {
+      return;
+    }
+    setSharing(true);
+    setShareStatus(null);
+    try {
+      const url = await onShareMixtape(activePlaylistName, tracks);
+      if (url) {
+        await navigator.clipboard?.writeText(url).catch(() => undefined);
+        flashCopied('share');
+        setShareStatus(`Mixtape link copied: ${url}`);
+      } else {
+        setShareStatus('Could not publish mixtape link right now.');
+      }
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const normalizedFilter = filterText.trim().toLowerCase();
+  const displayedTracks = sortPlaylistTracks(
+    normalizedFilter
+      ? tracks.filter(
+          (item) =>
+            item.title.toLowerCase().includes(normalizedFilter) ||
+            item.artist.toLowerCase().includes(normalizedFilter),
+        )
+      : tracks,
+    sortKey,
+  );
 
   const handleCopyTracklist = () => {
     const text = tracks
@@ -122,17 +186,79 @@ export function SavedPlaylistPanel({
           </select>
         </div>
 
-        {onCreatePlaylist ? (
-          <button
-            type="button"
-            onClick={() => setCreating((prev) => !prev)}
-            className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-deck px-2 font-mono text-[11px] text-cyan transition-colors hover:border-cyan"
-          >
-            <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            New
-          </button>
-        ) : null}
+        <div className="flex items-center gap-1">
+          {onCreatePlaylist ? (
+            <button
+              type="button"
+              onClick={() => {
+                setRenaming(false);
+                setCreating((prev) => !prev);
+              }}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-deck px-2 font-mono text-[11px] text-cyan transition-colors hover:border-cyan"
+            >
+              <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              New
+            </button>
+          ) : null}
+          {onRenamePlaylist ? (
+            <button
+              type="button"
+              aria-label={`Rename playlist ${activePlaylistName}`}
+              title="Rename playlist"
+              onClick={() => {
+                setCreating(false);
+                setRenameDraft(activePlaylistName);
+                setRenaming((prev) => !prev);
+              }}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-cyan hover:text-text"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+          {onDuplicatePlaylist ? (
+            <button
+              type="button"
+              aria-label={`Duplicate playlist ${activePlaylistName}`}
+              title="Duplicate playlist"
+              onClick={() => onDuplicatePlaylist(activePlaylistName)}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-cyan hover:text-text"
+            >
+              <CopyPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+          {onDeletePlaylist && playlistNames.length > 1 ? (
+            <button
+              type="button"
+              aria-label={`Delete playlist ${activePlaylistName}`}
+              title="Delete playlist"
+              onClick={() => onDeletePlaylist(activePlaylistName)}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </div>
+
+      {renaming ? (
+        <form onSubmit={handleRenameSubmit} className="flex gap-1.5">
+          <input
+            type="text"
+            value={renameDraft}
+            onChange={(event) => setRenameDraft(event.target.value)}
+            placeholder="New playlist name"
+            maxLength={60}
+            className="min-h-9 min-w-0 flex-1 rounded-[2px] border border-border bg-control px-2.5 text-xs text-text placeholder:text-muted"
+          />
+          <button
+            type="submit"
+            disabled={!renameDraft.trim()}
+            className="min-h-9 cursor-pointer rounded-[2px] bg-cyan px-3 font-mono text-[11px] font-semibold text-canvas disabled:opacity-45"
+          >
+            Rename
+          </button>
+        </form>
+      ) : null}
 
       {creating ? (
         <form onSubmit={handleCreateSubmit} className="flex gap-1.5">
@@ -179,6 +305,21 @@ export function SavedPlaylistPanel({
             </button>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {onShareMixtape ? (
+                <button
+                  type="button"
+                  disabled={sharing}
+                  onClick={() => void handleShareClick()}
+                  className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-cyan/50 bg-cyan/10 px-2 font-mono text-[10px] text-cyan transition-colors hover:bg-cyan hover:text-canvas disabled:opacity-50"
+                >
+                  {copiedMode === 'share' ? (
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <Share2 className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {sharing ? 'Publishing…' : copiedMode === 'share' ? 'Copied' : 'Share'}
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={handleDownloadM3u}
@@ -214,11 +355,48 @@ export function SavedPlaylistPanel({
             </div>
           </div>
 
+          {shareStatus ? (
+            <p role="status" className="truncate font-mono text-[11px] text-cyan">
+              {shareStatus}
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={filterText}
+                onChange={(event) => setFilterText(event.target.value)}
+                placeholder="Filter crate tracks..."
+                className="min-h-8 w-full rounded-[2px] border border-border bg-control pl-7 pr-2 font-mono text-[11px] text-text placeholder:text-muted focus:border-cyan focus:outline-none"
+              />
+            </div>
+            <label className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-control px-2 font-mono text-[10px] text-muted">
+              <ArrowUpDown className="h-3 w-3 text-cyan" aria-hidden="true" />
+              <select
+                aria-label="Sort playlist tracks"
+                value={sortKey}
+                onChange={(event) => setSortKey(event.target.value as PlaylistSortKey)}
+                className="min-h-8 bg-transparent font-mono text-[11px] text-text focus:outline-none"
+              >
+                <option value="added">Added</option>
+                <option value="bpm_asc">BPM ↑</option>
+                <option value="bpm_desc">BPM ↓</option>
+                <option value="energy_desc">Energy ↓</option>
+                <option value="artist_asc">Artist A-Z</option>
+              </select>
+            </label>
+          </div>
+
           <ol
             data-lenis-prevent
             className="console-scroll flex max-h-96 flex-col divide-y divide-border overflow-y-auto rounded-[2px] border border-border bg-control/60"
           >
-            {tracks.map((track) => (
+            {displayedTracks.map((track) => (
               <li
                 key={track.id}
                 className="flex items-center justify-between gap-2.5 px-3 py-2 transition-colors hover:bg-deck/70"
