@@ -11,12 +11,16 @@ import {
   Disc3,
   History,
   ListMusic,
+  Pin,
+  PinOff,
   Play,
   RotateCw,
   Search,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
@@ -35,10 +39,16 @@ interface LiveQueuePanelProps {
   likedTrackIds?: ReadonlySet<string>;
   dislikedTrackIds?: ReadonlySet<string>;
   savedPlaylistIds?: ReadonlySet<string>;
+  pinnedTrackIds?: ReadonlySet<string>;
+  canUndoQueue?: boolean;
+  lastUndoReason?: string | null;
   onSelectIndex: (index: number) => void;
   onPlayQueueIndex: (index: number) => void;
   onMoveItem: (fromIndex: number, toIndex: number) => void;
   onRerollQueue: () => void;
+  onTogglePinTrack?: (trackId: string, index: number) => void;
+  onRemoveQueueItem?: (index: number) => void;
+  onUndoQueueChange?: () => void;
   onSignalTrack?: (track: Track, kind: BehaviorSignalKind) => void;
   onToggleSaveTrack?: (track: Track) => void;
   onReplayHistory?: (track: Track) => void;
@@ -56,10 +66,16 @@ export function LiveQueuePanel({
   likedTrackIds,
   dislikedTrackIds,
   savedPlaylistIds,
+  pinnedTrackIds,
+  canUndoQueue = false,
+  lastUndoReason = null,
   onSelectIndex,
   onPlayQueueIndex,
   onMoveItem,
   onRerollQueue,
+  onTogglePinTrack,
+  onRemoveQueueItem,
+  onUndoQueueChange,
   onSignalTrack,
   onToggleSaveTrack,
   onReplayHistory,
@@ -120,17 +136,30 @@ export function LiveQueuePanel({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onRerollQueue}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
-        >
-          <RotateCw className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-          Re-roll
-          <kbd className="ml-0.5 hidden rounded-[2px] bg-deck px-1 font-mono text-[10px] text-muted sm:inline">
-            R
-          </kbd>
-        </button>
+        <div className="flex items-center gap-1.5">
+          {canUndoQueue && onUndoQueueChange ? (
+            <button
+              type="button"
+              onClick={onUndoQueueChange}
+              title={lastUndoReason ?? 'Undo last queue change (U)'}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-cyan/50 bg-cyan/10 px-2.5 py-1.5 font-mono text-[11px] font-medium text-cyan transition-colors hover:bg-cyan hover:text-canvas"
+            >
+              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Undo</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onRerollQueue}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
+          >
+            <RotateCw className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            Re-roll
+            <kbd className="ml-0.5 hidden rounded-[2px] bg-deck px-1 font-mono text-[10px] text-muted sm:inline">
+              R
+            </kbd>
+          </button>
+        </div>
       </div>
 
       {currentTrack ? (
@@ -382,6 +411,11 @@ export function LiveQueuePanel({
                             Next
                           </span>
                         ) : null}
+                        {item.pinned || pinnedTrackIds?.has(item.track.id) ? (
+                          <span className="shrink-0 rounded-[2px] bg-accent/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-accent uppercase">
+                            Pinned
+                          </span>
+                        ) : null}
                         <SourceBadge source={item.track.source} compact />
                         <span className="truncate text-sm font-medium text-text">
                           {item.track.title}
@@ -475,6 +509,50 @@ export function LiveQueuePanel({
                           className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
                         >
                           <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                      {onTogglePinTrack ? (
+                        <button
+                          type="button"
+                          aria-label={
+                            item.pinned || pinnedTrackIds?.has(item.track.id)
+                              ? `Unpin ${item.track.title}`
+                              : `Pin ${item.track.title} to slot ${index + 1}`
+                          }
+                          title={
+                            item.pinned || pinnedTrackIds?.has(item.track.id)
+                              ? 'Unpin slot (F)'
+                              : 'Pin slot across re-rolls (F)'
+                          }
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onTogglePinTrack(item.track.id, index);
+                          }}
+                          className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border bg-deck transition-colors ${
+                            item.pinned || pinnedTrackIds?.has(item.track.id)
+                              ? 'border-accent text-accent'
+                              : 'border-border text-muted hover:text-text'
+                          }`}
+                        >
+                          {item.pinned || pinnedTrackIds?.has(item.track.id) ? (
+                            <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      ) : null}
+                      {onRemoveQueueItem ? (
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.track.title} from queue`}
+                          title="Remove from queue (X)"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onRemoveQueueItem(index);
+                          }}
+                          className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       ) : null}
                       <button
