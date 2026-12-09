@@ -27,7 +27,8 @@ import {
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SonicWaveVisualizer } from '@/components/ui/SonicWaveVisualizer';
 import { SourceBadge } from '@/components/ui/SourceBadge';
-import type { BehaviorSignalKind, QueuedTrack } from '@/types/queue';
+import { analyzeQueueTransitions } from '@/lib/transitionAnalyzer';
+import type { ArcMode, BehaviorSignalKind, QueuedTrack } from '@/types/queue';
 import type { Track } from '@/types/track';
 
 interface LiveQueuePanelProps {
@@ -88,6 +89,10 @@ export function LiveQueuePanel({
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
   const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
   const [queueFilter, setQueueFilter] = useState('');
+
+  const transitionByToId = new Map(
+    analyzeQueueTransitions(currentTrack, queue).map((metric) => [metric.toTrackId, metric]),
+  );
 
   const normalizedFilter = queueFilter.trim().toLowerCase();
   const visibleQueueEntries = queue
@@ -442,6 +447,25 @@ export function LiveQueuePanel({
                         <span className="hidden truncate text-[11px] text-cyan sm:inline">
                           {item.matchSummary}
                         </span>
+                        {(() => {
+                          const transition = transitionByToId.get(item.track.id);
+                          if (!transition) {
+                            return null;
+                          }
+                          return (
+                            <span
+                              className={`hidden shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-[9px] uppercase md:inline ${
+                                transition.quality === 'smooth'
+                                  ? 'border-cyan/40 text-cyan'
+                                  : transition.quality === 'moderate'
+                                    ? 'border-border text-muted'
+                                    : 'border-accent/50 text-accent'
+                              }`}
+                            >
+                              {transition.label}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
