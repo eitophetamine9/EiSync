@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { Check, Layers, Plus, Share2, Sparkles, Terminal, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Clock, Layers, Plus, Share2, Sparkles, Terminal, X } from 'lucide-react';
 import { inferIntentHeuristic } from '@/lib/ai/heuristics';
+import { getTimeOfDayVibes } from '@/lib/timeOfDayVibes';
 import type {
   BehaviorSignal,
   IntentConfigResult,
@@ -52,6 +53,19 @@ export function AiCommandBar({
   const [loading, setLoading] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [localHour, setLocalHour] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) {
+        setLocalHour(new Date().getHours());
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const runIntentForStack = async (nextStack: string[], primaryPrompt: string) => {
     const cleaned = nextStack.map((item) => item.trim()).filter(Boolean).slice(-5);
@@ -139,6 +153,7 @@ export function AiCommandBar({
 
   const earlySkipsCount = behaviorSignals.filter((item) => item.kind === 'skipped_early').length;
   const quickPresets = presets.slice(0, 3);
+  const timeVibes = localHour !== null ? getTimeOfDayVibes(localHour) : [];
 
   return (
     <section
@@ -285,6 +300,20 @@ export function AiCommandBar({
               </button>
             );
           })}
+          {contextStack.length === 0
+            ? timeVibes.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void runIntentForStack([item.prompt], item.prompt)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-control/80 px-2.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:border-cyan hover:text-cyan disabled:opacity-45"
+                >
+                  <Clock className="h-2.5 w-2.5 text-cyan" aria-hidden="true" />
+                  {item.label}
+                </button>
+              ))
+            : null}
         </div>
 
         <div className="flex items-center gap-3">
