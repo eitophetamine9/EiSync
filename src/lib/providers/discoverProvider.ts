@@ -24,11 +24,24 @@ export interface DeezerSearchItem {
 
 export function cleanDiscoveryQuery(rawQuery: string): string {
   return rawQuery
-    .replace(/\b(official\s+audio|official\s+video|lyric\s+video|music\s+video|topic|full\s+song|songs?)\b/gi, ' ')
+    .replace(/\b(official\s+audio|official\s+video|lyric\s+video|music\s+video|topic|full\s+song|songs)\b/gi, ' ')
     .replace(/[<>]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120);
+}
+
+export function deduplicateTracksById(tracks: Track[]): Track[] {
+  const seen = new Set<string>();
+  const unique: Track[] = [];
+  for (const track of tracks) {
+    if (!track.id || seen.has(track.id)) {
+      continue;
+    }
+    seen.add(track.id);
+    unique.push(track);
+  }
+  return unique;
 }
 
 export function normalizeItunesTrack(item: ItunesSearchItem): Track | null {
@@ -144,20 +157,22 @@ export async function discoverTracksFree(query: string, limit = 12): Promise<Tra
     }
   }
 
-  const enriched = await Promise.all(
-    combined.map(async (track) => {
-      const cachedYt = await findCachedYouTubeMatchByTitleArtist(track.title, track.artist);
-      if (!cachedYt) {
-        return track;
-      }
-      return {
-        ...track,
-        id: cachedYt.id,
-        sourceId: cachedYt.sourceId,
-        youtubeVideoId: cachedYt.sourceId,
-        artworkUrl: track.artworkUrl ?? cachedYt.artworkUrl,
-      };
-    }),
+  const enriched = deduplicateTracksById(
+    await Promise.all(
+      combined.map(async (track) => {
+        const cachedYt = await findCachedYouTubeMatchByTitleArtist(track.title, track.artist);
+        if (!cachedYt) {
+          return track;
+        }
+        return {
+          ...track,
+          id: cachedYt.id,
+          sourceId: cachedYt.sourceId,
+          youtubeVideoId: cachedYt.sourceId,
+          artworkUrl: track.artworkUrl ?? cachedYt.artworkUrl,
+        };
+      }),
+    ),
   );
 
   if (enriched.length > 0) {
