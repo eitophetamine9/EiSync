@@ -182,19 +182,19 @@ export function LiveQueuePanel({
     <section
       data-tour="explainable-queue"
       aria-label="Up Next Queue"
-      className={`flex w-full min-w-0 flex-col gap-4 rounded-[2px] border bg-deck/75 p-3.5 backdrop-blur-md sm:p-4 transition-colors ${
-        highlighted ? 'border-accent' : 'border-border'
+      className={`flex w-full min-w-0 flex-col gap-4 rounded-[8px] border bg-deck/80 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_20px_50px_rgba(0,0,0,0.35)] backdrop-blur-md sm:p-5 transition-colors ${
+        highlighted ? 'border-accent' : 'border-border/80'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-3.5">
+        <div className="flex items-center gap-1 rounded-[6px] border border-border/70 bg-control/90 p-1">
           <button
             type="button"
             onClick={() => setViewMode('queue')}
-            className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 font-mono text-xs uppercase transition-colors ${
+            className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[4px] px-3 font-mono text-[11px] uppercase transition-all ${
               viewMode === 'queue'
-                ? 'border-cyan bg-cyan/15 text-text'
-                : 'border-border bg-control text-muted hover:text-text'
+                ? 'bg-cyan/20 font-semibold text-cyan shadow-[inset_0_0_0_1px_rgba(77,201,230,0.4)]'
+                : 'text-muted hover:bg-deck/70 hover:text-text'
             }`}
           >
             <ListMusic className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
@@ -203,10 +203,10 @@ export function LiveQueuePanel({
           <button
             type="button"
             onClick={() => setViewMode('history')}
-            className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 font-mono text-xs uppercase transition-colors ${
+            className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[4px] px-3 font-mono text-[11px] uppercase transition-all ${
               viewMode === 'history'
-                ? 'border-accent bg-accent/15 text-text'
-                : 'border-border bg-control text-muted hover:text-text'
+                ? 'bg-accent/20 font-semibold text-accent shadow-[inset_0_0_0_1px_rgba(255,107,26,0.45)]'
+                : 'text-muted hover:bg-deck/70 hover:text-text'
             }`}
           >
             <History className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
@@ -220,7 +220,7 @@ export function LiveQueuePanel({
               type="button"
               onClick={onUndoQueueChange}
               title={lastUndoReason ?? 'Undo last queue change (U)'}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-cyan/50 bg-cyan/10 px-2.5 py-1.5 font-mono text-[11px] font-medium text-cyan transition-colors hover:bg-cyan hover:text-canvas"
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[6px] border border-cyan/50 bg-cyan/10 px-2.5 py-1.5 font-mono text-[11px] font-medium text-cyan transition-colors hover:bg-cyan hover:text-canvas"
             >
               <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Undo</span>
@@ -229,11 +229,11 @@ export function LiveQueuePanel({
           <button
             type="button"
             onClick={onRerollQueue}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[6px] border border-border/80 bg-control/90 px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-accent"
           >
             <RotateCw className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
             Re-roll
-            <kbd className="ml-0.5 hidden rounded-[2px] bg-deck px-1 font-mono text-[10px] text-muted sm:inline">
+            <kbd className="ml-0.5 hidden rounded-[3px] bg-deck px-1.5 py-0.5 font-mono text-[10px] text-muted sm:inline">
               R
             </kbd>
           </button>
@@ -539,303 +539,302 @@ export function LiveQueuePanel({
           ) : (
             <ol
               data-lenis-prevent
-              className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/50 lg:max-h-[42rem] lg:overflow-y-auto"
+              className="console-scroll flex flex-col divide-y divide-border/70 overflow-hidden rounded-[6px] border border-border/80 bg-control/55 lg:max-h-[42rem] lg:overflow-y-auto"
             >
               {visibleQueueEntries.map(({ item, originalIndex: index }) => {
                 const selected = index === selectedIndex;
                 const isNextUp = index === 0;
+                const isPinned = Boolean(item.pinned || pinnedTrackIds?.has(item.track.id));
+                const transition = transitionByToId.get(item.track.id);
 
-            return (
-              <li
-                key={item.track.id}
-                onClick={() => onSelectIndex(index)}
-                className={`group flex cursor-pointer flex-col gap-1.5 px-3 py-2.5 transition-colors ${
-                  selected
-                    ? 'bg-deck/95 ring-1 ring-inset ring-accent'
-                    : isNextUp
-                      ? 'border-l-2 border-l-cyan bg-deck/45 hover:bg-deck/70'
-                      : 'hover:bg-deck/65'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2.5">
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span
-                      className={`w-5 shrink-0 font-mono text-[11px] tabular-nums ${
-                        isNextUp ? 'font-semibold text-cyan' : 'text-muted'
-                      }`}
-                    >
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-[2px] border border-border bg-deck">
-                      {item.track.artworkUrl ? (
-                        <Image
-                          src={item.track.artworkUrl}
-                          alt={`${item.track.title} cover`}
-                          width={36}
-                          height={36}
-                          unoptimized
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-muted">
-                          <Disc3 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        {isNextUp ? (
-                          <span className="shrink-0 rounded-[2px] bg-cyan/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-cyan uppercase">
-                            Next
-                          </span>
-                        ) : null}
-                        {item.pinned || pinnedTrackIds?.has(item.track.id) ? (
-                          <span className="shrink-0 rounded-[2px] bg-accent/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-accent uppercase">
-                            Pinned
-                          </span>
-                        ) : null}
-                        <SourceBadge source={item.track.source} compact />
-                        <span className="truncate text-sm font-medium text-text">
-                          {item.track.title}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                        <span className="truncate">{item.track.artist}</span>
-                        <span className="hidden truncate text-[11px] text-cyan sm:inline">
-                          {item.matchSummary}
-                        </span>
-                        {(() => {
-                          const transition = transitionByToId.get(item.track.id);
-                          if (!transition) {
-                            return null;
-                          }
-                          return (
-                            <span
-                              className={`hidden shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-[9px] uppercase md:inline ${
-                                transition.quality === 'smooth'
-                                  ? 'border-cyan/40 text-cyan'
-                                  : transition.quality === 'moderate'
-                                    ? 'border-border text-muted'
-                                    : 'border-accent/50 text-accent'
-                              }`}
-                            >
-                              {transition.label}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    {onToggleSaveTrack ? (
-                      <button
-                        type="button"
-                        aria-label={
-                          savedPlaylistIds?.has(item.track.id)
-                            ? `Remove ${item.track.title} from playlist`
-                            : `Save ${item.track.title} to playlist`
-                        }
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onToggleSaveTrack(item.track);
-                        }}
-                        className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
-                          savedPlaylistIds?.has(item.track.id)
-                            ? 'border-cyan text-cyan'
-                            : 'text-muted hover:text-text'
-                        }`}
-                      >
-                        {savedPlaylistIds?.has(item.track.id) ? (
-                          <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                      </button>
-                    ) : null}
-                    <div
-                      className={`items-center gap-1 transition-opacity ${
-                        selected
-                          ? 'flex opacity-100'
-                          : 'hidden opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 sm:flex'
-                      }`}
-                    >
-                      {onSignalTrack ? (
-                        <>
-                          <button
-                            type="button"
-                            aria-label={`Like ${item.track.title}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              onSignalTrack(item.track, 'liked');
-                            }}
-                            className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
-                              likedTrackIds?.has(item.track.id)
-                                ? 'border-cyan text-cyan'
-                                : 'text-muted hover:text-text'
-                            }`}
-                          >
-                            <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Dislike ${item.track.title}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              onSignalTrack(item.track, 'disliked');
-                            }}
-                            className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck transition-colors ${
-                              dislikedTrackIds?.has(item.track.id)
-                                ? 'border-accent text-accent'
-                                : 'text-muted hover:text-text'
-                            }`}
-                          >
-                            <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </>
-                      ) : null}
-                      {onBlockArtist && item.track.artist ? (
-                        <button
-                          type="button"
-                          aria-label={`Block artist ${item.track.artist}`}
-                          title={`Block ${item.track.artist}`}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onBlockArtist(item.track.artist);
-                          }}
-                          className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
-                        >
-                          <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      ) : null}
-                      {onTogglePinTrack ? (
-                        <button
-                          type="button"
-                          aria-label={
-                            item.pinned || pinnedTrackIds?.has(item.track.id)
-                              ? `Unpin ${item.track.title}`
-                              : `Pin ${item.track.title} to slot ${index + 1}`
-                          }
-                          title={
-                            item.pinned || pinnedTrackIds?.has(item.track.id)
-                              ? 'Unpin slot (F)'
-                              : 'Pin slot across re-rolls (F)'
-                          }
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onTogglePinTrack(item.track.id, index);
-                          }}
-                          className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border bg-deck transition-colors ${
-                            item.pinned || pinnedTrackIds?.has(item.track.id)
-                              ? 'border-accent text-accent'
-                              : 'border-border text-muted hover:text-text'
+                return (
+                  <li
+                    key={item.track.id}
+                    onClick={() => onSelectIndex(index)}
+                    className={`group flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition-colors ${
+                      selected
+                        ? 'bg-deck/95 ring-1 ring-inset ring-accent/80'
+                        : isNextUp
+                          ? 'border-l-2 border-l-cyan bg-deck/50 hover:bg-deck/75'
+                          : 'hover:bg-deck/65'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span
+                          className={`w-5 shrink-0 font-mono text-[11px] tabular-nums ${
+                            isNextUp ? 'font-semibold text-cyan' : 'text-muted'
                           }`}
                         >
-                          {item.pinned || pinnedTrackIds?.has(item.track.id) ? (
-                            <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-[4px] border border-border/80 bg-deck">
+                          {item.track.artworkUrl ? (
+                            <Image
+                              src={item.track.artworkUrl}
+                              alt={`${item.track.title} cover`}
+                              width={40}
+                              height={40}
+                              unoptimized
+                              className="h-full w-full object-cover"
+                            />
                           ) : (
-                            <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                            <div className="flex h-full w-full items-center justify-center text-muted">
+                              <Disc3 className="h-4 w-4" aria-hidden="true" />
+                            </div>
                           )}
-                        </button>
-                      ) : null}
-                      {onRemoveQueueItem ? (
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            {isNextUp ? (
+                              <span className="shrink-0 rounded-[3px] bg-cyan/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-cyan uppercase">
+                                Next
+                              </span>
+                            ) : null}
+                            {isPinned ? (
+                              <span className="shrink-0 rounded-[3px] bg-accent/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-accent uppercase">
+                                Pinned
+                              </span>
+                            ) : null}
+                            <span className="truncate text-sm font-semibold text-text">
+                              {item.track.title}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+                            <span className="truncate font-medium text-muted">
+                              {item.track.artist}
+                            </span>
+                            <SourceBadge source={item.track.source} compact />
+                            {transition ? (
+                              <span
+                                className={`hidden shrink-0 font-mono text-[10px] sm:inline ${
+                                  transition.quality === 'smooth'
+                                    ? 'text-cyan/85'
+                                    : transition.quality === 'moderate'
+                                      ? 'text-muted'
+                                      : 'text-accent'
+                                }`}
+                              >
+                                · {transition.label}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {onToggleSaveTrack ? (
+                          <button
+                            type="button"
+                            aria-label={
+                              savedPlaylistIds?.has(item.track.id)
+                                ? `Remove ${item.track.title} from playlist`
+                                : `Save ${item.track.title} to playlist`
+                            }
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onToggleSaveTrack(item.track);
+                            }}
+                            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[5px] border bg-deck/90 transition-colors sm:h-9 sm:w-9 ${
+                              savedPlaylistIds?.has(item.track.id)
+                                ? 'border-cyan text-cyan'
+                                : 'border-border/80 text-muted hover:border-cyan/60 hover:text-text'
+                            }`}
+                          >
+                            {savedPlaylistIds?.has(item.track.id) ? (
+                              <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        ) : null}
                         <button
                           type="button"
-                          aria-label={`Remove ${item.track.title} from queue`}
-                          title="Remove from queue (X)"
+                          aria-label={`Play ${item.track.title} now`}
                           onClick={(event) => {
                             event.stopPropagation();
-                            onRemoveQueueItem(index);
+                            onPlayQueueIndex(index);
                           }}
-                          className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-accent hover:text-accent"
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[5px] border border-border/80 bg-deck/90 text-accent transition-colors hover:border-accent hover:bg-accent hover:text-on-accent sm:h-9 sm:w-9"
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        aria-label={`Move ${item.track.title} up`}
-                        disabled={index === 0}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onMoveItem(index, index - 1);
-                        }}
-                        className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Move ${item.track.title} down`}
-                        disabled={index === queue.length - 1}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onMoveItem(index, index + 1);
-                        }}
-                        className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                        <button
+                          type="button"
+                          aria-expanded={expandedBreakdownId === item.track.id}
+                          aria-label={`Inspect match score breakdown for ${item.track.title}`}
+                          title="Why this track?"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setExpandedBreakdownId((prev) =>
+                              prev === item.track.id ? null : item.track.id,
+                            );
+                          }}
+                          className={`hidden min-h-8 cursor-pointer items-center rounded-[5px] border px-2 font-mono text-[10px] font-semibold tabular-nums transition-colors sm:inline-flex ${
+                            expandedBreakdownId === item.track.id
+                              ? 'border-cyan bg-cyan/15 text-cyan'
+                              : 'border-border/80 bg-deck/90 text-accent hover:border-cyan'
+                          }`}
+                        >
+                          {Math.round(item.score * 100)}%
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      aria-label={`Play ${item.track.title} now`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onPlayQueueIndex(index);
-                      }}
-                      className="inline-flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent hover:border-accent"
-                    >
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-expanded={expandedBreakdownId === item.track.id}
-                      aria-label={`Inspect match score breakdown for ${item.track.title}`}
-                      title="Why this track?"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setExpandedBreakdownId((prev) =>
-                          prev === item.track.id ? null : item.track.id,
-                        );
-                      }}
-                      className={`ml-1 hidden cursor-pointer rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] tabular-nums transition-colors sm:inline-flex ${
-                        expandedBreakdownId === item.track.id
-                          ? 'border-cyan bg-cyan/15 text-cyan'
-                          : 'border-border bg-deck text-accent hover:border-cyan'
-                      }`}
-                    >
-                      {Math.round(item.score * 100)}%
-                    </button>
-                  </div>
-                </div>
-                {expandedBreakdownId === item.track.id ? (
-                  <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-1.5 font-mono text-[10px] text-muted">
-                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
-                      Mood <span className="text-cyan">{item.scoreBreakdown.mood}%</span>
-                    </span>
-                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
-                      Energy <span className="text-accent">{item.scoreBreakdown.energy}%</span>
-                    </span>
-                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
-                      BPM <span className="text-text">{item.scoreBreakdown.bpm}%</span>
-                    </span>
-                    <span className="rounded-[2px] border border-border bg-deck px-1.5 py-0.5">
-                      Taste{' '}
-                      <span
-                        className={
-                          item.scoreBreakdown.taste >= 0 ? 'text-cyan' : 'text-accent'
-                        }
-                      >
-                        {item.scoreBreakdown.taste >= 0 ? '+' : ''}
-                        {item.scoreBreakdown.taste}%
-                      </span>
-                    </span>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
+
+                    {selected ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+                        <span className="truncate font-mono text-[10px] text-cyan/90">
+                          {item.matchSummary}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {onSignalTrack ? (
+                            <>
+                              <button
+                                type="button"
+                                aria-label={`Like ${item.track.title}`}
+                                title="Like track"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onSignalTrack(item.track, 'liked');
+                                }}
+                                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] border bg-control transition-colors ${
+                                  likedTrackIds?.has(item.track.id)
+                                    ? 'border-cyan text-cyan'
+                                    : 'border-border/80 text-muted hover:text-text'
+                                }`}
+                              >
+                                <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Dislike ${item.track.title}`}
+                                title="Dislike track"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onSignalTrack(item.track, 'disliked');
+                                }}
+                                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] border bg-control transition-colors ${
+                                  dislikedTrackIds?.has(item.track.id)
+                                    ? 'border-accent text-accent'
+                                    : 'border-border/80 text-muted hover:text-text'
+                                }`}
+                              >
+                                <ThumbsDown className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                            </>
+                          ) : null}
+                          {onTogglePinTrack ? (
+                            <button
+                              type="button"
+                              aria-label={
+                                isPinned
+                                  ? `Unpin ${item.track.title}`
+                                  : `Pin ${item.track.title} to slot ${index + 1}`
+                              }
+                              title={isPinned ? 'Unpin slot (F)' : 'Pin slot (F)'}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onTogglePinTrack(item.track.id, index);
+                              }}
+                              className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-[4px] border bg-control px-2 font-mono text-[10px] transition-colors ${
+                                isPinned
+                                  ? 'border-accent text-accent'
+                                  : 'border-border/80 text-muted hover:text-text'
+                              }`}
+                            >
+                              {isPinned ? (
+                                <PinOff className="h-3 w-3" aria-hidden="true" />
+                              ) : (
+                                <Pin className="h-3 w-3" aria-hidden="true" />
+                              )}
+                              <span>{isPinned ? 'Unpin' : 'Pin'}</span>
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            aria-label={`Move ${item.track.title} up`}
+                            title="Move up (K)"
+                            disabled={index === 0}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onMoveItem(index, index - 1);
+                            }}
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] border border-border/80 bg-control text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${item.track.title} down`}
+                            title="Move down (J)"
+                            disabled={index === queue.length - 1}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onMoveItem(index, index + 1);
+                            }}
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] border border-border/80 bg-control text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                          {onBlockArtist && item.track.artist ? (
+                            <button
+                              type="button"
+                              aria-label={`Block artist ${item.track.artist}`}
+                              title={`Block ${item.track.artist}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onBlockArtist(item.track.artist);
+                              }}
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] border border-border/80 bg-control text-muted transition-colors hover:border-accent hover:text-accent"
+                            >
+                              <Ban className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                          {onRemoveQueueItem ? (
+                            <button
+                              type="button"
+                              aria-label={`Remove ${item.track.title} from queue`}
+                              title="Remove from queue (X)"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onRemoveQueueItem(index);
+                              }}
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] border border-border/80 bg-control text-muted transition-colors hover:border-accent hover:text-accent"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {expandedBreakdownId === item.track.id ? (
+                      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2 font-mono text-[10px] text-muted">
+                        <span className="rounded-[4px] border border-border/80 bg-control px-2 py-0.5">
+                          Mood <span className="text-cyan">{item.scoreBreakdown.mood}%</span>
+                        </span>
+                        <span className="rounded-[4px] border border-border/80 bg-control px-2 py-0.5">
+                          Energy <span className="text-accent">{item.scoreBreakdown.energy}%</span>
+                        </span>
+                        <span className="rounded-[4px] border border-border/80 bg-control px-2 py-0.5">
+                          BPM <span className="text-text">{item.scoreBreakdown.bpm}%</span>
+                        </span>
+                        <span className="rounded-[4px] border border-border/80 bg-control px-2 py-0.5">
+                          Taste{' '}
+                          <span
+                            className={
+                              item.scoreBreakdown.taste >= 0 ? 'text-cyan' : 'text-accent'
+                            }
+                          >
+                            {item.scoreBreakdown.taste >= 0 ? '+' : ''}
+                            {item.scoreBreakdown.taste}%
+                          </span>
+                        </span>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </div>
