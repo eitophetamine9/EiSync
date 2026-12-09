@@ -833,7 +833,12 @@ export function ConsoleShell({
         setPoolTracks((prev) => {
           const seen = new Set(prev.map((item) => item.id));
           const additions = incoming
-            .filter((item) => !seen.has(item.id) && !unembeddableIds.has(item.sourceId))
+            .filter(
+              (item) =>
+                !seen.has(item.id) &&
+                !unembeddableIds.has(item.sourceId) &&
+                !blockedArtistsSet.has(item.artist.trim().toLowerCase()),
+            )
             .map((item) => ({
               ...item,
               moodTags: item.moodTags.length > 0 ? item.moodTags : config.moodFilters,
@@ -847,7 +852,14 @@ export function ConsoleShell({
       .finally(() => {
         prefetchInFlightRef.current = false;
       });
-  }, [config, playerState.queue.length, poolTracks, radioAutoplay, unembeddableIds]);
+  }, [
+    blockedArtistsSet,
+    config,
+    playerState.queue.length,
+    poolTracks,
+    radioAutoplay,
+    unembeddableIds,
+  ]);
 
   const handleCloseTour = () => {
     setTourOpenOverride(false);
@@ -943,6 +955,9 @@ export function ConsoleShell({
             continue;
           }
           if (track.source === 'youtube' && unembeddableIds.has(track.sourceId)) {
+            continue;
+          }
+          if (blockedArtistsSet.has(track.artist.trim().toLowerCase())) {
             continue;
           }
           seen.add(track.id);
