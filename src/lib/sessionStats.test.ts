@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeSessionStats } from './sessionStats';
+import { computeDayStreak, computeSessionStats } from './sessionStats';
 import type { BehaviorSignal } from '@/types/queue';
 import type { Track } from '@/types/track';
 
@@ -24,6 +24,8 @@ describe('computeSessionStats', () => {
     const result = computeSessionStats([], null, []);
     expect(result).toEqual({
       tracksPlayed: 0,
+      totalListeningMinutes: 0,
+      dayStreak: 0,
       likesCount: 0,
       skipsCount: 0,
       avgEnergy: null,
@@ -72,5 +74,20 @@ describe('computeSessionStats', () => {
     expect(stats.avgBpm).toBe(110);
     expect(stats.topMoods[0]).toEqual({ label: 'Chill', count: 3 });
     expect(stats.topArtists[0]).toEqual({ label: 'Tycho', count: 2 });
+    expect(stats.totalListeningMinutes).toBe(10);
+    expect(stats.dayStreak).toBe(1);
+  });
+
+  it('computes multi-day listening streaks and ignores invalid timestamps or zero durations', () => {
+    const dayMs = 86_400_000;
+    const now = 20_000 * dayMs + 3600_000;
+    expect(computeDayStreak([Number.NaN, -100, 0], now)).toBe(0);
+    expect(computeDayStreak([now, now - 1000, now - dayMs, now - 2 * dayMs], now)).toBe(3);
+    expect(computeDayStreak([now - dayMs, now - 2 * dayMs, now - 5 * dayMs], now)).toBe(2);
+
+    const zeroDur = makeTrack({ id: 'z', durationMs: 0 });
+    const stats = computeSessionStats([zeroDur], null, [], [now, now - dayMs], now);
+    expect(stats.totalListeningMinutes).toBe(0);
+    expect(stats.dayStreak).toBe(2);
   });
 });
