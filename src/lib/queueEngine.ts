@@ -1,6 +1,7 @@
 import type {
   ArcMode,
   BehaviorSignal,
+  PinnedQueueSlot,
   QueuedTrack,
   QueueConfig,
   ScoreBreakdown,
@@ -15,6 +16,7 @@ export interface QueueBuildInput {
   behaviorSignals?: BehaviorSignal[];
   excludedVideoIds?: ReadonlySet<string>;
   blockedArtists?: ReadonlySet<string>;
+  pinnedSlots?: PinnedQueueSlot[];
 }
 
 const WEIGHTS = {
@@ -288,6 +290,7 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
     behaviorSignals = [],
     excludedVideoIds,
     blockedArtists,
+    pinnedSlots = [],
   } = input;
 
   if (candidates.length === 0) {
@@ -336,15 +339,87 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
   ];
   const adaptedTargetEnergy = computeAdaptedTargetEnergy(config.targetEnergy, behaviorSignals);
 
+  const pinnedBySlot = new Map<number, Track>();
+  const pinnedTrackIdSet = new Set<string>();
+  const sortedPins = [...pinnedSlots].sort((a, b) => a.index - b.index);
+  for (const pin of sortedPins) {
+    if (!pin.trackId || pinnedTrackIdSet.has(pin.trackId)) {
+      continue;
+    }
+    const foundIdx = remaining.findIndex((item) => item.id === pin.trackId);
+    if (foundIdx === -1) {
+      continue;
+    }
+    let targetSlot = clamp(Math.floor(pin.index), 0, Math.max(0, maxLength - 1));
+    while (pinnedBySlot.has(targetSlot) && targetSlot < maxLength - 1) {
+      targetSlot += 1;
+    }
+    if (pinnedBySlot.has(targetSlot)) {
+      continue;
+    }
+    const [pinnedTrack] = remaining.splice(foundIdx, 1);
+    if (pinnedTrack) {
+      pinnedBySlot.set(targetSlot, pinnedTrack);
+      pinnedTrackIdSet.add(pinnedTrack.id);
+    }
+  }
+
   const queue: QueuedTrack[] = [];
 
-  for (let slotIndex = 0; slotIndex < maxLength && remaining.length > 0; slotIndex++) {
+  for (let slotIndex = 0; slotIndex < maxLength; slotIndex++) {
     const slotTargetEnergy = computeTargetEnergyForSlot(
       slotIndex,
       maxLength,
       adaptedTargetEnergy,
       config.arcMode,
     );
+
+    const pinnedTrack = pinnedBySlot.get(slotIndex);
+    if (pinnedTrack) {
+      const moodResult = scoreMoodMatch(pinnedTrack.moodTags, config.moodFilters);
+      const energyScore = scoreEnergyFit(
+        pinnedTrack.energy,
+        slotTargetEnergy,
+        config.energyTolerance,
+      );
+      const bpmScore = scoreBpmFit(pinnedTrack.bpm, config.bpmRange.min, config.bpmRange.max);
+      const behaviorAdjustment = scoreBehaviorAdjustment(pinnedTrack, behaviorSignals);
+      const rawScore =
+        moodResult.score * WEIGHTS.mood +
+        energyScore * WEIGHTS.energy +
+        bpmScore * WEIGHTS.bpm +
+        behaviorAdjustment.delta;
+      const finalScore = Number(clamp(rawScore, 0, 1).toFixed(4));
+      const reasons = [
+        'Pinned slot',
+        ...buildMatchReasons(
+          moodResult.matched,
+          pinnedTrack,
+          slotTargetEnergy,
+          config,
+          behaviorAdjustment.label,
+        ),
+      ];
+      queue.push({
+        track: pinnedTrack,
+        score: finalScore,
+        targetEnergyAtSlot: Number(slotTargetEnergy.toFixed(3)),
+        matchReasons: reasons,
+        matchSummary: `Matched: ${reasons.join(' • ')}`,
+        scoreBreakdown: {
+          mood: Math.round(moodResult.score * 100),
+          energy: Math.round(energyScore * 100),
+          bpm: Math.round(bpmScore * 100),
+          taste: Math.round(behaviorAdjustment.delta * 100),
+        },
+        pinned: true,
+      });
+      continue;
+    }
+
+    if (remaining.length === 0) {
+      break;
+    }
 
     const cooldownWindow = [
       ...seededHistory,
