@@ -14,6 +14,7 @@ function createMockAdapter(source: TrackSource) {
     syncState: vi.fn<NonNullable<PlaybackAdapter['syncState']>>().mockResolvedValue(null),
     seek: vi.fn<PlaybackAdapter['seek']>().mockResolvedValue(undefined),
     setVolume: vi.fn<PlaybackAdapter['setVolume']>().mockResolvedValue(undefined),
+    setPlaybackRate: vi.fn<NonNullable<PlaybackAdapter['setPlaybackRate']>>().mockResolvedValue(undefined),
     rampVolume: vi.fn<NonNullable<PlaybackAdapter['rampVolume']>>().mockResolvedValue(undefined),
     destroy: vi.fn<PlaybackAdapter['destroy']>(),
   };
@@ -298,8 +299,6 @@ describe('PlaybackController', () => {
   it('handles repeat modes (track & queue), playback rate clamping, and A-B loop wraparound edge cases', async () => {
     const controller = new PlaybackController();
     const youtube = createMockAdapter('youtube');
-    const setPlaybackRate = vi.fn().mockResolvedValue(undefined);
-    youtube.setPlaybackRate = setPlaybackRate;
     controller.registerAdapter(youtube);
 
     const t1 = makeTrack('youtube', 'rep1');
@@ -310,7 +309,7 @@ describe('PlaybackController', () => {
     expect(await controller.setPlaybackRate(Number.NaN)).toBe(1);
     expect(await controller.setPlaybackRate(99)).toBe(1.5);
     expect(await controller.setPlaybackRate(0.1)).toBe(0.75);
-    expect(setPlaybackRate).toHaveBeenLastCalledWith(0.75);
+    expect(youtube.setPlaybackRate).toHaveBeenLastCalledWith(0.75);
 
     expect(controller.setLoopEnd(5000)).toBe(false);
     expect(controller.setLoopStart(-100)).toBe(false);
