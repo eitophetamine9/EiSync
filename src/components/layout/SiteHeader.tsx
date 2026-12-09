@@ -7,7 +7,7 @@ import { Menu, Play, X } from 'lucide-react';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 
 interface SiteHeaderProps {
-  activePath: '/' | '/guide';
+  activePath: '/' | '/guide' | '/mix';
 }
 
 export function SiteHeader({ activePath }: SiteHeaderProps) {

@@ -71,7 +71,7 @@ async function MixtapeLoader({ paramsPromise }: { paramsPromise: Promise<{ slug:
 export default function MixtapePage({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <div className="flex min-h-dvh flex-col bg-transparent text-text">
-      <SiteHeader activePath="/deck" />
+      <SiteHeader activePath="/mix" />
       <main className="mx-auto flex w-full max-w-4xl min-w-0 flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
         <Suspense
           fallback={
