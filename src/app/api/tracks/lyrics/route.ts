@@ -10,8 +10,15 @@ interface LrclibRecord {
 
 function cleanQueryPart(value: string): string {
   return value
-    .replace(/\((official|lyric|audio|video|hd|4k|remastered)[^)]*\)/gi, ' ')
-    .replace(/\[(official|lyric|audio|video|hd|4k|remastered)[^\]]*\]/gi, ' ')
+    .replace(
+      /\((official|lyric|audio|video|hd|4k|remaster|live|deluxe|radio edit|feat\.?|ft\.?)[^)]*\)/gi,
+      ' ',
+    )
+    .replace(
+      /\[(official|lyric|audio|video|hd|4k|remaster|live|deluxe|radio edit|feat\.?|ft\.?)[^\]]*\]/gi,
+      ' ',
+    )
+    .replace(/\s*-\s*(remaster(ed)?(\s+\d{4})?|live.*|radio edit|single version|deluxe.*)$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

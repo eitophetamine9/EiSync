@@ -41,13 +41,14 @@ export function LyricsTelemetryPanel({
     }
 
     let active = true;
+    const controller = new AbortController();
     const trackId = currentTrack.id;
     const params = new URLSearchParams({
       title: currentTrack.title,
       artist: currentTrack.artist,
     });
 
-    void fetch(`/api/tracks/lyrics?${params.toString()}`)
+    void fetch(`/api/tracks/lyrics?${params.toString()}`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) {
           return null;
@@ -64,13 +65,14 @@ export function LyricsTelemetryPanel({
         });
       })
       .catch(() => {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setLyricsState({ trackId, text: null });
         }
       });
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [currentTrack]);
 
