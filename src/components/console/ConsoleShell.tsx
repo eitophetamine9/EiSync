@@ -1432,6 +1432,7 @@ export function ConsoleShell({
           <div className={`${mobileTab === 'queue' ? 'block' : 'hidden'} min-w-0 lg:col-span-7 lg:block`}>
             <LiveQueuePanel
               queue={playerState.queue}
+              arcMode={config.arcMode}
               currentTrack={playerState.currentTrack}
               isPlaying={playerState.isPlaying}
               history={playerState.history}
