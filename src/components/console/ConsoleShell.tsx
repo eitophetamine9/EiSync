@@ -29,13 +29,15 @@ import {
 import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
-import type {
-  BehaviorSignal,
-  BehaviorSignalKind,
-  IntentConfigResult,
-  PinnedQueueSlot,
-  QueueConfig,
-  VibePreset,
+import {
+  DEFAULT_LISTENING_GUARDRAILS,
+  type BehaviorSignal,
+  type BehaviorSignalKind,
+  type IntentConfigResult,
+  type ListeningGuardrails,
+  type PinnedQueueSlot,
+  type QueueConfig,
+  type VibePreset,
 } from '@/types/queue';
 import type { Track } from '@/types/track';
 
@@ -45,6 +47,7 @@ const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
 const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
 const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
+const GUARDRAILS_STORAGE_KEY = 'eisync_listening_guardrails';
 const MIXTAPE_CLONE_STORAGE_KEY = 'eisync_pending_mixtape_clone';
 const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
@@ -105,6 +108,7 @@ export function ConsoleShell({
     bpmRange: { min: defaultPreset.bpmMin, max: defaultPreset.bpmMax },
     arcMode: defaultPreset.arcMode,
     cooldownTracks: defaultPreset.cooldownTracks,
+    guardrails: DEFAULT_LISTENING_GUARDRAILS,
   });
   const [behaviorSignals, setBehaviorSignals] = useState<BehaviorSignal[]>([]);
   const [savedPlaylists, setSavedPlaylists] = useState<Record<string, Track[]>>({
@@ -492,6 +496,26 @@ export function ConsoleShell({
         return;
       }
       try {
+        const rawGuardrails = window.localStorage.getItem(GUARDRAILS_STORAGE_KEY);
+        if (rawGuardrails) {
+          const parsedGuardrails = JSON.parse(rawGuardrails) as Partial<ListeningGuardrails>;
+          if (parsedGuardrails && typeof parsedGuardrails === 'object') {
+            setConfig((prev) => ({
+              ...prev,
+              guardrails: {
+                maxDurationMin:
+                  typeof parsedGuardrails.maxDurationMin === 'number' &&
+                  Number.isFinite(parsedGuardrails.maxDurationMin) &&
+                  parsedGuardrails.maxDurationMin > 0
+                    ? parsedGuardrails.maxDurationMin
+                    : null,
+                excludeLive: Boolean(parsedGuardrails.excludeLive),
+                excludeRemix: Boolean(parsedGuardrails.excludeRemix),
+                djFlowLock: Boolean(parsedGuardrails.djFlowLock),
+              },
+            }));
+          }
+        }
         const raw = window.localStorage.getItem(BLOCKED_ARTISTS_STORAGE_KEY);
         if (!raw) {
           return;
@@ -883,6 +907,13 @@ export function ConsoleShell({
   const handleConfigChange = (nextConfig: QueueConfig) => {
     setActivePresetId(null);
     setConfig(nextConfig);
+    if (nextConfig.guardrails) {
+      try {
+        window.localStorage.setItem(GUARDRAILS_STORAGE_KEY, JSON.stringify(nextConfig.guardrails));
+      } catch {
+        void 0;
+      }
+    }
   };
 
   const handleApplyIntent = async (intent: IntentConfigResult) => {
@@ -1029,14 +1060,15 @@ export function ConsoleShell({
     setActivePresetId(preset.id);
     setContextStack([]);
     setLastIntentReasoning(null);
-    setConfig({
+    setConfig((prev) => ({
       moodFilters: preset.moodFilters,
       targetEnergy: preset.targetEnergy,
       energyTolerance: preset.energyTolerance,
       bpmRange: { min: preset.bpmMin, max: preset.bpmMax },
       arcMode: preset.arcMode,
       cooldownTracks: preset.cooldownTracks,
-    });
+      guardrails: prev.guardrails ?? DEFAULT_LISTENING_GUARDRAILS,
+    }));
   };
 
   const handleSavePreset = async (name: string) => {
