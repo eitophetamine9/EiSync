@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FileText, Link2, Play, Plus, Search, Tag } from 'lucide-react';
+import { FileText, Link2, ListEnd, ListStart, Play, Plus, Search, Tag } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import { searchClientProviders } from '@/lib/providers';
 import { CORE_MOOD_TAGS, type CoreMoodTag, type Track, type TrackSource } from '@/types/track';
@@ -10,6 +10,8 @@ interface TrackBrowserProps {
   poolTracks: Track[];
   isAuthenticated: boolean;
   onPlayTrack: (track: Track) => void;
+  onPlayNext?: (track: Track) => void;
+  onAddToQueue?: (track: Track) => void;
   onAddTracksToPool: (tracks: Track[]) => void;
   onUpdateTrackMeta: (
     track: Track,
@@ -40,6 +42,8 @@ export function TrackBrowser({
   poolTracks,
   isAuthenticated,
   onPlayTrack,
+  onPlayNext,
+  onAddToQueue,
   onAddTracksToPool,
   onUpdateTrackMeta,
 }: TrackBrowserProps) {
@@ -375,6 +379,28 @@ export function TrackBrowser({
                   >
                     <Play className="h-4 w-4" aria-hidden="true" />
                   </button>
+                  {onPlayNext ? (
+                    <button
+                      type="button"
+                      aria-label={`Play ${track.title} next`}
+                      title="Play next"
+                      onClick={() => onPlayNext(track)}
+                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-cyan transition-colors hover:border-cyan"
+                    >
+                      <ListStart className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {onAddToQueue ? (
+                    <button
+                      type="button"
+                      aria-label={`Append ${track.title} to queue`}
+                      title="Add to queue"
+                      onClick={() => onAddToQueue(track)}
+                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-muted transition-colors hover:border-cyan hover:text-text"
+                    >
+                      <ListEnd className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
                   {!inPool ? (
                     <button
                       type="button"

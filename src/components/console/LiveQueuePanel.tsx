@@ -11,6 +11,7 @@ import {
   Disc3,
   History,
   ListMusic,
+  ListStart,
   Pin,
   PinOff,
   Play,
@@ -52,6 +53,7 @@ interface LiveQueuePanelProps {
   onSignalTrack?: (track: Track, kind: BehaviorSignalKind) => void;
   onToggleSaveTrack?: (track: Track) => void;
   onReplayHistory?: (track: Track) => void;
+  onPlayNextHistory?: (track: Track) => void;
   onMoreLikeThis?: (track: Track) => void;
   onBlockArtist?: (artist: string) => void;
 }
@@ -79,6 +81,7 @@ export function LiveQueuePanel({
   onSignalTrack,
   onToggleSaveTrack,
   onReplayHistory,
+  onPlayNextHistory,
   onMoreLikeThis,
   onBlockArtist,
 }: LiveQueuePanelProps) {
@@ -303,16 +306,29 @@ export function LiveQueuePanel({
                   </div>
                   <p className="mt-0.5 truncate text-xs text-muted">{track.artist}</p>
                 </div>
-                {onReplayHistory ? (
-                  <button
-                    type="button"
-                    aria-label={`Replay ${track.title}`}
-                    onClick={() => onReplayHistory(track)}
-                    className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent hover:border-accent"
-                  >
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                ) : null}
+                <div className="flex shrink-0 items-center gap-1">
+                  {onPlayNextHistory ? (
+                    <button
+                      type="button"
+                      aria-label={`Queue ${track.title} next`}
+                      title="Play next"
+                      onClick={() => onPlayNextHistory(track)}
+                      className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-cyan hover:border-cyan"
+                    >
+                      <ListStart className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {onReplayHistory ? (
+                    <button
+                      type="button"
+                      aria-label={`Replay ${track.title}`}
+                      onClick={() => onReplayHistory(track)}
+                      className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent hover:border-accent"
+                    >
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ol>
