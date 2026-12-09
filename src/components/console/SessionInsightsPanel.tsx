@@ -13,6 +13,7 @@ import type { Track } from '@/types/track';
 
 interface SessionInsightsPanelProps {
   history: Track[];
+  journalTimestampsMs?: number[];
   currentTrack: Track | null;
   behaviorSignals: BehaviorSignal[];
   playlists: Record<string, Track[]>;
@@ -23,6 +24,7 @@ interface SessionInsightsPanelProps {
 
 export function SessionInsightsPanel({
   history,
+  journalTimestampsMs = [],
   currentTrack,
   behaviorSignals,
   playlists,
@@ -32,7 +34,7 @@ export function SessionInsightsPanel({
 }: SessionInsightsPanelProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const stats = computeSessionStats(history, currentTrack, behaviorSignals);
+  const stats = computeSessionStats(history, currentTrack, behaviorSignals, journalTimestampsMs);
 
   const handleExport = () => {
     const json = serializeSessionBackup({ playlists, presets, blockedArtists });
@@ -110,6 +112,22 @@ export function SessionInsightsPanel({
           </span>
           <p className="mt-1 font-mono text-base font-semibold text-text tabular-nums">
             {stats.skipsCount}
+          </p>
+        </div>
+        <div className="rounded-[2px] border border-border/90 bg-control/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+            Listening Time
+          </span>
+          <p className="mt-1 font-mono text-base font-semibold text-cyan tabular-nums">
+            {stats.totalListeningMinutes} min
+          </p>
+        </div>
+        <div className="rounded-[2px] border border-border/90 bg-control/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+            Day Streak
+          </span>
+          <p className="mt-1 font-mono text-base font-semibold text-accent tabular-nums">
+            {stats.dayStreak}d
           </p>
         </div>
       </div>
