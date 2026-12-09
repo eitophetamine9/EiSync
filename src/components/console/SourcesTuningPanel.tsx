@@ -20,6 +20,7 @@ interface SourcesTuningPanelProps {
   activePlaylistName?: string;
   currentTrack: Track | null;
   history?: Track[];
+  journalTimestampsMs?: number[];
   behaviorSignals?: BehaviorSignal[];
   config: QueueConfig;
   crossfadeSeconds: number;
@@ -65,6 +66,7 @@ export function SourcesTuningPanel({
   activePlaylistName,
   currentTrack,
   history = [],
+  journalTimestampsMs = [],
   behaviorSignals = [],
   config,
   crossfadeSeconds,
@@ -234,6 +236,7 @@ export function SourcesTuningPanel({
       ) : (
         <SessionInsightsPanel
           history={history}
+          journalTimestampsMs={journalTimestampsMs}
           currentTrack={currentTrack}
           behaviorSignals={behaviorSignals}
           playlists={savedPlaylistsMap}

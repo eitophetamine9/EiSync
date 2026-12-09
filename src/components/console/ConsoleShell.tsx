@@ -27,6 +27,7 @@ import {
   mergePlaylistsDeduplicated,
 } from '@/lib/playlistUtils';
 import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
+import type { HistoryJournalEntry } from '@/lib/setlistExport';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
 import type { UnifiedPlayerState } from '@/types/player';
 import {
@@ -48,6 +49,7 @@ const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
 const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
 const GUARDRAILS_STORAGE_KEY = 'eisync_listening_guardrails';
+const HISTORY_JOURNAL_STORAGE_KEY = 'eisync_history_journal_v1';
 const MIXTAPE_CLONE_STORAGE_KEY = 'eisync_pending_mixtape_clone';
 const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
@@ -118,7 +120,9 @@ export function ConsoleShell({
   const [contextStack, setContextStack] = useState<string[]>([]);
   const [blockedArtists, setBlockedArtists] = useState<string[]>([]);
   const [pinnedSlots, setPinnedSlots] = useState<PinnedQueueSlot[]>([]);
+  const [historyJournal, setHistoryJournal] = useState<HistoryJournalEntry[]>([]);
   const [radioAutoplay, setRadioAutoplay] = useState(true);
+  const lastLoggedTrackIdRef = useRef<string | null>(null);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
@@ -516,6 +520,23 @@ export function ConsoleShell({
             }));
           }
         }
+        const rawHistory = window.localStorage.getItem(HISTORY_JOURNAL_STORAGE_KEY);
+        if (rawHistory) {
+          const parsedHistory = JSON.parse(rawHistory) as unknown;
+          if (Array.isArray(parsedHistory)) {
+            const validEntries = parsedHistory
+              .filter(
+                (entry): entry is HistoryJournalEntry =>
+                  Boolean(entry) &&
+                  typeof (entry as HistoryJournalEntry).playedAtMs === 'number' &&
+                  Boolean((entry as HistoryJournalEntry).track?.id),
+              )
+              .slice(0, 120);
+            if (validEntries.length > 0) {
+              setHistoryJournal(validEntries);
+            }
+          }
+        }
         const raw = window.localStorage.getItem(BLOCKED_ARTISTS_STORAGE_KEY);
         if (!raw) {
           return;
@@ -574,10 +595,56 @@ export function ConsoleShell({
         }
       })
       .catch(() => undefined);
+    if (userEmail) {
+      void fetch('/api/history')
+        .then(async (res) => {
+          if (!res.ok) {
+            return;
+          }
+          const data = (await res.json()) as { entries?: HistoryJournalEntry[] };
+          if (active && Array.isArray(data.entries) && data.entries.length > 0) {
+            setHistoryJournal(data.entries.slice(0, 120));
+          }
+        })
+        .catch(() => undefined);
+    }
+
     return () => {
       active = false;
     };
   }, [userEmail]);
+
+  useEffect(() => {
+    const activeTrack = playerState.currentTrack;
+    if (!activeTrack || lastLoggedTrackIdRef.current === activeTrack.id) {
+      return;
+    }
+    lastLoggedTrackIdRef.current = activeTrack.id;
+    const entry: HistoryJournalEntry = { track: activeTrack, playedAtMs: Date.now() };
+    void Promise.resolve().then(() => {
+      setHistoryJournal((prev) => {
+        const next = [entry, ...prev].slice(0, 120);
+        try {
+          window.localStorage.setItem(HISTORY_JOURNAL_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+    });
+    if (userEmail) {
+      void fetch('/api/history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ track: activeTrack }),
+      }).catch(() => undefined);
+    }
+  }, [playerState.currentTrack, userEmail]);
+
+  const journalTimestampsMs = useMemo(
+    () => historyJournal.map((item) => item.playedAtMs),
+    [historyJournal],
+  );
 
   const blockedArtistsSet = useMemo(
     () => new Set(blockedArtists.map((artist) => artist.trim().toLowerCase())),
@@ -1483,6 +1550,7 @@ export function ConsoleShell({
               currentTrack={playerState.currentTrack}
               isPlaying={playerState.isPlaying}
               history={playerState.history}
+              historyJournal={historyJournal}
               selectedIndex={selectedQueueIndex}
               highlighted={activeTourStepId === 'explainable-queue'}
               likedTrackIds={likedTrackIds}
@@ -1516,6 +1584,7 @@ export function ConsoleShell({
               activePlaylistName={activePlaylistName}
               currentTrack={playerState.currentTrack}
               history={playerState.history}
+              journalTimestampsMs={journalTimestampsMs}
               behaviorSignals={behaviorSignals}
               config={config}
               crossfadeSeconds={playerState.crossfadeSeconds ?? 0}
