@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { HelpCircle, LogIn, LogOut, Menu, Settings2, X } from 'lucide-react';
+import { HelpCircle, LogIn, LogOut, Maximize2, Menu, Settings2, X } from 'lucide-react';
 import { Keycap } from '@/components/ui/Keycap';
 import { authClient } from '@/lib/auth/client';
 import type { ProviderConnectionStatus } from '@/types/player';
@@ -14,6 +14,7 @@ interface TopBarProps {
   providerStatus: Record<TrackSource, ProviderConnectionStatus>;
   onDisconnectSpotify: () => Promise<void>;
   onOpenTour: () => void;
+  onOpenZenMode?: () => void;
 }
 
 export function TopBar({
@@ -21,6 +22,7 @@ export function TopBar({
   providerStatus,
   onDisconnectSpotify,
   onOpenTour,
+  onOpenZenMode,
 }: TopBarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showAuthForm, setShowAuthForm] = useState(false);
@@ -147,6 +149,17 @@ export function TopBar({
         </div>
 
         <div className="hidden items-center gap-2 lg:flex">
+          {onOpenZenMode ? (
+            <button
+              type="button"
+              onClick={onOpenZenMode}
+              title="Distraction-free Zen Mode (Z)"
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-2.5 py-1 font-mono text-[11px] text-cyan transition-colors hover:border-cyan"
+            >
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Zen
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onOpenTour}

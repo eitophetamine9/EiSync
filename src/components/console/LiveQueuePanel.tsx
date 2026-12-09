@@ -16,6 +16,7 @@ import {
   History,
   ListMusic,
   ListStart,
+  Maximize2,
   Pin,
   PinOff,
   Play,
@@ -70,6 +71,7 @@ interface LiveQueuePanelProps {
   onPlayNextHistory?: (track: Track) => void;
   onMoreLikeThis?: (track: Track) => void;
   onBlockArtist?: (artist: string) => void;
+  onOpenZenMode?: () => void;
 }
 
 export function LiveQueuePanel({
@@ -100,6 +102,7 @@ export function LiveQueuePanel({
   onPlayNextHistory,
   onMoreLikeThis,
   onBlockArtist,
+  onOpenZenMode,
 }: LiveQueuePanelProps) {
   const [viewMode, setViewMode] = useState<'queue' | 'history'>('queue');
   const [arcOpen, setArcOpen] = useState(false);
@@ -266,6 +269,17 @@ export function LiveQueuePanel({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {onOpenZenMode ? (
+              <button
+                type="button"
+                aria-label="Open Zen Mode"
+                title="Zen Mode (Z)"
+                onClick={onOpenZenMode}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-cyan transition-colors hover:border-cyan"
+              >
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
             {onMoreLikeThis ? (
               <button
                 type="button"
