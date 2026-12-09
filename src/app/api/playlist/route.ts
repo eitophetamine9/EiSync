@@ -16,6 +16,11 @@ interface SaveTrackBody {
   playlistName?: string;
 }
 
+interface RenamePlaylistBody {
+  fromName?: string;
+  toName?: string;
+}
+
 function cleanPlaylistName(raw: string | null | undefined): string {
   const cleaned = sanitizeTrackField(raw ?? '', 80);
   return cleaned.length > 0 ? cleaned : DEFAULT_PLAYLIST_NAME;
@@ -95,6 +100,48 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function PATCH(request: NextRequest) {
+  let body: RenamePlaylistBody;
+  try {
+    body = (await request.json()) as RenamePlaylistBody;
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  }
+
+  const user = await getCurrentUser();
+  if (!user || !isDatabaseConfigured()) {
+    return NextResponse.json({ persisted: false });
+  }
+
+  const fromName = sanitizeTrackField(body.fromName ?? '', 80);
+  const toName = sanitizeTrackField(body.toName ?? '', 80);
+  if (!fromName || !toName || fromName === toName) {
+    return NextResponse.json({ error: 'Valid source and target playlist names are required.' }, { status: 400 });
+  }
+
+  try {
+    await queryDb(
+      `DELETE FROM public.user_saved_playlist a
+       USING public.user_saved_playlist b
+       WHERE a.user_id = $1
+         AND b.user_id = $1
+         AND a.playlist_name = $2
+         AND b.playlist_name = $3
+         AND a.track_id = b.track_id`,
+      [user.id, fromName, toName],
+    );
+    await queryDb(
+      `UPDATE public.user_saved_playlist
+       SET playlist_name = $3
+       WHERE user_id = $1 AND playlist_name = $2`,
+      [user.id, fromName, toName],
+    );
+    return NextResponse.json({ persisted: true, playlistName: toName });
+  } catch {
+    return NextResponse.json({ persisted: false });
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user || !isDatabaseConfigured()) {
@@ -104,6 +151,21 @@ export async function DELETE(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const trackId = sanitizeTrackField(searchParams.get('trackId') ?? '', 160);
   const playlistName = cleanPlaylistName(searchParams.get('playlistName'));
+  const deleteAll = searchParams.get('all') === '1';
+
+  if (deleteAll) {
+    try {
+      await queryDb(
+        `DELETE FROM public.user_saved_playlist
+         WHERE user_id = $1 AND playlist_name = $2`,
+        [user.id, playlistName],
+      );
+      return NextResponse.json({ persisted: true });
+    } catch {
+      return NextResponse.json({ persisted: false });
+    }
+  }
+
   if (!trackId) {
     return NextResponse.json({ error: 'trackId query param is required.' }, { status: 400 });
   }
