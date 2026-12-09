@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { ArcMode, QueuedTrack } from '@/types/queue';
 
 interface EnergyArcChartProps {
@@ -18,7 +19,9 @@ export function EnergyArcChart({
   queue,
   arcMode = 'steady',
   selectedIndex,
+  onSelectIndex,
 }: EnergyArcChartProps) {
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const sliced = queue.slice(0, 14);
   if (sliced.length < 2) {
     return null;
@@ -40,11 +43,22 @@ export function EnergyArcChart({
     .map((item, idx) => `${idx === 0 ? 'M' : 'L'} ${getX(idx)} ${getY(item.track.energy ?? 0.5)}`)
     .join(' ');
 
+  const activePreviewIndex = hoveredIndex ?? selectedIndex;
+  const previewItem = sliced[activePreviewIndex] ?? sliced[0];
+
   return (
     <div className="rounded-[2px] border border-border bg-control/70 p-2.5">
-      <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] text-muted uppercase">
+      <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-muted uppercase">
         <span>Energy Arc · {arcMode.replace('_', ' ')}</span>
-        <span className="text-cyan">{sliced.length} slots</span>
+        {previewItem ? (
+          <span className="truncate text-cyan">
+            #{activePreviewIndex + 1} {previewItem.track.title} ·{' '}
+            {previewItem.track.energy !== null
+              ? `${Math.round(previewItem.track.energy * 100)}%`
+              : '--'}{' '}
+            · {previewItem.track.bpm ? `${Math.round(previewItem.track.bpm)} BPM` : '-- BPM'}
+          </span>
+        ) : null}
       </div>
       <svg
         viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
@@ -65,16 +79,25 @@ export function EnergyArcChart({
           const cx = getX(idx);
           const cy = getY(item.track.energy ?? 0.5);
           const isSelected = idx === selectedIndex;
+          const isHovered = idx === hoveredIndex;
           return (
-            <circle
+            <g
               key={item.track.id}
-              cx={cx}
-              cy={cy}
-              r={isSelected ? 5 : 3.5}
-              fill={isSelected ? '#4DC9E6' : '#FF6B1A'}
-              stroke="#0C0D10"
-              strokeWidth="1.5"
-            />
+              onMouseEnter={() => setHoveredIndex(idx)}
+              onMouseLeave={() => setHoveredIndex(null)}
+              onClick={() => onSelectIndex(idx)}
+              className="cursor-pointer"
+            >
+              <circle cx={cx} cy={cy} r={10} fill="transparent" />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={isSelected || isHovered ? 5.5 : 3.5}
+                fill={isSelected ? '#4DC9E6' : '#FF6B1A'}
+                stroke="#0C0D10"
+                strokeWidth="1.5"
+              />
+            </g>
           );
         })}
       </svg>
