@@ -9,7 +9,10 @@ import {
   Ban,
   Bookmark,
   BookmarkCheck,
+  Check,
+  Copy,
   Disc3,
+  Download,
   History,
   ListMusic,
   ListStart,
@@ -29,6 +32,12 @@ import { EnergyArcChart } from '@/components/console/EnergyArcChart';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SonicWaveVisualizer } from '@/components/ui/SonicWaveVisualizer';
 import { SourceBadge } from '@/components/ui/SourceBadge';
+import {
+  formatSetlistCsv,
+  formatSetlistMarkdown,
+  groupHistoryByDay,
+  type HistoryJournalEntry,
+} from '@/lib/setlistExport';
 import { analyzeQueueTransitions } from '@/lib/transitionAnalyzer';
 import type { ArcMode, BehaviorSignalKind, QueuedTrack } from '@/types/queue';
 import type { Track } from '@/types/track';
@@ -39,6 +48,7 @@ interface LiveQueuePanelProps {
   currentTrack?: Track | null;
   isPlaying?: boolean;
   history?: Track[];
+  historyJournal?: HistoryJournalEntry[];
   selectedIndex: number;
   highlighted?: boolean;
   likedTrackIds?: ReadonlySet<string>;
@@ -68,6 +78,7 @@ export function LiveQueuePanel({
   currentTrack = null,
   isPlaying = false,
   history = [],
+  historyJournal = [],
   selectedIndex,
   highlighted = false,
   likedTrackIds,
@@ -94,6 +105,44 @@ export function LiveQueuePanel({
   const [arcOpen, setArcOpen] = useState(false);
   const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
   const [queueFilter, setQueueFilter] = useState('');
+  const [historyFilter, setHistoryFilter] = useState('');
+  const [copiedSetlist, setCopiedSetlist] = useState(false);
+
+  const effectiveJournal: HistoryJournalEntry[] =
+    historyJournal.length > 0
+      ? historyJournal
+      : [...history].reverse().map((track) => ({ track, playedAtMs: 0 }));
+
+  const filteredJournal = historyFilter.trim()
+    ? effectiveJournal.filter((entry) => {
+        const q = historyFilter.trim().toLowerCase();
+        return (
+          entry.track.title.toLowerCase().includes(q) ||
+          entry.track.artist.toLowerCase().includes(q)
+        );
+      })
+    : effectiveJournal;
+
+  const groupedHistory = groupHistoryByDay(filteredJournal);
+
+  const handleCopySetlistMd = () => {
+    const md = formatSetlistMarkdown(effectiveJournal);
+    void navigator.clipboard?.writeText(md).then(() => {
+      setCopiedSetlist(true);
+      setTimeout(() => setCopiedSetlist(false), 1800);
+    });
+  };
+
+  const handleDownloadSetlistCsv = () => {
+    const csv = formatSetlistCsv(effectiveJournal);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `eisync-setlist-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
   const transitionByToId = new Map(
     analyzeQueueTransitions(currentTrack, queue).map((metric) => [metric.toTrackId, metric]),
@@ -145,7 +194,7 @@ export function LiveQueuePanel({
             }`}
           >
             <History className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            History ({history.length})
+            History ({effectiveJournal.length})
           </button>
         </div>
 
@@ -295,53 +344,102 @@ export function LiveQueuePanel({
       ) : null}
 
       {viewMode === 'history' ? (
-        history.length === 0 ? (
+        effectiveJournal.length === 0 ? (
           <div className="rounded-[2px] border border-dashed border-border p-8 text-center text-xs text-muted">
             Played and skipped tracks from this session appear here for one-click replay.
           </div>
         ) : (
-          <ol
-            data-lenis-prevent
-            className="console-scroll flex flex-col divide-y divide-border border border-border bg-control/50 lg:max-h-[42rem] lg:overflow-y-auto"
-          >
-            {[...history].reverse().map((track, idx) => (
-              <li
-                key={`${track.id}-${idx}`}
-                className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-deck/60"
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={historyFilter}
+                  onChange={(event) => setHistoryFilter(event.target.value)}
+                  placeholder="Search history journal..."
+                  className="min-h-8 w-full rounded-[2px] border border-border bg-control/80 pl-8 pr-2 font-mono text-xs text-text placeholder:text-muted focus:border-cyan focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleCopySetlistMd}
+                className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-control px-2.5 font-mono text-[10px] text-text transition-colors hover:border-cyan hover:text-cyan"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <SourceBadge source={track.source} compact />
-                    <span className="truncate text-sm font-medium text-text">{track.title}</span>
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-muted">{track.artist}</p>
+                {copiedSetlist ? (
+                  <Check className="h-3 w-3 text-cyan" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3 w-3" aria-hidden="true" />
+                )}
+                {copiedSetlist ? 'Copied MD' : 'Copy Setlist'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadSetlistCsv}
+                className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-control px-2.5 font-mono text-[10px] text-text transition-colors hover:border-accent hover:text-accent"
+              >
+                <Download className="h-3 w-3" aria-hidden="true" />
+                CSV
+              </button>
+            </div>
+
+            <div
+              data-lenis-prevent
+              className="console-scroll flex flex-col gap-2 lg:max-h-[40rem] lg:overflow-y-auto"
+            >
+              {groupedHistory.map((group) => (
+                <div key={group.label} className="flex flex-col">
+                  <span className="mb-1 font-mono text-[10px] text-cyan uppercase">
+                    {group.label} ({group.items.length})
+                  </span>
+                  <ol className="flex flex-col divide-y divide-border border border-border bg-control/50">
+                    {group.items.map((entry, idx) => (
+                      <li
+                        key={`${entry.track.id}-${entry.playedAtMs}-${idx}`}
+                        className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-deck/60"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <SourceBadge source={entry.track.source} compact />
+                            <span className="truncate text-sm font-medium text-text">
+                              {entry.track.title}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-muted">{entry.track.artist}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {onPlayNextHistory ? (
+                            <button
+                              type="button"
+                              aria-label={`Queue ${entry.track.title} next`}
+                              title="Play next"
+                              onClick={() => onPlayNextHistory(entry.track)}
+                              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-cyan hover:border-cyan"
+                            >
+                              <ListStart className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                          {onReplayHistory ? (
+                            <button
+                              type="button"
+                              aria-label={`Replay ${entry.track.title}`}
+                              onClick={() => onReplayHistory(entry.track)}
+                              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent hover:border-accent"
+                            >
+                              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {onPlayNextHistory ? (
-                    <button
-                      type="button"
-                      aria-label={`Queue ${track.title} next`}
-                      title="Play next"
-                      onClick={() => onPlayNextHistory(track)}
-                      className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-cyan hover:border-cyan"
-                    >
-                      <ListStart className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  ) : null}
-                  {onReplayHistory ? (
-                    <button
-                      type="button"
-                      aria-label={`Replay ${track.title}`}
-                      onClick={() => onReplayHistory(track)}
-                      className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-border bg-deck text-accent hover:border-accent"
-                    >
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ol>
+              ))}
+            </div>
+          </div>
         )
       ) : queue.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-[2px] border border-dashed border-border p-8 text-center text-xs text-muted">
