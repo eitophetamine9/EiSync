@@ -22,6 +22,7 @@ export function EnergyArcChart({
   onSelectIndex,
 }: EnergyArcChartProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [chartMode, setChartMode] = useState<'energy' | 'bpm'>('energy');
   const sliced = queue.slice(0, 14);
   if (sliced.length < 2) {
     return null;
@@ -35,12 +36,19 @@ export function EnergyArcChart({
   const getY = (normalized: number) =>
     PAD_Y + (1 - Math.min(1, Math.max(0, normalized))) * innerH;
 
+  const normalizeBpm = (bpm: number | null) =>
+    bpm !== null && Number.isFinite(bpm) ? Math.min(1, Math.max(0, (bpm - 60) / 140)) : 0.45;
+
   const targetPath = sliced
     .map((item, idx) => `${idx === 0 ? 'M' : 'L'} ${getX(idx)} ${getY(item.targetEnergyAtSlot)}`)
     .join(' ');
 
   const actualPath = sliced
-    .map((item, idx) => `${idx === 0 ? 'M' : 'L'} ${getX(idx)} ${getY(item.track.energy ?? 0.5)}`)
+    .map((item, idx) => {
+      const value =
+        chartMode === 'energy' ? (item.track.energy ?? 0.5) : normalizeBpm(item.track.bpm);
+      return `${idx === 0 ? 'M' : 'L'} ${getX(idx)} ${getY(value)}`;
+    })
     .join(' ');
 
   const activePreviewIndex = hoveredIndex ?? selectedIndex;
@@ -48,8 +56,32 @@ export function EnergyArcChart({
 
   return (
     <div className="rounded-[2px] border border-border bg-control/70 p-2.5">
-      <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-muted uppercase">
-        <span>Energy Arc · {arcMode.replace('_', ' ')}</span>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-muted uppercase">
+        <div className="flex items-center gap-1.5">
+          <span>Arc · {arcMode.replace('_', ' ')}</span>
+          <button
+            type="button"
+            onClick={() => setChartMode('energy')}
+            className={`cursor-pointer rounded-[2px] border px-1.5 py-0.5 text-[9px] ${
+              chartMode === 'energy'
+                ? 'border-accent bg-accent/15 text-accent'
+                : 'border-border bg-deck text-muted hover:text-text'
+            }`}
+          >
+            Energy
+          </button>
+          <button
+            type="button"
+            onClick={() => setChartMode('bpm')}
+            className={`cursor-pointer rounded-[2px] border px-1.5 py-0.5 text-[9px] ${
+              chartMode === 'bpm'
+                ? 'border-cyan bg-cyan/15 text-cyan'
+                : 'border-border bg-deck text-muted hover:text-text'
+            }`}
+          >
+            BPM
+          </button>
+        </div>
         {previewItem ? (
           <span className="truncate text-cyan">
             #{activePreviewIndex + 1} {previewItem.track.title} ·{' '}
@@ -64,20 +96,29 @@ export function EnergyArcChart({
         viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
         className="h-28 w-full overflow-visible"
         role="img"
-        aria-label="Queue energy arc trajectory"
+        aria-label={`Queue ${chartMode} arc trajectory`}
       >
+        {chartMode === 'energy' ? (
+          <path
+            d={targetPath}
+            fill="none"
+            stroke="#4DC9E6"
+            strokeWidth="1.5"
+            strokeDasharray="4 4"
+            opacity="0.7"
+          />
+        ) : null}
         <path
-          d={targetPath}
+          d={actualPath}
           fill="none"
-          stroke="#4DC9E6"
-          strokeWidth="1.5"
-          strokeDasharray="4 4"
-          opacity="0.7"
+          stroke={chartMode === 'energy' ? '#FF6B1A' : '#4DC9E6'}
+          strokeWidth="2"
         />
-        <path d={actualPath} fill="none" stroke="#FF6B1A" strokeWidth="2" />
         {sliced.map((item, idx) => {
           const cx = getX(idx);
-          const cy = getY(item.track.energy ?? 0.5);
+          const value =
+            chartMode === 'energy' ? (item.track.energy ?? 0.5) : normalizeBpm(item.track.bpm);
+          const cy = getY(value);
           const isSelected = idx === selectedIndex;
           const isHovered = idx === hoveredIndex;
           return (
