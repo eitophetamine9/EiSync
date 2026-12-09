@@ -14,6 +14,7 @@ import { TopBar } from '@/components/console/TopBar';
 import { TransportBar } from '@/components/console/TransportBar';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
+import { parseStoredCuesMap, upsertTrackCue } from '@/lib/cueStore';
 import { applyDjToneProfile } from '@/lib/djToneProfiles';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
@@ -40,7 +41,7 @@ import {
   type QueueConfig,
   type VibePreset,
 } from '@/types/queue';
-import type { Track } from '@/types/track';
+import type { Track, TrackCuePoint } from '@/types/track';
 
 type MobileDeckTab = 'queue' | 'sources';
 
@@ -50,6 +51,7 @@ const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
 const GUARDRAILS_STORAGE_KEY = 'eisync_listening_guardrails';
 const HISTORY_JOURNAL_STORAGE_KEY = 'eisync_history_journal_v1';
+const TRACK_CUES_STORAGE_KEY = 'eisync_track_cues_v1';
 const MIXTAPE_CLONE_STORAGE_KEY = 'eisync_pending_mixtape_clone';
 const DEFAULT_PLAYLIST_NAME = 'My Playlist';
 const EARLY_SKIP_THRESHOLD_MS = 20_000;
@@ -121,6 +123,7 @@ export function ConsoleShell({
   const [blockedArtists, setBlockedArtists] = useState<string[]>([]);
   const [pinnedSlots, setPinnedSlots] = useState<PinnedQueueSlot[]>([]);
   const [historyJournal, setHistoryJournal] = useState<HistoryJournalEntry[]>([]);
+  const [cuesByTrack, setCuesByTrack] = useState<Record<string, TrackCuePoint[]>>({});
   const [radioAutoplay, setRadioAutoplay] = useState(true);
   const lastLoggedTrackIdRef = useRef<string | null>(null);
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -537,6 +540,11 @@ export function ConsoleShell({
             }
           }
         }
+        const rawCues = window.localStorage.getItem(TRACK_CUES_STORAGE_KEY);
+        const parsedCues = parseStoredCuesMap(rawCues);
+        if (Object.keys(parsedCues).length > 0) {
+          setCuesByTrack(parsedCues);
+        }
         const raw = window.localStorage.getItem(BLOCKED_ARTISTS_STORAGE_KEY);
         if (!raw) {
           return;
@@ -596,6 +604,23 @@ export function ConsoleShell({
       })
       .catch(() => undefined);
     if (userEmail) {
+      void fetch('/api/tracks/cues')
+        .then(async (res) => {
+          if (!res.ok) {
+            return;
+          }
+          const data = (await res.json()) as { cues?: TrackCuePoint[] };
+          if (active && Array.isArray(data.cues) && data.cues.length > 0) {
+            const grouped: Record<string, TrackCuePoint[]> = {};
+            for (const cue of data.cues) {
+              const bucket = grouped[cue.trackId] ?? [];
+              bucket.push(cue);
+              grouped[cue.trackId] = bucket;
+            }
+            setCuesByTrack((prev) => ({ ...prev, ...grouped }));
+          }
+        })
+        .catch(() => undefined);
       void fetch('/api/history')
         .then(async (res) => {
           if (!res.ok) {
@@ -644,6 +669,61 @@ export function ConsoleShell({
   const journalTimestampsMs = useMemo(
     () => historyJournal.map((item) => item.playedAtMs),
     [historyJournal],
+  );
+
+  const activeTrackCues = useMemo(
+    () => (playerState.currentTrack ? (cuesByTrack[playerState.currentTrack.id] ?? []) : []),
+    [cuesByTrack, playerState.currentTrack],
+  );
+
+  const handleAddCue = useCallback(
+    (positionMs: number, label: string) => {
+      const active = controllerRef.current?.getState().currentTrack;
+      if (!active) {
+        return;
+      }
+      const existing = cuesByTrack[active.id] ?? [];
+      const updated = upsertTrackCue(existing, active.id, positionMs, label, active.durationMs);
+      const nextMap = { ...cuesByTrack, [active.id]: updated };
+      setCuesByTrack(nextMap);
+      try {
+        window.localStorage.setItem(TRACK_CUES_STORAGE_KEY, JSON.stringify(nextMap));
+      } catch {
+        void 0;
+      }
+      const created = updated.find((cue) => Math.abs(cue.positionMs - positionMs) < 1000);
+      if (userEmail && created) {
+        void fetch('/api/tracks/cues', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(created),
+        }).catch(() => undefined);
+      }
+    },
+    [cuesByTrack, userEmail],
+  );
+
+  const handleDeleteCue = useCallback(
+    (cueId: string) => {
+      const active = controllerRef.current?.getState().currentTrack;
+      if (!active) {
+        return;
+      }
+      const existing = cuesByTrack[active.id] ?? [];
+      const updated = existing.filter((cue) => cue.id !== cueId);
+      const nextMap = { ...cuesByTrack, [active.id]: updated };
+      setCuesByTrack(nextMap);
+      try {
+        window.localStorage.setItem(TRACK_CUES_STORAGE_KEY, JSON.stringify(nextMap));
+      } catch {
+        void 0;
+      }
+      if (userEmail) {
+        const qs = new URLSearchParams({ id: cueId });
+        void fetch(`/api/tracks/cues?${qs.toString()}`, { method: 'DELETE' }).catch(() => undefined);
+      }
+    },
+    [cuesByTrack, userEmail],
   );
 
   const blockedArtistsSet = useMemo(
@@ -1356,8 +1436,16 @@ export function ConsoleShell({
       onCycleRepeat: () => {
         controllerRef.current?.cycleRepeatMode();
       },
+      onDropCue: () => {
+        const st = controllerRef.current?.getState();
+        if (st?.currentTrack) {
+          handleAddCue(st.progressMs, `Cue ${(cuesByTrack[st.currentTrack.id]?.length ?? 0) + 1}`);
+        }
+      },
     }),
     [
+      cuesByTrack,
+      handleAddCue,
       handleMoveQueueItem,
       handleNextWithBehavior,
       handleRemoveQueueItem,
@@ -1583,6 +1671,11 @@ export function ConsoleShell({
               playlistNames={playlistNames}
               activePlaylistName={activePlaylistName}
               currentTrack={playerState.currentTrack}
+              progressMs={playerState.progressMs}
+              activeTrackCues={activeTrackCues}
+              onAddCue={handleAddCue}
+              onJumpCue={(ms) => void controllerRef.current?.seek(ms)}
+              onDeleteCue={handleDeleteCue}
               history={playerState.history}
               journalTimestampsMs={journalTimestampsMs}
               behaviorSignals={behaviorSignals}
@@ -1674,6 +1767,7 @@ export function ConsoleShell({
             playerState.currentTrack ? savedPlaylistIds.has(playerState.currentTrack.id) : false
           }
           sleepState={sleepState}
+          cuePoints={activeTrackCues}
           onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
           onNext={handleNextWithBehavior}
           onPrevious={handlePreviousWithBehavior}

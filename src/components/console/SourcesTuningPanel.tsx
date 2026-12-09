@@ -10,7 +10,7 @@ import { TrackBrowser } from '@/components/console/TrackBrowser';
 import type { DjToneProfile } from '@/lib/djToneProfiles';
 import type { EiSyncBackupPayload } from '@/lib/sessionBackup';
 import type { BehaviorSignal, QueueConfig, VibePreset } from '@/types/queue';
-import type { Track } from '@/types/track';
+import type { Track, TrackCuePoint } from '@/types/track';
 
 interface SourcesTuningPanelProps {
   poolTracks: Track[];
@@ -19,6 +19,11 @@ interface SourcesTuningPanelProps {
   playlistNames?: string[];
   activePlaylistName?: string;
   currentTrack: Track | null;
+  progressMs?: number;
+  activeTrackCues?: TrackCuePoint[];
+  onAddCue?: (positionMs: number, label: string) => void;
+  onJumpCue?: (positionMs: number) => void;
+  onDeleteCue?: (cueId: string) => void;
   history?: Track[];
   journalTimestampsMs?: number[];
   behaviorSignals?: BehaviorSignal[];
@@ -65,6 +70,11 @@ export function SourcesTuningPanel({
   playlistNames,
   activePlaylistName,
   currentTrack,
+  progressMs = 0,
+  activeTrackCues = [],
+  onAddCue,
+  onJumpCue,
+  onDeleteCue,
   history = [],
   journalTimestampsMs = [],
   behaviorSignals = [],
@@ -232,7 +242,14 @@ export function SourcesTuningPanel({
           onLoadAllToDeck={onLoadSavedPlaylist}
         />
       ) : activeTab === 'lyrics' ? (
-        <LyricsTelemetryPanel currentTrack={currentTrack} />
+        <LyricsTelemetryPanel
+          currentTrack={currentTrack}
+          progressMs={progressMs}
+          cuePoints={activeTrackCues}
+          onAddCue={onAddCue}
+          onJumpCue={onJumpCue}
+          onDeleteCue={onDeleteCue}
+        />
       ) : (
         <SessionInsightsPanel
           history={history}
