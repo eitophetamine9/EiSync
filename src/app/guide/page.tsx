@@ -5,12 +5,16 @@ import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 
 const SHORTCUTS = [
+  { key: 'Ctrl+K', action: 'Open the fuzzy Studio Command Palette for tracks, playlists, and actions' },
   { key: 'Space', action: 'Toggle Play / Pause across active YouTube or Spotify deck' },
   { key: 'N', action: 'Skip to next track and log skip timing for queue adaptation' },
   { key: 'M', action: 'Mute or unmute master deck volume immediately' },
-  { key: 'J', action: 'Move the selected upcoming track one slot lower in the queue' },
-  { key: 'K', action: 'Move the selected upcoming track one slot higher in the queue' },
-  { key: 'R', action: 'Re-roll the unplayed queue using current intent and behavior signals' },
+  { key: 'L', action: 'Cycle Repeat mode (Off → Queue → Track)' },
+  { key: 'C', action: 'Drop a DJ Hot Cue point at the current playback position' },
+  { key: 'Z', action: 'Toggle distraction-free Zen Theater Mode with synced lyrics' },
+  { key: 'F / X / U', action: 'Pin selected slot across re-rolls / Remove row / Undo last queue change' },
+  { key: 'J / K', action: 'Move the selected upcoming track lower or higher in the queue' },
+  { key: 'R', action: 'Re-roll the unplayed queue while preserving pinned slots' },
   { key: 'P', action: 'Keep or remove the active track in your active Playlist crate' },
   { key: '/', action: 'Focus the AI Command Bar immediately from anywhere on the deck' },
   { key: '?', action: 'Toggle the quick keyboard shortcut reference overlay' },
@@ -58,9 +62,10 @@ export default function GuidePage() {
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               Sign in and paste any public playlist URL into the Track Crate, or open{' '}
               <span className="text-text">Paste Tracklist</span> to resolve multi-line{' '}
-              <code className="font-mono text-cyan">Artist - Title</code> lists in batch. Organize
-              tracks across multiple named playlists and export any crate to M3U, CSV, or plain
-              text.
+              <code className="font-mono text-cyan">Artist - Title</code> lists in batch. Rename,
+              duplicate, sort (BPM/Energy/Artist), export M3U/CSV, or click{' '}
+              <span className="text-text">Share</span> to publish a public{' '}
+              <code className="font-mono text-accent">/mix/[slug]</code> mixtape friends can clone.
             </p>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
               On import, EiSync automatically profiles missing mood tags, energy (0.00–1.00), and
@@ -83,14 +88,17 @@ export default function GuidePage() {
               multiple contexts on top of your active query. Remove any chip to re-curate instantly.
             </p>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Click <span className="text-text">More Like This</span> on the Now Playing card to
-              spin up a track-seeded queue, toggle <span className="text-text">Radio ON/OFF</span>{' '}
-              in the status strip, or set a gentle fade-out{' '}
-              <span className="text-text">Sleep Timer</span> (15m–60m or End of Track) from the
-              Transport Bar. Click any queue row&apos;s match percentage to inspect its Mood,
-              Energy, BPM, and Taste breakdown, block unwanted artists, tap BPM inside Fine-Tune, or
-              review your session stats and JSON backup inside the{' '}
-              <span className="text-text">Insights</span> tab.
+              Inspect the collapsible <span className="text-text">Energy/BPM Arc Graph</span>, pin
+              favorite queue slots (<code className="font-mono text-cyan">F</code>), undo removals (
+              <code className="font-mono text-cyan">U</code>), enable{' '}
+              <span className="text-text">DJ Flow Lock (±8 BPM)</span> &amp; duration/live/remix
+              guardrails, set <span className="text-text">A-B Loops</span>,{' '}
+              <span className="text-text">0.75x–1.5x Speed</span>,{' '}
+              <span className="text-text">Hot Cue Points</span> (
+              <code className="font-mono text-cyan">C</code>), synced LRC lyrics with{' '}
+              <span className="text-text">Zen Mode</span> (
+              <code className="font-mono text-cyan">Z</code>), or press{' '}
+              <code className="font-mono text-accent">Ctrl+K</code> to command the entire deck.
             </p>
           </article>
 
