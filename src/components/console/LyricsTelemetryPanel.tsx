@@ -2,11 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import { FileText } from 'lucide-react';
+import { CuePointsBar } from '@/components/console/CuePointsBar';
 import { SourceBadge } from '@/components/ui/SourceBadge';
-import type { Track } from '@/types/track';
+import type { Track, TrackCuePoint } from '@/types/track';
 
 interface LyricsTelemetryPanelProps {
   currentTrack: Track | null;
+  progressMs?: number;
+  cuePoints?: TrackCuePoint[];
+  onAddCue?: (positionMs: number, label: string) => void;
+  onJumpCue?: (positionMs: number) => void;
+  onDeleteCue?: (cueId: string) => void;
 }
 
 interface LyricsResponse {
@@ -19,7 +25,14 @@ interface LyricsRecordState {
   text: string | null;
 }
 
-export function LyricsTelemetryPanel({ currentTrack }: LyricsTelemetryPanelProps) {
+export function LyricsTelemetryPanel({
+  currentTrack,
+  progressMs = 0,
+  cuePoints = [],
+  onAddCue,
+  onJumpCue,
+  onDeleteCue,
+}: LyricsTelemetryPanelProps) {
   const [lyricsState, setLyricsState] = useState<LyricsRecordState | null>(null);
 
   useEffect(() => {
@@ -99,6 +112,16 @@ export function LyricsTelemetryPanel({ currentTrack }: LyricsTelemetryPanelProps
           ))}
         </div>
       </div>
+
+      {onAddCue && onJumpCue && onDeleteCue ? (
+        <CuePointsBar
+          cues={cuePoints}
+          progressMs={progressMs}
+          onAddCue={onAddCue}
+          onJumpCue={onJumpCue}
+          onDeleteCue={onDeleteCue}
+        />
+      ) : null}
 
       <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted uppercase">
         <FileText className="h-3.5 w-3.5 text-cyan" aria-hidden="true" />
