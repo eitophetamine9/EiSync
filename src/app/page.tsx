@@ -135,6 +135,44 @@ export default function LandingPage() {
               </div>
             </div>
           </section>
+
+          <section
+            aria-label="About EiSync and Google API Data Transparency"
+            className="flex flex-col gap-4 rounded-[4px] border border-border/80 bg-deck/80 p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+              <h2 className="text-base font-semibold tracking-tight text-text">
+                About EiSync &amp; Data Transparency
+              </h2>
+              <div className="flex items-center gap-4 font-mono text-xs">
+                <Link
+                  href="/privacy"
+                  className="text-cyan underline underline-offset-4 hover:text-accent"
+                >
+                  Privacy Policy
+                </Link>
+                <Link
+                  href="/terms"
+                  className="text-cyan underline underline-offset-4 hover:text-accent"
+                >
+                  Terms of Service
+                </Link>
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              EiSync is an audio-only music queue and playlist management web application designed
+              for listeners who want to organize and play songs across YouTube and Spotify in a
+              single continuous session. Guests can use the Studio Deck without signing in.
+            </p>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              If you optionally sign in with Google, EiSync uses basic profile information (name,
+              email, avatar) to sync your saved playlists, vibe presets, cue points, and listening
+              history, and requests read-only YouTube access solely so you can import your own
+              YouTube playlists into your queue. EiSync strictly processes text and music metadata
+              only, never generates or modifies images, and complies with the Google API Services
+              User Data Policy (Limited Use).
+            </p>
+          </section>
         </div>
       </main>
 
