@@ -39,15 +39,28 @@ export async function getGoogleAccessTokenForUser(userId: string): Promise<strin
   }
 
   try {
-    const rows = await queryDb<{ accessToken: string | null }>(
-      `SELECT "accessToken"
+    const rows = await queryDb<{ accountId: string | null }>(
+      `SELECT "accountId"
        FROM public."account"
        WHERE "userId" = $1 AND "providerId" = 'google'
        ORDER BY "updatedAt" DESC
        LIMIT 1`,
       [userId],
     );
-    return rows[0]?.accessToken ?? null;
+    const accountId = rows[0]?.accountId;
+    if (!accountId) {
+      return null;
+    }
+
+    const auth = getAuth();
+    const tokenResult = await auth.api.getAccessToken({
+      body: {
+        accountId,
+        userId,
+      },
+      headers: await headers(),
+    });
+    return tokenResult?.accessToken ?? null;
   } catch {
     return null;
   }
