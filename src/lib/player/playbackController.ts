@@ -527,6 +527,7 @@ export class PlaybackController {
     track: Track,
     options?: { pushCurrentToHistory?: boolean; statusNotice?: string | null; fadeInMs?: number },
   ): Promise<void> {
+    const generation = ++this.playGeneration;
     this.pendingTrackEndAdvance = false;
     this.crossfadeTriggeredForTrackId = null;
     if (this.state.currentTrack?.id !== track.id) {
@@ -540,6 +541,9 @@ export class PlaybackController {
 
     if (track.source === 'youtube' && track.sourceId.startsWith('pending:')) {
       const resolvedId = await this.resolveYouTubeFallbackId(track);
+      if (generation !== this.playGeneration) {
+        return;
+      }
       if (resolvedId) {
         await this.playTrack(
           {
@@ -566,6 +570,9 @@ export class PlaybackController {
 
     if (track.source === 'spotify' && this.state.providerStatus.spotify !== 'ready') {
       const directMatch = await this.resolveYouTubeFallbackId(track);
+      if (generation !== this.playGeneration) {
+        return;
+      }
 
       if (directMatch) {
         await this.playTrack(
