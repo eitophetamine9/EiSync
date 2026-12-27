@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { FileText, Link2, ListEnd, ListStart, Play, Plus, Search, Tag } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
 import { searchClientProviders } from '@/lib/providers';
@@ -38,7 +38,7 @@ function formatDuration(durationMs: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function TrackBrowser({
+function TrackBrowserComponent({
   poolTracks,
   isAuthenticated,
   onPlayTrack,
@@ -515,3 +515,5 @@ export function TrackBrowser({
     </div>
   );
 }
+
+export const TrackBrowser = memo(TrackBrowserComponent);

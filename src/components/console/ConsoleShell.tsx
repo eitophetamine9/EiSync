@@ -1,9 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AccountSettingsModal } from '@/components/console/AccountSettingsModal';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { CommandPalette, type CommandPaletteAction } from '@/components/console/CommandPalette';
+import { DeckLiveAnnouncer } from '@/components/console/DeckLiveAnnouncer';
+import { GuestMigrationBanner } from '@/components/console/GuestMigrationBanner';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
+import { MyMixtapesDrawer } from '@/components/console/MyMixtapesDrawer';
+import { OfflineStatusBanner } from '@/components/console/OfflineStatusBanner';
 import {
   SessionStatusStrip,
   type DeckSideTab,
@@ -16,15 +21,28 @@ import { TransportBar } from '@/components/console/TransportBar';
 import { ZenModeOverlay } from '@/components/console/ZenModeOverlay';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { ToastStack, type ToastNotification } from '@/components/ui/ToastStack';
+import { useCrateManager } from '@/hooks/deck/useCrateManager';
+import {
+  countLocalGuestTracks,
+  savePlaybackPrefs,
+} from '@/hooks/deck/useDeckPersistence';
+import { useDeckModals } from '@/hooks/deck/useDeckModals';
+import { useOfflineStatus } from '@/hooks/deck/useOfflineStatus';
+import { usePlaybackBridge } from '@/hooks/deck/usePlaybackBridge';
+import {
+  computeQueueDiffIds,
+  reconcilePinnedSlotsAfterBulkRemove,
+  reconcilePinnedSlotsAfterReorder,
+} from '@/hooks/deck/useQueueActions';
+import { deduplicateCrateTracks } from '@/lib/crateHealthAnalyzer';
+import { getCrossfadeSeconds, inferCrossfadeProfile } from '@/lib/player/playbackErrors';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { parseStoredCuesMap, upsertTrackCue } from '@/lib/cueStore';
 import { applyDjToneProfile, DJ_TONE_PROFILES } from '@/lib/djToneProfiles';
-import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
-import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
+import type { PlaybackController } from '@/lib/player/playbackController';
 import { useMediaSession } from '@/lib/player/useMediaSession';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { useSleepTimer } from '@/lib/player/useSleepTimer';
-import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
 import {
   generateUniquePlaylistName,
@@ -38,7 +56,6 @@ import {
   type StudioThemePrefs,
 } from '@/lib/studioTheme';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
-import type { UnifiedPlayerState } from '@/types/player';
 import {
   DEFAULT_LISTENING_GUARDRAILS,
   type BehaviorSignal,
@@ -55,6 +72,7 @@ type MobileDeckTab = 'queue' | 'sources';
 
 const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
 const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
+const GUEST_CRATES_DIRTY_KEY = 'eisync_guest_crates_dirty_v1';
 const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
 const GUARDRAILS_STORAGE_KEY = 'eisync_listening_guardrails';
@@ -106,9 +124,23 @@ export function ConsoleShell({
     readTourServerSnapshot,
   );
   const [tourOpenOverride, setTourOpenOverride] = useState<boolean | null>(null);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [zenModeOpen, setZenModeOpen] = useState(false);
-  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const {
+    shortcutsOpen,
+    zenModeOpen,
+    commandPaletteOpen,
+    accountSettingsOpen,
+    mixtapesDrawerOpen,
+    hasAnyModalOpen,
+    setShortcutsOpen,
+    setZenModeOpen,
+    setCommandPaletteOpen,
+    setAccountSettingsOpen,
+    setMixtapesDrawerOpen,
+  } = useDeckModals();
+  const isOffline = useOfflineStatus();
+  const [guestMigrationDismissed, setGuestMigrationDismissed] = useState(false);
+  const [guestMigrating, setGuestMigrating] = useState(false);
+  const [pendingGuestPlaylists, setPendingGuestPlaylists] = useState<Record<string, Track[]>>({});
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
   const [themePrefs, setThemePrefs] = useState<StudioThemePrefs>(DEFAULT_STUDIO_THEME);
   const tourOpen = tourOpenOverride ?? !tourDismissed;
@@ -139,22 +171,29 @@ export function ConsoleShell({
   const [cuesByTrack, setCuesByTrack] = useState<Record<string, TrackCuePoint[]>>({});
   const [radioAutoplay, setRadioAutoplay] = useState(true);
   const lastLoggedTrackIdRef = useRef<string | null>(null);
-  const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
     null,
   );
   const [selectedQueueIndex, setSelectedQueueIndex] = useState(0);
-  const [playerState, setPlayerState] = useState<UnifiedPlayerState>({
-    ...INITIAL_PLAYER_STATE,
-    providerStatus: {
-      spotify: initialSpotifyConnected ? 'ready' : 'disconnected',
-      youtube: 'ready',
-    },
-  });
 
   const controllerRef = useRef<PlaybackController | null>(null);
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
+  const onTrackCompletedRef = useRef<(track: Track) => void>(() => undefined);
+  const onShouldStopRef = useRef<() => boolean>(() => false);
+  const {
+    playerState,
+    unembeddableIds,
+    diagnostics: diagnosticsSnapshot,
+  } = usePlaybackBridge({
+    initialSpotifyConnected,
+    youtubeContainerRef,
+    onControllerChange: (controller) => {
+      controllerRef.current = controller;
+    },
+    onTrackCompleted: (finished) => onTrackCompletedRef.current(finished),
+    onShouldStopAtTrackEnd: () => onShouldStopRef.current(),
+  });
   const prefetchInFlightRef = useRef(false);
   const lastPrefetchAtRef = useRef(0);
   const lastNonZeroVolumeRef = useRef(0.8);
@@ -192,7 +231,7 @@ export function ConsoleShell({
     };
     window.addEventListener('keydown', handlePaletteShortcut);
     return () => window.removeEventListener('keydown', handlePaletteShortcut);
-  }, []);
+  }, [setCommandPaletteOpen]);
 
   const recordBehaviorSignal = useCallback(
     (track: Track, kind: BehaviorSignalKind) => {
@@ -274,15 +313,27 @@ export function ConsoleShell({
     };
   }, []);
 
-  const savedPlaylist = useMemo(
-    () => savedPlaylists[activePlaylistName] ?? [],
-    [activePlaylistName, savedPlaylists],
+  const {
+    names: rawCrateNames,
+    activeTracks: savedPlaylist,
+    totalSavedTracks,
+  } = useCrateManager(savedPlaylists, activePlaylistName);
+
+  const playlistNames = useMemo(
+    () => (rawCrateNames.length > 0 ? rawCrateNames : [DEFAULT_PLAYLIST_NAME]),
+    [rawCrateNames],
   );
 
-  const playlistNames = useMemo(() => {
-    const keys = Object.keys(savedPlaylists);
-    return keys.length > 0 ? keys : [DEFAULT_PLAYLIST_NAME];
-  }, [savedPlaylists]);
+  useEffect(() => {
+    if (userEmail || totalSavedTracks === 0) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(GUEST_CRATES_DIRTY_KEY, '1');
+    } catch {
+      void 0;
+    }
+  }, [totalSavedTracks, userEmail]);
 
   useEffect(() => {
     let active = true;
@@ -879,74 +930,103 @@ export function ConsoleShell({
   }, [notifyTrackEnded]);
 
   useEffect(() => {
-    const controller = new PlaybackController();
-    controller.setProviderStatus(
-      'spotify',
-      initialSpotifyConnected ? 'ready' : 'disconnected',
-    );
+    onTrackCompletedRef.current = (finished) => recordBehaviorSignal(finished, 'completed');
+  }, [recordBehaviorSignal]);
 
-    const spotifyAdapter = new SpotifyPlaybackAdapter({
-      onProgress: (pos, dur) => controller.updateProgress(pos, dur),
-      onTrackEnded: () => {
-        const finished = controller.getState().currentTrack;
-        if (finished) {
-          recordBehaviorSignal(finished, 'completed');
-        }
-        if (notifyTrackEndedRef.current()) {
+  useEffect(() => {
+    onShouldStopRef.current = () => notifyTrackEndedRef.current();
+  }, []);
+
+  useEffect(() => {
+    if (!userEmail) {
+      return;
+    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) {
+        return;
+      }
+      try {
+        if (window.localStorage.getItem(GUEST_CRATES_DIRTY_KEY) !== '1') {
           return;
         }
-        void controller.next({ fromTrackEnd: true });
-      },
-      onStatusChange: (status, message) =>
-        controller.setProviderStatus('spotify', status, message),
+        const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
+        if (!raw) {
+          return;
+        }
+        const parsed = JSON.parse(raw) as Record<string, Track[]>;
+        const counts = countLocalGuestTracks(parsed);
+        if (counts.trackCount > 0) {
+          setPendingGuestPlaylists(parsed);
+        }
+      } catch {
+        void 0;
+      }
     });
-
-    const youtubeAdapter = new YouTubePlaybackAdapter(
-      () => youtubeContainerRef.current,
-      {
-        onProgress: (pos, dur) => controller.updateProgress(pos, dur),
-        onTrackEnded: () => {
-          const finished = controller.getState().currentTrack;
-          if (finished) {
-            recordBehaviorSignal(finished, 'completed');
-          }
-          if (notifyTrackEndedRef.current()) {
-            return;
-          }
-          void controller.next({ fromTrackEnd: true });
-        },
-        onStatusChange: (status, message) =>
-          controller.setProviderStatus('youtube', status, message),
-        onEmbedBlocked: (videoId) => {
-          void controller.handleEmbedBlocked(videoId);
-        },
-        onStallTimeout: (videoId) => {
-          void controller.handleStallTimeout(videoId);
-        },
-        onMuteStateChange: (isMuted) => {
-          controller.setAudioMuted(isMuted);
-        },
-      },
-    );
-
-    controller.registerAdapter(spotifyAdapter);
-    controller.registerAdapter(youtubeAdapter);
-    controllerRef.current = controller;
-
-    const unsubscribe = controller.subscribe((nextState) => {
-      setPlayerState(nextState);
-    });
-    const unsubscribeUnembeddable = controller.subscribeUnembeddable((ids) => {
-      setUnembeddableIds(new Set(ids));
-    });
-
     return () => {
-      unsubscribe();
-      unsubscribeUnembeddable();
-      controller.destroy();
-      controllerRef.current = null;
+      active = false;
     };
-  }, [initialSpotifyConnected, recordBehaviorSignal]);
+  }, [userEmail]);
+
+  const guestCounts = useMemo(
+    () => countLocalGuestTracks(pendingGuestPlaylists),
+    [pendingGuestPlaylists],
+  );
+
+  const handleMigrateGuestData = useCallback(async () => {
+    if (!userEmail || guestMigrating || guestCounts.trackCount === 0) {
+      return;
+    }
+    setGuestMigrating(true);
+    try {
+      const res = await fetch('/api/account/migrate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playlists: pendingGuestPlaylists,
+          cues: cuesByTrack,
+        }),
+      });
+      if (!res.ok) {
+        pushToast('Could not sync local crates to your account.', { tone: 'accent' });
+        return;
+      }
+      const data = (await res.json()) as { migratedTracks?: number; migratedCues?: number };
+      const migratedCopy = pendingGuestPlaylists;
+      setSavedPlaylists((prev) => {
+        const merged: Record<string, Track[]> = { ...prev };
+        for (const [name, tracks] of Object.entries(migratedCopy)) {
+          merged[name] = mergePlaylistsDeduplicated(merged[name] ?? [], tracks);
+        }
+        return merged;
+      });
+      setPendingGuestPlaylists({});
+      setGuestMigrationDismissed(true);
+      try {
+        window.localStorage.removeItem(GUEST_CRATES_DIRTY_KEY);
+      } catch {
+        void 0;
+      }
+      pushToast(
+        `Synced ${data.migratedTracks ?? guestCounts.trackCount} track(s) and ${data.migratedCues ?? 0} cue(s) to your cloud account.`,
+        { tone: 'cyan' },
+      );
+    } finally {
+      setGuestMigrating(false);
+    }
+  }, [cuesByTrack, guestCounts.trackCount, guestMigrating, pendingGuestPlaylists, pushToast, userEmail]);
+
+  const handleClearHistory = useCallback(async () => {
+    setHistoryJournal([]);
+    try {
+      window.localStorage.removeItem(HISTORY_JOURNAL_STORAGE_KEY);
+    } catch {
+      void 0;
+    }
+    if (userEmail) {
+      await fetch('/api/history', { method: 'DELETE' }).catch(() => undefined);
+    }
+  }, [userEmail]);
 
   const pinnedTrackIds = useMemo(
     () => new Set(pinnedSlots.map((slot) => slot.trackId)),
@@ -1015,6 +1095,11 @@ export function ConsoleShell({
     [],
   );
 
+  const pinnedSlotsRef = useRef<PinnedQueueSlot[]>(pinnedSlots);
+  useEffect(() => {
+    pinnedSlotsRef.current = pinnedSlots;
+  }, [pinnedSlots]);
+
   useEffect(() => {
     rebuildQueue(
       config,
@@ -1022,7 +1107,7 @@ export function ConsoleShell({
       behaviorSignals,
       unembeddableIds,
       blockedArtistsSet,
-      pinnedSlots,
+      pinnedSlotsRef.current,
     );
   }, [
     config,
@@ -1030,7 +1115,6 @@ export function ConsoleShell({
     behaviorSignals,
     unembeddableIds,
     blockedArtistsSet,
-    pinnedSlots,
     rebuildQueue,
   ]);
 
@@ -1389,10 +1473,249 @@ export function ConsoleShell({
     void controller.previous();
   }, [recordBehaviorSignal]);
 
+  const previousQueueRef = useRef(playerState.queue);
+  const [changedTrackIds, setChangedTrackIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  useEffect(() => {
+    const prev = previousQueueRef.current;
+    previousQueueRef.current = playerState.queue;
+    if (prev.length === 0 || playerState.queue.length === 0) {
+      return;
+    }
+    const diff = computeQueueDiffIds(prev, playerState.queue);
+    if (diff.size === 0 || diff.size === playerState.queue.length) {
+      return;
+    }
+    setChangedTrackIds(diff);
+    const timer = setTimeout(() => {
+      setChangedTrackIds(new Set());
+    }, 2400);
+    return () => clearTimeout(timer);
+  }, [playerState.queue]);
+
+  const playbackPrefsHydratedRef = useRef(false);
+  useEffect(() => {
+    if (!playbackPrefsHydratedRef.current) {
+      playbackPrefsHydratedRef.current = true;
+      return;
+    }
+    savePlaybackPrefs({
+      volume: playerState.volume,
+      playbackRate: playerState.playbackRate ?? 1,
+      repeatMode: playerState.repeatMode ?? 'off',
+      crossfadeProfile: inferCrossfadeProfile(playerState.crossfadeSeconds ?? 0),
+    });
+  }, [
+    playerState.crossfadeSeconds,
+    playerState.playbackRate,
+    playerState.repeatMode,
+    playerState.volume,
+  ]);
+
   const handleMoveQueueItem = useCallback((fromIndex: number, toIndex: number) => {
+    const queueLen = controllerRef.current?.getState().queue.length ?? 0;
     controllerRef.current?.moveQueueItem(fromIndex, toIndex);
+    setPinnedSlots((prev) =>
+      reconcilePinnedSlotsAfterReorder(prev, fromIndex, toIndex, queueLen),
+    );
     setSelectedQueueIndex(toIndex);
   }, []);
+
+  const handleBulkRemoveQueueItems = useCallback(
+    (indices: number[]) => {
+      const removed = controllerRef.current?.bulkRemoveQueueItems(indices) ?? [];
+      if (removed.length === 0) {
+        return;
+      }
+      setPinnedSlots((prev) => reconcilePinnedSlotsAfterBulkRemove(prev, new Set(indices)));
+      pushToast(`Removed ${removed.length} track(s) from queue`, {
+        tone: 'accent',
+        actionLabel: 'Undo',
+        onAction: () => {
+          controllerRef.current?.undoQueueChange();
+        },
+      });
+    },
+    [pushToast],
+  );
+
+  const handleBulkSaveTracks = useCallback(
+    (tracksToSave: Track[]) => {
+      if (tracksToSave.length === 0) {
+        return;
+      }
+      let addedCount = 0;
+      setSavedPlaylists((prev) => {
+        const current = prev[activePlaylistName] ?? [];
+        const existingIds = new Set(current.map((t) => t.id));
+        const additions = tracksToSave.filter((t) => !existingIds.has(t.id));
+        addedCount = additions.length;
+        if (additions.length === 0) {
+          return prev;
+        }
+        const next = {
+          ...prev,
+          [activePlaylistName]: [...additions, ...current],
+        };
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      if (userEmail) {
+        for (const track of tracksToSave) {
+          void fetch('/api/playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ track, playlistName: activePlaylistName }),
+          }).catch(() => undefined);
+        }
+      }
+      pushToast(
+        addedCount > 0
+          ? `Saved ${addedCount} track(s) to "${activePlaylistName}"`
+          : `All selected tracks are already in "${activePlaylistName}"`,
+        { tone: 'cyan' },
+      );
+    },
+    [activePlaylistName, pushToast, userEmail],
+  );
+
+  const handleCleanCrateDuplicates = useCallback(() => {
+    const current = savedPlaylists[activePlaylistName] ?? [];
+    const { cleaned, removedTracks } = deduplicateCrateTracks(current);
+    if (removedTracks.length === 0) {
+      pushToast('Crate has no duplicate tracks.', { tone: 'cyan' });
+      return;
+    }
+    setSavedPlaylists((prev) => {
+      const next = { ...prev, [activePlaylistName]: cleaned };
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
+      }
+      return next;
+    });
+    if (userEmail) {
+      for (const removed of removedTracks) {
+        const qs = new URLSearchParams({
+          trackId: removed.id,
+          playlistName: activePlaylistName,
+        });
+        void fetch(`/api/playlist?${qs.toString()}`, { method: 'DELETE' }).catch(() => undefined);
+      }
+    }
+    pushToast(
+      `Removed ${removedTracks.length} duplicate track(s) from "${activePlaylistName}"`,
+      { tone: 'cyan' },
+    );
+  }, [activePlaylistName, pushToast, savedPlaylists, userEmail]);
+
+  const handleResolveBrokenCrateTracks = useCallback(
+    async (brokenIds: string[]) => {
+      if (brokenIds.length === 0) {
+        return;
+      }
+      const brokenSet = new Set(brokenIds);
+      const current = savedPlaylists[activePlaylistName] ?? [];
+      const targets = current.filter((track) => brokenSet.has(track.id)).slice(0, 10);
+      let repaired = 0;
+      const replacements = new Map<string, string>();
+
+      for (const track of targets) {
+        try {
+          const res = await fetch('/api/tracks/resolve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sourceId: track.sourceId,
+              title: track.title,
+              artist: track.artist,
+              excludeIds: Array.from(unembeddableIds),
+            }),
+          });
+          if (!res.ok) {
+            continue;
+          }
+          const data = (await res.json()) as { youtubeVideoId?: string | null };
+          if (data.youtubeVideoId) {
+            replacements.set(track.id, data.youtubeVideoId);
+            repaired += 1;
+          }
+        } catch {
+          continue;
+        }
+      }
+
+      if (repaired === 0) {
+        pushToast('No alternative playable YouTube matches found for broken links.', {
+          tone: 'accent',
+        });
+        return;
+      }
+
+      const repairedPairs: Array<{ oldId: string; updatedTrack: Track }> = [];
+      setSavedPlaylists((prev) => {
+        const list = prev[activePlaylistName] ?? [];
+        const updated = list.map((track) => {
+          const nextYt = replacements.get(track.id);
+          if (!nextYt) {
+            return track;
+          }
+          const updatedTrack: Track =
+            track.source === 'youtube'
+              ? {
+                  ...track,
+                  id: `youtube:${nextYt}`,
+                  sourceId: nextYt,
+                  youtubeVideoId: nextYt,
+                  embeddable: true,
+                }
+              : {
+                  ...track,
+                  youtubeVideoId: nextYt,
+                  embeddable: true,
+                };
+          repairedPairs.push({ oldId: track.id, updatedTrack });
+          return updatedTrack;
+        });
+        const next = { ...prev, [activePlaylistName]: updated };
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      if (userEmail) {
+        for (const pair of repairedPairs) {
+          const qs = new URLSearchParams({
+            trackId: pair.oldId,
+            playlistName: activePlaylistName,
+          });
+          void fetch(`/api/playlist?${qs.toString()}`, { method: 'DELETE' })
+            .then(() =>
+              fetch('/api/playlist', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  track: pair.updatedTrack,
+                  playlistName: activePlaylistName,
+                }),
+              }),
+            )
+            .catch(() => undefined);
+        }
+      }
+      pushToast(`Repaired ${repaired} broken track link(s) in "${activePlaylistName}"`, {
+        tone: 'cyan',
+      });
+    },
+    [activePlaylistName, pushToast, savedPlaylists, unembeddableIds, userEmail],
+  );
 
   const handlePlayQueueIndex = useCallback(
     (index: number) => {
@@ -1448,6 +1771,7 @@ export function ConsoleShell({
 
   const shortcutHandlers = useMemo(
     () => ({
+      disabled: hasAnyModalOpen,
       onTogglePlayPause: () => void controllerRef.current?.togglePlayPause(),
       onNextTrack: handleNextWithBehavior,
       onMoveSelectedDown: () => {
@@ -1522,7 +1846,10 @@ export function ConsoleShell({
       handleTogglePinTrack,
       handleToggleSaveTrack,
       handleUndoQueueChange,
+      hasAnyModalOpen,
       selectedQueueIndex,
+      setShortcutsOpen,
+      setZenModeOpen,
     ],
   );
 
@@ -1667,6 +1994,28 @@ export function ConsoleShell({
           setMobileTab('sources');
         },
       },
+      {
+        id: 'cmd-mixtapes',
+        group: 'Action',
+        label: 'Manage My Published Mixtapes',
+        run: () => setMixtapesDrawerOpen(true),
+      },
+      {
+        id: 'cmd-clean-crate',
+        group: 'Action',
+        label: `Clean Duplicates in "${activePlaylistName}"`,
+        run: handleCleanCrateDuplicates,
+      },
+      ...(userEmail
+        ? [
+            {
+              id: 'cmd-account-settings',
+              group: 'Action' as const,
+              label: 'Open Account & Data Privacy Hub',
+              run: () => setAccountSettingsOpen(true),
+            },
+          ]
+        : []),
     ];
 
     const toneActions: CommandPaletteAction[] = DJ_TONE_PROFILES.map((profile) => ({
@@ -1705,6 +2054,8 @@ export function ConsoleShell({
 
     return [...base, ...toneActions, ...playlistActions, ...trackActions];
   }, [
+    activePlaylistName,
+    handleCleanCrateDuplicates,
     handleRerollQueue,
     handleStartSleepMinutes,
     playerState.isPlaying,
@@ -1713,6 +2064,10 @@ export function ConsoleShell({
     pushToast,
     radioAutoplay,
     savedPlaylists,
+    setAccountSettingsOpen,
+    setMixtapesDrawerOpen,
+    setZenModeOpen,
+    userEmail,
     zenModeOpen,
   ]);
 
@@ -1722,11 +2077,11 @@ export function ConsoleShell({
       data-deck-density={themePrefs.density}
       className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text"
     >
-      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {playerState.currentTrack
-          ? `${playerState.isPlaying ? 'Now playing' : 'Paused'}: ${playerState.currentTrack.title} by ${playerState.currentTrack.artist}`
-          : ''}
-      </div>
+      <DeckLiveAnnouncer
+        currentTrack={playerState.currentTrack}
+        isPlaying={playerState.isPlaying}
+        latestToastMessage={toasts[toasts.length - 1]?.message ?? null}
+      />
       <SonicFiligree
         side="left"
         className="pointer-events-none fixed -left-16 top-20 z-0 hidden h-80 w-52 opacity-65 xl:block"
@@ -1746,6 +2101,45 @@ export function ConsoleShell({
           }}
           onOpenZenMode={() => setZenModeOpen(true)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onOpenAccountSettings={userEmail ? () => setAccountSettingsOpen(true) : undefined}
+        />
+
+        <OfflineStatusBanner
+          isOffline={isOffline}
+          onRetryConnection={() => {
+            if (typeof navigator !== 'undefined' && navigator.onLine) {
+              pushToast('Network connection restored.', { tone: 'cyan' });
+            } else {
+              pushToast('Still offline — waiting for network.', { tone: 'accent' });
+            }
+          }}
+        />
+
+        {userEmail && !guestMigrationDismissed && guestCounts.trackCount > 0 ? (
+          <GuestMigrationBanner
+            localCrateCount={guestCounts.crateCount}
+            localTrackCount={guestCounts.trackCount}
+            migrating={guestMigrating}
+            onMigrate={handleMigrateGuestData}
+            onDismiss={() => setGuestMigrationDismissed(true)}
+          />
+        ) : null}
+
+        <AccountSettingsModal
+          open={accountSettingsOpen}
+          userEmail={userEmail}
+          spotifyReady={playerState.providerStatus.spotify === 'ready'}
+          onClose={() => setAccountSettingsOpen(false)}
+          onClearHistory={handleClearHistory}
+          onDisconnectSpotify={handleDisconnectSpotify}
+          onNotify={(message) => pushToast(message, { tone: 'cyan' })}
+        />
+
+        <MyMixtapesDrawer
+          open={mixtapesDrawerOpen}
+          userEmail={userEmail}
+          onClose={() => setMixtapesDrawerOpen(false)}
+          onNotify={(message) => pushToast(message, { tone: 'cyan' })}
         />
 
         <SpotlightTour
@@ -1842,6 +2236,7 @@ export function ConsoleShell({
               dislikedTrackIds={dislikedTrackIds}
               savedPlaylistIds={savedPlaylistIds}
               pinnedTrackIds={pinnedTrackIds}
+              changedTrackIds={changedTrackIds}
               canUndoQueue={playerState.canUndoQueue ?? false}
               lastUndoReason={playerState.lastUndoReason ?? null}
               onSelectIndex={setSelectedQueueIndex}
@@ -1850,6 +2245,8 @@ export function ConsoleShell({
               onRerollQueue={handleRerollQueue}
               onTogglePinTrack={handleTogglePinTrack}
               onRemoveQueueItem={handleRemoveQueueItem}
+              onBulkRemoveQueueItems={handleBulkRemoveQueueItems}
+              onBulkSaveTracks={handleBulkSaveTracks}
               onUndoQueueChange={handleUndoQueueChange}
               onSignalTrack={recordBehaviorSignal}
               onToggleSaveTrack={handleToggleSaveTrack}
@@ -1891,6 +2288,10 @@ export function ConsoleShell({
               onDeletePlaylist={handleDeletePlaylist}
               onDuplicatePlaylist={handleDuplicatePlaylist}
               onShareMixtape={handleShareMixtape}
+              onOpenMyMixtapes={() => setMixtapesDrawerOpen(true)}
+              onCleanDuplicates={handleCleanCrateDuplicates}
+              onResolveBrokenLinks={handleResolveBrokenCrateTracks}
+              unembeddableIds={unembeddableIds}
               blockedArtists={blockedArtists}
               onUnblockArtist={handleUnblockArtist}
               themePrefs={themePrefs}
@@ -1931,31 +2332,64 @@ export function ConsoleShell({
       <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col bg-deck/95 shadow-[0_-16px_48px_rgba(0,0,0,0.72)] backdrop-blur-xl">
         <nav
           aria-label="Mobile Console Tabs"
-          className="grid grid-cols-2 border-t border-border bg-control lg:hidden"
+          className="grid grid-cols-4 border-t border-border bg-control lg:hidden"
         >
           <button
             type="button"
             aria-pressed={mobileTab === 'queue'}
             onClick={() => setMobileTab('queue')}
-            className={`min-h-11 cursor-pointer border-r border-border font-mono text-xs uppercase transition-colors ${
+            className={`min-h-11 cursor-pointer border-r border-border font-mono text-[11px] uppercase transition-colors ${
               mobileTab === 'queue'
-                ? 'bg-deck text-accent font-semibold'
+                ? 'bg-deck font-semibold text-accent'
                 : 'text-muted hover:text-text'
             }`}
           >
-            Up Next ({playerState.queue.length})
+            Queue ({playerState.queue.length})
           </button>
           <button
             type="button"
-            aria-pressed={mobileTab === 'sources'}
-            onClick={() => setMobileTab('sources')}
-            className={`min-h-11 cursor-pointer font-mono text-xs uppercase transition-colors ${
-              mobileTab === 'sources'
-                ? 'bg-deck text-accent font-semibold'
+            aria-pressed={mobileTab === 'sources' && activeSideTab === 'playlist'}
+            onClick={() => {
+              setActiveSideTab('playlist');
+              setMobileTab('sources');
+            }}
+            className={`min-h-11 cursor-pointer border-r border-border font-mono text-[11px] uppercase transition-colors ${
+              mobileTab === 'sources' && activeSideTab === 'playlist'
+                ? 'bg-deck font-semibold text-cyan'
                 : 'text-muted hover:text-text'
             }`}
           >
-            Sources &amp; Tuning
+            Crate ({savedPlaylist.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={mobileTab === 'sources' && activeSideTab === 'tuning'}
+            onClick={() => {
+              setActiveSideTab('tuning');
+              setMobileTab('sources');
+            }}
+            className={`min-h-11 cursor-pointer border-r border-border font-mono text-[11px] uppercase transition-colors ${
+              mobileTab === 'sources' && activeSideTab === 'tuning'
+                ? 'bg-deck font-semibold text-accent'
+                : 'text-muted hover:text-text'
+            }`}
+          >
+            Mood
+          </button>
+          <button
+            type="button"
+            aria-pressed={mobileTab === 'sources' && activeSideTab === 'insights'}
+            onClick={() => {
+              setActiveSideTab('insights');
+              setMobileTab('sources');
+            }}
+            className={`min-h-11 cursor-pointer font-mono text-[11px] uppercase transition-colors ${
+              mobileTab === 'sources' && activeSideTab === 'insights'
+                ? 'bg-deck font-semibold text-cyan'
+                : 'text-muted hover:text-text'
+            }`}
+          >
+            Insights
           </button>
         </nav>
 
@@ -1968,6 +2402,8 @@ export function ConsoleShell({
           }
           sleepState={sleepState}
           cuePoints={activeTrackCues}
+          diagnostics={diagnosticsSnapshot}
+          isOffline={isOffline}
           onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
           onNext={handleNextWithBehavior}
           onPrevious={handlePreviousWithBehavior}
@@ -1980,6 +2416,10 @@ export function ConsoleShell({
           onCancelSleepTimer={handleCancelSleepTimer}
           onCycleRepeatMode={() => controllerRef.current?.cycleRepeatMode()}
           onPlaybackRateChange={(rate) => void controllerRef.current?.setPlaybackRate(rate)}
+          onCrossfadeProfileChange={(profile) => {
+            controllerRef.current?.setCrossfadeSeconds(getCrossfadeSeconds(profile));
+            pushToast(`Crossfade profile set to ${profile}`, { tone: 'cyan' });
+          }}
           onSetLoopStart={(ms) => controllerRef.current?.setLoopStart(ms)}
           onSetLoopEnd={(ms) => controllerRef.current?.setLoopEnd(ms)}
           onClearLoop={() => controllerRef.current?.clearLoop()}

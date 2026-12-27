@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Ban,
@@ -51,7 +51,7 @@ const ARC_MODES: Array<{
   { id: 'wind_down', label: 'Wind Down', hint: 'Ease off', Icon: TrendingDown },
 ];
 
-export function MoodArcDeck({
+function MoodArcDeckComponent({
   config,
   crossfadeSeconds,
   presets,
@@ -498,3 +498,5 @@ export function MoodArcDeck({
     </div>
   );
 }
+
+export const MoodArcDeck = memo(MoodArcDeckComponent);

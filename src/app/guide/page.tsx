@@ -153,6 +153,38 @@ export default function GuidePage() {
               </li>
             </ol>
           </article>
+
+          <article className="flex flex-col gap-3 rounded-[2px] border border-border bg-deck/80 p-5 sm:p-6">
+            <h2 className="font-mono text-xs font-semibold tracking-wider text-cyan uppercase">
+              5 · Queue Power, Crate Cleaner &amp; Playback Diagnostics
+            </h2>
+            <ul className="flex list-disc flex-col gap-2 pl-4 text-xs leading-relaxed text-muted sm:text-sm">
+              <li>
+                <span className="text-text">Drag-and-Drop &amp; Multi-Select:</span> Drag any row in
+                Up Next (or press <code className="font-mono text-cyan">Alt+↑ / ↓</code>) to reorder
+                tracks, or toggle <span className="text-text">Select</span> for bulk Save to Crate
+                and bulk Remove with 1-click Undo.
+              </li>
+              <li>
+                <span className="text-text">Crate Health &amp; Smart Cleaner:</span> The Playlist
+                crate automatically flags canonical duplicates and broken/unembeddable YouTube IDs
+                with 1-click <span className="text-text">Deduplicate</span> and{' '}
+                <span className="text-text">Repair Links</span> actions.
+              </li>
+              <li>
+                <span className="text-text">Crossfade Curves &amp; Diagnostics:</span> Open the
+                Speed &amp; Loop popover for selectable Crossfade Curves (Off, Quick 2s, Smooth 5s,
+                Club 8s) and click <span className="text-text">Diag</span> in the transport bar to
+                inspect auto-recovered streams and adapter health.
+              </li>
+              <li>
+                <span className="text-text">Account &amp; Privacy Hub:</span> Signed-in users can
+                click their email badge in the top bar to view connected providers, migrate local
+                guest crates, export all account data as JSON, manage published mixtapes, or delete
+                their account at any time.
+              </li>
+            </ul>
+          </article>
         </section>
       </main>
 

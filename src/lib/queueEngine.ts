@@ -530,3 +530,55 @@ export function buildDynamicQueue(input: QueueBuildInput): QueuedTrack[] {
 
   return queue;
 }
+
+export function reorderQueueSlot(
+  queue: QueuedTrack[],
+  fromIndex: number,
+  toIndex: number,
+): QueuedTrack[] {
+  if (
+    !Number.isInteger(fromIndex) ||
+    !Number.isInteger(toIndex) ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= queue.length ||
+    toIndex >= queue.length ||
+    fromIndex === toIndex
+  ) {
+    return queue;
+  }
+
+  const next = [...queue];
+  const [moved] = next.splice(fromIndex, 1);
+  if (!moved) {
+    return queue;
+  }
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
+export function bulkRemoveQueueSlots(
+  queue: QueuedTrack[],
+  indices: Iterable<number>,
+): { nextQueue: QueuedTrack[]; removed: QueuedTrack[] } {
+  const indexSet = new Set<number>();
+  for (const idx of indices) {
+    if (Number.isInteger(idx) && idx >= 0 && idx < queue.length) {
+      indexSet.add(idx);
+    }
+  }
+  if (indexSet.size === 0) {
+    return { nextQueue: queue, removed: [] };
+  }
+
+  const nextQueue: QueuedTrack[] = [];
+  const removed: QueuedTrack[] = [];
+  queue.forEach((item, idx) => {
+    if (indexSet.has(idx)) {
+      removed.push(item);
+    } else {
+      nextQueue.push(item);
+    }
+  });
+  return { nextQueue, removed };
+}

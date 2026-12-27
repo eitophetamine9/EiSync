@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Keyboard, X } from 'lucide-react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface ShortcutOverlayProps {
   open: boolean;
@@ -18,6 +19,7 @@ const DECK_SHORTCUTS = [
   { key: 'Z', label: 'Toggle distraction-free Zen Theater Mode' },
   { key: 'F / X / U', label: 'Pin selected slot / Remove row / Undo last queue change' },
   { key: 'J / K', label: 'Move selected queue track lower or higher' },
+  { key: 'Alt+↑ / ↓', label: 'Reorder focused queue slot up or down' },
   { key: 'R', label: 'Shuffle and re-roll the unplayed queue' },
   { key: 'P', label: 'Keep or remove current track in your active Playlist' },
   { key: '/', label: 'Jump straight to AI Vibe Command Bar' },
@@ -25,25 +27,9 @@ const DECK_SHORTCUTS = [
 ] as const;
 
 export function ShortcutOverlay({ open, onClose }: ShortcutOverlayProps) {
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      previousFocusRef.current?.focus();
-    };
-  }, [open, onClose]);
+  useFocusTrap(panelRef, open, onClose);
 
   if (!open) {
     return null;
@@ -58,6 +44,7 @@ export function ShortcutOverlay({ open, onClose }: ShortcutOverlayProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 p-4 backdrop-blur-sm"
     >
       <div
+        ref={panelRef}
         onClick={(event) => event.stopPropagation()}
         className="w-full max-w-md rounded-[4px] border border-border bg-deck p-5 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
       >

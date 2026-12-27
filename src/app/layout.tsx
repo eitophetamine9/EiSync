@@ -19,7 +19,17 @@ const geistMono = Geist_Mono({
   display: 'swap',
 });
 
+function resolveSiteMetadataBase(): URL {
+  const raw =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : 'https://eisync.vercel.app');
+  return new URL(raw.replace(/\/+$/, ''));
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveSiteMetadataBase(),
   title: 'EiSync — Cross-Platform Audio Queue Workstation',
   description:
     'Unify YouTube and Spotify tracks into an intent-driven queue shaped by mood, energy curves, and BPM.',
@@ -54,11 +64,19 @@ export default function RootLayout({
       className={`${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="relative min-h-dvh bg-canvas text-text flex flex-col">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[2px] focus:border focus:border-cyan focus:bg-deck focus:px-3 focus:py-2 focus:font-mono focus:text-xs focus:text-cyan"
+        >
+          Skip to main content
+        </a>
         <Suspense fallback={null}>
           <AmbientSmoke />
         </Suspense>
         <SmoothScrollProvider>
-          <div className="relative z-10 flex min-h-dvh flex-1 flex-col">{children}</div>
+          <div id="main-content" className="relative z-10 flex min-h-dvh flex-1 flex-col">
+            {children}
+          </div>
         </SmoothScrollProvider>
       </body>
     </html>

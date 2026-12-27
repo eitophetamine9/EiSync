@@ -15,11 +15,14 @@ import {
   ListPlus,
   Pencil,
   Play,
+  RefreshCw,
   Search,
   Share2,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { SourceBadge } from '@/components/ui/SourceBadge';
+import { analyzeCrateHealth } from '@/lib/crateHealthAnalyzer';
 import { exportPlaylistToCsv, exportPlaylistToM3u } from '@/lib/playlistFormats';
 import { sortPlaylistTracks, type PlaylistSortKey } from '@/lib/playlistUtils';
 import type { Track } from '@/types/track';
@@ -34,6 +37,10 @@ interface SavedPlaylistPanelProps {
   onDeletePlaylist?: (name: string) => void;
   onDuplicatePlaylist?: (name: string) => void;
   onShareMixtape?: (title: string, tracks: Track[]) => Promise<string | null>;
+  onOpenMyMixtapes?: () => void;
+  onCleanDuplicates?: () => void;
+  onResolveBrokenLinks?: (trackIds: string[]) => Promise<void>;
+  unembeddableIds?: ReadonlySet<string>;
   onPlayTrack: (track: Track) => void;
   onRemoveTrack: (track: Track) => void;
   onLoadAllToDeck: () => void;
@@ -49,6 +56,10 @@ export function SavedPlaylistPanel({
   onDeletePlaylist,
   onDuplicatePlaylist,
   onShareMixtape,
+  onOpenMyMixtapes,
+  onCleanDuplicates,
+  onResolveBrokenLinks,
+  unembeddableIds,
   onPlayTrack,
   onRemoveTrack,
   onLoadAllToDeck,
@@ -61,8 +72,10 @@ export function SavedPlaylistPanel({
   const [filterText, setFilterText] = useState('');
   const [sortKey, setSortKey] = useState<PlaylistSortKey>('added');
   const [sharing, setSharing] = useState(false);
+  const [resolvingBroken, setResolvingBroken] = useState(false);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const crateHealth = analyzeCrateHealth(tracks, unembeddableIds);
 
   useEffect(() => {
     return () => {
@@ -187,6 +200,17 @@ export function SavedPlaylistPanel({
         </div>
 
         <div className="flex items-center gap-1">
+          {onOpenMyMixtapes ? (
+            <button
+              type="button"
+              onClick={onOpenMyMixtapes}
+              title="Manage published mixtapes"
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-deck px-2 font-mono text-[11px] text-accent transition-colors hover:border-accent"
+            >
+              <Disc3 className="h-3.5 w-3.5" aria-hidden="true" />
+              Mixes
+            </button>
+          ) : null}
           {onCreatePlaylist ? (
             <button
               type="button"
@@ -239,6 +263,51 @@ export function SavedPlaylistPanel({
           ) : null}
         </div>
       </div>
+
+      {!crateHealth.isHealthy && tracks.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-accent/45 bg-accent/10 px-3 py-2 text-[11px]">
+          <span className="font-mono text-text">
+            Crate Health:{' '}
+            {crateHealth.duplicateIds.length > 0 ? (
+              <strong className="text-accent">{crateHealth.duplicateIds.length} duplicate(s)</strong>
+            ) : null}
+            {crateHealth.duplicateIds.length > 0 && crateHealth.brokenTrackIds.length > 0 ? ' · ' : null}
+            {crateHealth.brokenTrackIds.length > 0 ? (
+              <strong className="text-cyan">{crateHealth.brokenTrackIds.length} broken link(s)</strong>
+            ) : null}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {crateHealth.duplicateIds.length > 0 && onCleanDuplicates ? (
+              <button
+                type="button"
+                onClick={onCleanDuplicates}
+                className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-accent px-2 py-0.5 font-mono text-[10px] font-semibold text-on-accent hover:opacity-90"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Deduplicate
+              </button>
+            ) : null}
+            {crateHealth.brokenTrackIds.length > 0 && onResolveBrokenLinks ? (
+              <button
+                type="button"
+                disabled={resolvingBroken}
+                onClick={async () => {
+                  setResolvingBroken(true);
+                  try {
+                    await onResolveBrokenLinks(crateHealth.brokenTrackIds);
+                  } finally {
+                    setResolvingBroken(false);
+                  }
+                }}
+                className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-[2px] border border-cyan/50 bg-deck px-2 py-0.5 font-mono text-[10px] text-cyan hover:border-cyan disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3 w-3 ${resolvingBroken ? 'animate-spin' : ''}`} aria-hidden="true" />
+                {resolvingBroken ? 'Repairing...' : 'Repair Links'}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {renaming ? (
         <form onSubmit={handleRenameSubmit} className="flex gap-1.5">

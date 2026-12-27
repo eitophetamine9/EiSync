@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { sanitizeTrackField } from '@/lib/ai/promptGuard';
+import { checkRateLimit, getClientIpKey } from '@/lib/api/rateLimit';
+import { apiError, parseJsonBody } from '@/lib/api/validation';
 import { getCurrentUser } from '@/lib/auth/session';
 import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 import type { TrackCuePoint } from '@/types/track';
@@ -54,11 +56,18 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let body: Partial<TrackCuePoint>;
-  try {
-    body = (await request.json()) as Partial<TrackCuePoint>;
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  const rate = checkRateLimit(getClientIpKey(request, 'cues:post'), 40, 60_000);
+  if (!rate.allowed) {
+    return apiError(
+      `Too many cue updates. Retry in ${rate.retryAfterSeconds}s.`,
+      429,
+      rate.retryAfterSeconds,
+    );
+  }
+
+  const body = await parseJsonBody<Partial<TrackCuePoint>>(request);
+  if (!body) {
+    return apiError('Invalid JSON request body.', 400);
   }
 
   const user = await getCurrentUser();
@@ -82,7 +91,10 @@ export async function POST(request: NextRequest) {
     await queryDb(
       `INSERT INTO public.user_track_cues (id, user_id, track_id, position_ms, label)
        VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (id) DO UPDATE SET position_ms = EXCLUDED.position_ms, label = EXCLUDED.label`,
+       ON CONFLICT (id) DO UPDATE
+         SET position_ms = EXCLUDED.position_ms,
+             label = EXCLUDED.label
+         WHERE public.user_track_cues.user_id = EXCLUDED.user_id`,
       [id, user.id, trackId, positionMs, label],
     );
     return NextResponse.json({ persisted: true });

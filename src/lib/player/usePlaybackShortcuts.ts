@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 
 export interface PlaybackShortcutHandlers {
+  disabled?: boolean;
   onTogglePlayPause: () => void;
   onNextTrack: () => void;
   onMoveSelectedDown: () => void;
@@ -20,21 +21,33 @@ export interface PlaybackShortcutHandlers {
   onToggleZenMode?: () => void;
 }
 
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
+export function isEditableElement(target: EventTarget | null): boolean {
+  if (!target || typeof target !== 'object') {
     return false;
   }
-  const tagName = target.tagName;
+  const el = target as {
+    tagName?: string;
+    isContentEditable?: boolean;
+    getAttribute?: (name: string) => string | null;
+  };
+  const tagName = (el.tagName ?? '').toUpperCase();
+  const role = el.getAttribute?.('role')?.toLowerCase() ?? '';
   return (
     tagName === 'INPUT' ||
     tagName === 'TEXTAREA' ||
     tagName === 'SELECT' ||
-    target.isContentEditable
+    Boolean(el.isContentEditable) ||
+    role === 'textbox' ||
+    role === 'combobox' ||
+    role === 'searchbox'
   );
 }
 
 export function usePlaybackShortcuts(handlers: PlaybackShortcutHandlers): void {
   useEffect(() => {
+    if (handlers.disabled) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isEditableElement(event.target)) {
         return;

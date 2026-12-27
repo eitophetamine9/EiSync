@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import Image from 'next/image';
 import {
   Activity,
@@ -8,6 +8,8 @@ import {
   ArrowUp,
   Ban,
   Bookmark,
+  CheckSquare,
+  GripVertical,
   BookmarkCheck,
   Check,
   Copy,
@@ -56,6 +58,7 @@ interface LiveQueuePanelProps {
   dislikedTrackIds?: ReadonlySet<string>;
   savedPlaylistIds?: ReadonlySet<string>;
   pinnedTrackIds?: ReadonlySet<string>;
+  changedTrackIds?: ReadonlySet<string>;
   canUndoQueue?: boolean;
   lastUndoReason?: string | null;
   onSelectIndex: (index: number) => void;
@@ -64,6 +67,8 @@ interface LiveQueuePanelProps {
   onRerollQueue: () => void;
   onTogglePinTrack?: (trackId: string, index: number) => void;
   onRemoveQueueItem?: (index: number) => void;
+  onBulkRemoveQueueItems?: (indices: number[]) => void;
+  onBulkSaveTracks?: (tracks: Track[]) => void;
   onUndoQueueChange?: () => void;
   onSignalTrack?: (track: Track, kind: BehaviorSignalKind) => void;
   onToggleSaveTrack?: (track: Track) => void;
@@ -74,7 +79,7 @@ interface LiveQueuePanelProps {
   onOpenZenMode?: () => void;
 }
 
-export function LiveQueuePanel({
+function LiveQueuePanelComponent({
   queue,
   arcMode = 'steady',
   currentTrack = null,
@@ -87,6 +92,7 @@ export function LiveQueuePanel({
   dislikedTrackIds,
   savedPlaylistIds,
   pinnedTrackIds,
+  changedTrackIds,
   canUndoQueue = false,
   lastUndoReason = null,
   onSelectIndex,
@@ -95,6 +101,8 @@ export function LiveQueuePanel({
   onRerollQueue,
   onTogglePinTrack,
   onRemoveQueueItem,
+  onBulkRemoveQueueItems,
+  onBulkSaveTracks,
   onUndoQueueChange,
   onSignalTrack,
   onToggleSaveTrack,
@@ -110,6 +118,30 @@ export function LiveQueuePanel({
   const [queueFilter, setQueueFilter] = useState('');
   const [historyFilter, setHistoryFilter] = useState('');
   const [copiedSetlist, setCopiedSetlist] = useState(false);
+  const [dragFromIndex, setDragFromIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [checkedTrackIds, setCheckedTrackIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  const toggleCheckedTrack = (trackId: string) => {
+    setCheckedTrackIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(trackId)) {
+        next.delete(trackId);
+      } else {
+        next.add(trackId);
+      }
+      return next;
+    });
+  };
+
+  const selectedBulkEntries = useMemo(
+    () =>
+      queue
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => checkedTrackIds.has(item.track.id)),
+    [checkedTrackIds, queue],
+  );
 
   const effectiveJournal: HistoryJournalEntry[] = useMemo(
     () =>
@@ -521,7 +553,80 @@ export function LiveQueuePanel({
                 Arc
               </button>
             ) : null}
+            {queue.length > 0 && (onBulkRemoveQueueItems || onBulkSaveTracks) ? (
+              <button
+                type="button"
+                aria-pressed={selectMode}
+                onClick={() => {
+                  setSelectMode((prev) => !prev);
+                  setCheckedTrackIds(new Set());
+                }}
+                className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-[2px] border px-2.5 font-mono text-[10px] uppercase transition-colors ${
+                  selectMode
+                    ? 'border-accent bg-accent/15 text-accent'
+                    : 'border-border bg-control text-muted hover:border-accent hover:text-text'
+                }`}
+              >
+                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Select
+              </button>
+            ) : null}
           </div>
+
+          {selectMode ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-accent/40 bg-accent/10 px-3 py-2 text-xs">
+              <span className="font-mono text-[11px] text-text">
+                {selectedBulkEntries.length} selected
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheckedTrackIds(
+                      selectedBulkEntries.length === visibleQueueEntries.length
+                        ? new Set()
+                        : new Set(visibleQueueEntries.map((entry) => entry.item.track.id)),
+                    )
+                  }
+                  className="inline-flex min-h-8 cursor-pointer items-center rounded-[2px] border border-border bg-deck px-2 font-mono text-[10px] text-text hover:border-cyan"
+                >
+                  {selectedBulkEntries.length === visibleQueueEntries.length
+                    ? 'Deselect All'
+                    : 'Select All'}
+                </button>
+                {onBulkSaveTracks ? (
+                  <button
+                    type="button"
+                    disabled={selectedBulkEntries.length === 0}
+                    onClick={() => {
+                      onBulkSaveTracks(selectedBulkEntries.map((entry) => entry.item.track));
+                      setCheckedTrackIds(new Set());
+                      setSelectMode(false);
+                    }}
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] bg-cyan px-2.5 font-mono text-[10px] font-semibold text-canvas disabled:opacity-40"
+                  >
+                    <Bookmark className="h-3 w-3" aria-hidden="true" />
+                    Save to Crate
+                  </button>
+                ) : null}
+                {onBulkRemoveQueueItems ? (
+                  <button
+                    type="button"
+                    disabled={selectedBulkEntries.length === 0}
+                    onClick={() => {
+                      onBulkRemoveQueueItems(selectedBulkEntries.map((entry) => entry.idx));
+                      setCheckedTrackIds(new Set());
+                      setSelectMode(false);
+                    }}
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] bg-accent px-2.5 font-mono text-[10px] font-semibold text-on-accent disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    Remove ({selectedBulkEntries.length})
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
           {arcOpen ? (
             <EnergyArcChart
@@ -546,21 +651,81 @@ export function LiveQueuePanel({
                 const isNextUp = index === 0;
                 const isPinned = Boolean(item.pinned || pinnedTrackIds?.has(item.track.id));
                 const transition = transitionByToId.get(item.track.id);
+                const isDragTarget = dragOverIndex === index && dragFromIndex !== null && dragFromIndex !== index;
 
                 return (
                   <li
                     key={item.track.id}
+                    draggable
+                    tabIndex={0}
+                    onDragStart={(event) => {
+                      setDragFromIndex(index);
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', String(index));
+                    }}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      if (dragOverIndex !== index) {
+                        setDragOverIndex(index);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverIndex === index) {
+                        setDragOverIndex(null);
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const rawFrom = event.dataTransfer.getData('text/plain');
+                      const from = dragFromIndex ?? (rawFrom ? Number(rawFrom) : null);
+                      if (from !== null && Number.isInteger(from) && from !== index) {
+                        onMoveItem(from, index);
+                      }
+                      setDragFromIndex(null);
+                      setDragOverIndex(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragFromIndex(null);
+                      setDragOverIndex(null);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.altKey && event.key === 'ArrowUp' && index > 0) {
+                        event.preventDefault();
+                        onMoveItem(index, index - 1);
+                      } else if (event.altKey && event.key === 'ArrowDown' && index < queue.length - 1) {
+                        event.preventDefault();
+                        onMoveItem(index, index + 1);
+                      }
+                    }}
                     onClick={() => onSelectIndex(index)}
-                    className={`group flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition-colors ${
-                      selected
-                        ? 'bg-deck/95 ring-1 ring-inset ring-accent/80'
-                        : isNextUp
-                          ? 'border-l-2 border-l-cyan bg-deck/50 hover:bg-deck/75'
-                          : 'hover:bg-deck/65'
+                    className={`group flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan ${
+                      isDragTarget
+                        ? 'border-t-2 border-t-cyan bg-cyan/10'
+                        : selected
+                          ? 'bg-deck/95 ring-1 ring-inset ring-accent/80'
+                          : isNextUp
+                            ? 'border-l-2 border-l-cyan bg-deck/50 hover:bg-deck/75'
+                            : 'hover:bg-deck/65'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 flex-1 items-center gap-3">
+                        {selectMode ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${item.track.title}`}
+                            checked={checkedTrackIds.has(item.track.id)}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={() => toggleCheckedTrack(item.track.id)}
+                            className="h-4 w-4 shrink-0 cursor-pointer accent-[#4DC9E6]"
+                          />
+                        ) : (
+                          <GripVertical
+                            className="hidden h-3.5 w-3.5 shrink-0 cursor-grab text-muted/60 group-hover:text-cyan sm:block"
+                            aria-hidden="true"
+                          />
+                        )}
                         <span
                           className={`w-5 shrink-0 font-mono text-[11px] tabular-nums ${
                             isNextUp ? 'font-semibold text-cyan' : 'text-muted'
@@ -594,6 +759,11 @@ export function LiveQueuePanel({
                             {isPinned ? (
                               <span className="shrink-0 rounded-[3px] bg-accent/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-accent uppercase">
                                 Pinned
+                              </span>
+                            ) : null}
+                            {changedTrackIds?.has(item.track.id) ? (
+                              <span className="shrink-0 rounded-[3px] border border-cyan/40 bg-cyan/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-cyan uppercase">
+                                Updated
                               </span>
                             ) : null}
                             <span className="truncate text-sm font-semibold text-text">
@@ -842,3 +1012,5 @@ export function LiveQueuePanel({
     </section>
   );
 }
+
+export const LiveQueuePanel = memo(LiveQueuePanelComponent);

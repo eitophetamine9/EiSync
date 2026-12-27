@@ -12,7 +12,9 @@ import {
   type AutotagCandidate,
   type AutotagOutput,
 } from '@/lib/ai/heuristics';
-import { checkAiRateLimit, sanitizeTrackField } from '@/lib/ai/promptGuard';
+import { sanitizeTrackField } from '@/lib/ai/promptGuard';
+import { checkRateLimit, getClientIpKey } from '@/lib/api/rateLimit';
+import { apiError, parseJsonBody } from '@/lib/api/validation';
 import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 import { CORE_MOOD_TAGS, type CoreMoodTag, type TrackSource } from '@/types/track';
 
@@ -58,12 +60,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function getClientKey(request: NextRequest): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  return `autotag:${forwarded || realIp || 'local'}`;
-}
-
 async function persistAutotagsToCache(
   inputs: AutotagTrackInput[],
   outputs: AutotagOutput[],
@@ -99,19 +95,23 @@ export async function POST(request: NextRequest) {
   if (process.env.VERCEL === '1') {
     const { isBot } = await checkBotId();
     if (isBot) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+      return apiError('Access denied', 403);
     }
   }
 
-  const rate = checkAiRateLimit(getClientKey(request), 20, 60_000);
+  const rate = checkRateLimit(getClientIpKey(request, 'autotag'), 20, 60_000);
   if (!rate.allowed) {
-    return NextResponse.json(
-      { error: `Rate limit reached. Retry in ${rate.retryAfterSeconds}s.` },
-      { status: 429 },
+    return apiError(
+      `Rate limit reached. Retry in ${rate.retryAfterSeconds}s.`,
+      429,
+      rate.retryAfterSeconds,
     );
   }
 
-  const body = (await request.json()) as AutotagRequestBody;
+  const body = await parseJsonBody<AutotagRequestBody>(request);
+  if (!body) {
+    return apiError('Invalid JSON request body.', 400);
+  }
   const rawTracks = Array.isArray(body.tracks) ? body.tracks.slice(0, 30) : [];
 
   const inputs: AutotagTrackInput[] = rawTracks
