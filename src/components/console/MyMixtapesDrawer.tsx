@@ -27,19 +27,21 @@ export function MyMixtapesDrawer({
   onNotify,
 }: MyMixtapesDrawerProps) {
   const [mixtapes, setMixtapes] = useState<PublishedMixtapeItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
 
   useFocusTrap(drawerRef, open, onClose);
 
+  const requestKey = open && userEmail ? userEmail : null;
+  const loading = Boolean(requestKey) && loadedKey !== requestKey;
+
   useEffect(() => {
-    if (!open || !userEmail) {
+    if (!requestKey) {
       return;
     }
     let active = true;
-    setLoading(true);
     fetch('/api/mixtapes')
       .then((res) => (res.ok ? (res.json() as Promise<{ mixtapes?: PublishedMixtapeItem[] }>) : null))
       .then((data) => {
@@ -49,14 +51,14 @@ export function MyMixtapesDrawer({
       })
       .finally(() => {
         if (active) {
-          setLoading(false);
+          setLoadedKey(requestKey);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [open, userEmail]);
+  }, [requestKey]);
 
   if (!open) {
     return null;

@@ -4,33 +4,41 @@ import { getCrossfadeSeconds } from '@/lib/player/playbackErrors';
 import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
-import type { UnifiedPlayerState } from '@/types/player';
+import type { PlaybackDiagnosticsSnapshot, UnifiedPlayerState } from '@/types/player';
 import type { Track } from '@/types/track';
 
 export interface PlaybackBridgeParams {
   initialSpotifyConnected: boolean;
   youtubeContainerRef: React.RefObject<HTMLDivElement | null>;
-  controllerRef?: React.MutableRefObject<PlaybackController | null>;
+  onControllerChange?: (controller: PlaybackController | null) => void;
   onTrackCompleted: (track: Track) => void;
   onShouldStopAtTrackEnd: () => boolean;
 }
 
 export interface PlaybackBridgeResult {
-  controllerRef: React.RefObject<PlaybackController | null>;
   playerState: UnifiedPlayerState;
   unembeddableIds: ReadonlySet<string>;
+  diagnostics: PlaybackDiagnosticsSnapshot;
 }
+
+const INITIAL_DIAGNOSTICS: PlaybackDiagnosticsSnapshot = {
+  activeSource: null,
+  fallbackRecoveries: 0,
+  unembeddableCount: 0,
+  resolvedMatchesCount: 0,
+  lastError: null,
+  lastRecoveryAtMs: null,
+};
 
 export function usePlaybackBridge({
   initialSpotifyConnected,
   youtubeContainerRef,
-  controllerRef: externalControllerRef,
+  onControllerChange,
   onTrackCompleted,
   onShouldStopAtTrackEnd,
 }: PlaybackBridgeParams): PlaybackBridgeResult {
-  const internalControllerRef = useRef<PlaybackController | null>(null);
-  const controllerRef = externalControllerRef ?? internalControllerRef;
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [diagnostics, setDiagnostics] = useState<PlaybackDiagnosticsSnapshot>(INITIAL_DIAGNOSTICS);
   const [playerState, setPlayerState] = useState<UnifiedPlayerState>({
     ...INITIAL_PLAYER_STATE,
     providerStatus: {
@@ -39,8 +47,13 @@ export function usePlaybackBridge({
     },
   });
 
+  const onControllerChangeRef = useRef(onControllerChange);
   const onTrackCompletedRef = useRef(onTrackCompleted);
   const onShouldStopRef = useRef(onShouldStopAtTrackEnd);
+
+  useEffect(() => {
+    onControllerChangeRef.current = onControllerChange;
+  }, [onControllerChange]);
 
   useEffect(() => {
     onTrackCompletedRef.current = onTrackCompleted;
@@ -102,26 +115,28 @@ export function usePlaybackBridge({
 
     controller.registerAdapter(spotifyAdapter);
     controller.registerAdapter(youtubeAdapter);
-    controllerRef.current = controller;
+    onControllerChangeRef.current?.(controller);
 
     const unsubscribe = controller.subscribe((nextState) => {
       setPlayerState(nextState);
+      setDiagnostics(controller.getDiagnostics());
     });
     const unsubscribeUnembeddable = controller.subscribeUnembeddable((ids) => {
       setUnembeddableIds(new Set(ids));
+      setDiagnostics(controller.getDiagnostics());
     });
 
     return () => {
       unsubscribe();
       unsubscribeUnembeddable();
       controller.destroy();
-      controllerRef.current = null;
+      onControllerChangeRef.current?.(null);
     };
   }, [initialSpotifyConnected, youtubeContainerRef]);
 
   return {
-    controllerRef,
     playerState,
     unembeddableIds,
+    diagnostics,
   };
 }

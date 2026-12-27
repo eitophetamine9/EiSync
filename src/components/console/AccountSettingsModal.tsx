@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Download, ShieldCheck, Trash2, UserCheck, X } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { authClient } from '@/lib/auth/client';
@@ -41,8 +42,9 @@ export function AccountSettingsModal({
   onDisconnectSpotify,
   onNotify,
 }: AccountSettingsModalProps) {
+  const router = useRouter();
   const [data, setData] = useState<AccountSummaryResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [confirmEmail, setConfirmEmail] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [clearingHistory, setClearingHistory] = useState(false);
@@ -51,18 +53,20 @@ export function AccountSettingsModal({
 
   useFocusTrap(dialogRef, open && Boolean(userEmail), onClose);
 
+  const requestKey = open && userEmail ? userEmail : null;
+  const loading = Boolean(requestKey) && loadedKey !== requestKey;
+
   useEffect(() => {
-    if (!open || !userEmail) {
+    if (!requestKey) {
       return;
     }
     let active = true;
-    setLoading(true);
-    setErrorMessage(null);
     fetch('/api/account')
       .then((res) => (res.ok ? (res.json() as Promise<AccountSummaryResponse>) : null))
       .then((payload) => {
         if (active && payload) {
           setData(payload);
+          setErrorMessage(null);
         }
       })
       .catch(() => {
@@ -72,21 +76,24 @@ export function AccountSettingsModal({
       })
       .finally(() => {
         if (active) {
-          setLoading(false);
+          setLoadedKey(requestKey);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [open, userEmail]);
+  }, [requestKey]);
 
   if (!open || !userEmail) {
     return null;
   }
 
   const handleExport = () => {
-    window.location.href = '/api/account/export';
+    const anchor = document.createElement('a');
+    anchor.href = '/api/account/export';
+    anchor.download = `eisync-account-export-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
     onNotify('Downloading full EiSync account JSON export.');
   };
 
@@ -126,7 +133,8 @@ export function AccountSettingsModal({
         return;
       }
       await authClient.signOut().catch(() => undefined);
-      window.location.href = '/';
+      router.push('/');
+      router.refresh();
     } catch {
       setErrorMessage('Network error while deleting account.');
     } finally {

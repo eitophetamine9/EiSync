@@ -179,10 +179,16 @@ export function ConsoleShell({
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
   const onTrackCompletedRef = useRef<(track: Track) => void>(() => undefined);
   const onShouldStopRef = useRef<() => boolean>(() => false);
-  const { playerState, unembeddableIds } = usePlaybackBridge({
+  const {
+    playerState,
+    unembeddableIds,
+    diagnostics: diagnosticsSnapshot,
+  } = usePlaybackBridge({
     initialSpotifyConnected,
     youtubeContainerRef,
-    controllerRef,
+    onControllerChange: (controller) => {
+      controllerRef.current = controller;
+    },
     onTrackCompleted: (finished) => onTrackCompletedRef.current(finished),
     onShouldStopAtTrackEnd: () => onShouldStopRef.current(),
   });
@@ -223,7 +229,7 @@ export function ConsoleShell({
     };
     window.addEventListener('keydown', handlePaletteShortcut);
     return () => window.removeEventListener('keydown', handlePaletteShortcut);
-  }, []);
+  }, [setCommandPaletteOpen]);
 
   const recordBehaviorSignal = useCallback(
     (track: Track, kind: BehaviorSignalKind) => {
@@ -921,19 +927,28 @@ export function ConsoleShell({
     if (!userEmail) {
       return;
     }
-    try {
-      const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
-      if (!raw) {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) {
         return;
       }
-      const parsed = JSON.parse(raw) as Record<string, Track[]>;
-      const counts = countLocalGuestTracks(parsed);
-      if (counts.trackCount > 0) {
-        setPendingGuestPlaylists(parsed);
+      try {
+        const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
+        if (!raw) {
+          return;
+        }
+        const parsed = JSON.parse(raw) as Record<string, Track[]>;
+        const counts = countLocalGuestTracks(parsed);
+        if (counts.trackCount > 0) {
+          setPendingGuestPlaylists(parsed);
+        }
+      } catch {
+        void 0;
       }
-    } catch {
-      void 0;
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [userEmail]);
 
   const guestCounts = useMemo(
@@ -1462,19 +1477,6 @@ export function ConsoleShell({
     playerState.repeatMode,
     playerState.volume,
   ]);
-
-  const diagnosticsSnapshot = useMemo(
-    () =>
-      controllerRef.current?.getDiagnostics() ?? {
-        activeSource: playerState.activeSource,
-        fallbackRecoveries: 0,
-        unembeddableCount: unembeddableIds.size,
-        resolvedMatchesCount: 0,
-        lastError: playerState.errorMessage,
-        lastRecoveryAtMs: null,
-      },
-    [playerState.activeSource, playerState.errorMessage, unembeddableIds.size],
-  );
 
   const handleMoveQueueItem = useCallback((fromIndex: number, toIndex: number) => {
     const queueLen = controllerRef.current?.getState().queue.length ?? 0;
