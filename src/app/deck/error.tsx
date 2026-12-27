@@ -10,9 +10,19 @@ interface DeckErrorProps {
 
 export default function DeckError({ error, reset }: DeckErrorProps) {
   const handleResetLocalCache = () => {
+    const transientKeys = [
+      'eisync_playback_prefs_v1',
+      'eisync_listening_guardrails',
+      'eisync_history_journal_v1',
+      'eisync_track_cues_v1',
+      'eisync_studio_theme_v1',
+      'eisync_blocked_artists',
+      'eisync_pending_mixtape_clone',
+    ];
     try {
-      window.localStorage.removeItem('eisync.queue.state');
-      window.localStorage.removeItem('eisync.session.v1');
+      for (const key of transientKeys) {
+        window.localStorage.removeItem(key);
+      }
     } catch {
       void 0;
     }
