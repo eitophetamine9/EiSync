@@ -3,13 +3,25 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { checkBotId } from 'botid/server';
 import { sanitizeTrackField } from '@/lib/ai/promptGuard';
 import { checkRateLimit, getClientIpKey } from '@/lib/api/rateLimit';
-import { apiError, parseJsonBody, sanitizeTrackList } from '@/lib/api/validation';
+import {
+  apiError,
+  isValidMixtapeSlug,
+  parseJsonBody,
+  sanitizeTrackList,
+} from '@/lib/api/validation';
 import { getCurrentUser } from '@/lib/auth/session';
 import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 
 interface CreateMixtapeBody {
   title?: string;
   tracks?: unknown;
+}
+
+interface MixtapeSummaryRow {
+  slug: string;
+  title: string;
+  track_count: number;
+  created_at: string;
 }
 
 function buildSlug(title: string): string {
@@ -20,6 +32,105 @@ function buildSlug(title: string): string {
     .slice(0, 28) || 'mix';
   const suffix = randomBytes(4).toString('hex');
   return `${base}-${suffix}`;
+}
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user || !isDatabaseConfigured()) {
+    return NextResponse.json({ mixtapes: [] });
+  }
+
+  try {
+    const rows = await queryDb<MixtapeSummaryRow>(
+      `SELECT slug,
+              title,
+              COALESCE(jsonb_array_length(tracks_json), 0)::int AS track_count,
+              created_at::text AS created_at
+       FROM public.shared_mixtapes
+       WHERE owner_user_id = $1 OR (owner_user_id IS NULL AND creator_email = $2)
+       ORDER BY created_at DESC
+       LIMIT 50`,
+      [user.id, user.email],
+    );
+    return NextResponse.json({
+      mixtapes: rows.map((row) => ({
+        slug: row.slug,
+        title: row.title,
+        url: `/mix/${row.slug}`,
+        trackCount: Number(row.track_count) || 0,
+        createdAt: row.created_at,
+      })),
+    });
+  } catch {
+    try {
+      const rows = await queryDb<MixtapeSummaryRow>(
+        `SELECT slug,
+                title,
+                COALESCE(jsonb_array_length(tracks_json), 0)::int AS track_count,
+                created_at::text AS created_at
+         FROM public.shared_mixtapes
+         WHERE creator_email = $1
+         ORDER BY created_at DESC
+         LIMIT 50`,
+        [user.email],
+      );
+      return NextResponse.json({
+        mixtapes: rows.map((row) => ({
+          slug: row.slug,
+          title: row.title,
+          url: `/mix/${row.slug}`,
+          trackCount: Number(row.track_count) || 0,
+          createdAt: row.created_at,
+        })),
+      });
+    } catch {
+      return NextResponse.json({ mixtapes: [] });
+    }
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return apiError('Authentication required.', 401);
+  }
+  if (!isDatabaseConfigured()) {
+    return apiError('Database unavailable.', 503);
+  }
+
+  const slug = new URL(request.url).searchParams.get('slug')?.trim() ?? '';
+  if (!isValidMixtapeSlug(slug)) {
+    return apiError('Valid mixtape slug is required.', 400);
+  }
+
+  try {
+    const deleted = await queryDb<{ slug: string }>(
+      `DELETE FROM public.shared_mixtapes
+       WHERE slug = $1
+         AND (owner_user_id = $2 OR (owner_user_id IS NULL AND creator_email = $3))
+       RETURNING slug`,
+      [slug, user.id, user.email],
+    );
+    if (deleted.length === 0) {
+      return apiError('Mixtape not found or not owned by you.', 404);
+    }
+    return NextResponse.json({ deleted: true, slug });
+  } catch {
+    try {
+      const deleted = await queryDb<{ slug: string }>(
+        `DELETE FROM public.shared_mixtapes
+         WHERE slug = $1 AND creator_email = $2
+         RETURNING slug`,
+        [slug, user.email],
+      );
+      if (deleted.length === 0) {
+        return apiError('Mixtape not found or not owned by you.', 404);
+      }
+      return NextResponse.json({ deleted: true, slug });
+    } catch {
+      return apiError('Could not delete mixtape.', 500);
+    }
+  }
 }
 
 export async function POST(request: NextRequest) {
