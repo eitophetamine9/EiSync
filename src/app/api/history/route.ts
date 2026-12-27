@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { sanitizeTrackField } from '@/lib/ai/promptGuard';
+import { checkRateLimit, getClientIpKey } from '@/lib/api/rateLimit';
+import { apiError, parseJsonBody, sanitizeTrackPayload } from '@/lib/api/validation';
 import { getCurrentUser } from '@/lib/auth/session';
 import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 import type { Track } from '@/types/track';
@@ -42,11 +43,18 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  let body: { track?: Track };
-  try {
-    body = (await request.json()) as { track?: Track };
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  const rate = checkRateLimit(getClientIpKey(request, 'history:post'), 60, 60_000);
+  if (!rate.allowed) {
+    return apiError(
+      `History write limit reached. Retry in ${rate.retryAfterSeconds}s.`,
+      429,
+      rate.retryAfterSeconds,
+    );
+  }
+
+  const body = await parseJsonBody<{ track?: unknown }>(request);
+  if (!body) {
+    return apiError('Invalid JSON request body.', 400);
   }
 
   const user = await getCurrentUser();
@@ -54,21 +62,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ persisted: false });
   }
 
-  const track = body.track;
-  if (!track || typeof track.id !== 'string' || typeof track.title !== 'string') {
-    return NextResponse.json({ error: 'Valid track payload is required.' }, { status: 400 });
-  }
-
-  const trackId = sanitizeTrackField(track.id, 160);
-  if (!trackId) {
-    return NextResponse.json({ error: 'Invalid track ID.' }, { status: 400 });
+  const cleanTrack = sanitizeTrackPayload(body.track);
+  if (!cleanTrack) {
+    return apiError('Valid track payload is required.', 400);
   }
 
   try {
     await queryDb(
       `INSERT INTO public.user_listening_history (user_id, track_id, track_json)
        VALUES ($1, $2, $3::jsonb)`,
-      [user.id, trackId, JSON.stringify(track)],
+      [user.id, cleanTrack.id, JSON.stringify(cleanTrack)],
     );
     return NextResponse.json({ persisted: true });
   } catch {
