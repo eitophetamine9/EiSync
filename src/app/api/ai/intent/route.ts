@@ -8,7 +8,9 @@ import {
 import { checkBotId } from 'botid/server';
 import { NextResponse, type NextRequest } from 'next/server';
 import { inferIntentHeuristic } from '@/lib/ai/heuristics';
-import { checkAiRateLimit, sanitizeTrackField, sanitizeUserPrompt } from '@/lib/ai/promptGuard';
+import { sanitizeTrackField, sanitizeUserPrompt } from '@/lib/ai/promptGuard';
+import { checkRateLimit, getClientIpKey } from '@/lib/api/rateLimit';
+import { apiError, parseJsonBody } from '@/lib/api/validation';
 import type {
   ArcMode,
   BehaviorSignal,
@@ -107,12 +109,6 @@ const SAFETY_SETTINGS = [
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
-}
-
-function getClientKey(request: NextRequest): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  return `intent:${forwarded || realIp || 'local'}`;
 }
 
 function sanitizeIntentPayload(
@@ -214,23 +210,22 @@ export async function POST(request: NextRequest) {
   if (process.env.VERCEL === '1') {
     const { isBot } = await checkBotId();
     if (isBot) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+      return apiError('Access denied', 403);
     }
   }
 
-  const rate = checkAiRateLimit(getClientKey(request), 20, 60_000);
+  const rate = checkRateLimit(getClientIpKey(request, 'intent'), 20, 60_000);
   if (!rate.allowed) {
-    return NextResponse.json(
-      { error: `Rate limit reached. Retry in ${rate.retryAfterSeconds}s.` },
-      { status: 429 },
+    return apiError(
+      `Rate limit reached. Retry in ${rate.retryAfterSeconds}s.`,
+      429,
+      rate.retryAfterSeconds,
     );
   }
 
-  let body: IntentRequestBody;
-  try {
-    body = (await request.json()) as IntentRequestBody;
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  const body = await parseJsonBody<IntentRequestBody>(request);
+  if (!body) {
+    return apiError('Invalid JSON request body.', 400);
   }
   const rawStack = Array.isArray(body.contextStack)
     ? body.contextStack
