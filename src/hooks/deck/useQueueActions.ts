@@ -7,6 +7,7 @@ export function reconcilePinnedSlotsAfterReorder(
   queueLength: number,
 ): PinnedQueueSlot[] {
   if (
+    pinnedSlots.length === 0 ||
     fromIndex === toIndex ||
     fromIndex < 0 ||
     toIndex < 0 ||
@@ -36,7 +37,7 @@ export function reconcilePinnedSlotsAfterBulkRemove(
   pinnedSlots: PinnedQueueSlot[],
   removedIndices: ReadonlySet<number>,
 ): PinnedQueueSlot[] {
-  if (removedIndices.size === 0) {
+  if (pinnedSlots.length === 0 || removedIndices.size === 0) {
     return pinnedSlots;
   }
   const sortedRemoved = Array.from(removedIndices).sort((a, b) => a - b);

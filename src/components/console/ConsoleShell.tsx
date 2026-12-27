@@ -21,6 +21,7 @@ import { TransportBar } from '@/components/console/TransportBar';
 import { ZenModeOverlay } from '@/components/console/ZenModeOverlay';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { ToastStack, type ToastNotification } from '@/components/ui/ToastStack';
+import { useCrateManager } from '@/hooks/deck/useCrateManager';
 import {
   countLocalGuestTracks,
   savePlaybackPrefs,
@@ -71,6 +72,7 @@ type MobileDeckTab = 'queue' | 'sources';
 
 const TOUR_STORAGE_KEY = 'eisync_tour_dismissed';
 const PLAYLIST_STORAGE_KEY = 'eisync_saved_playlists_v2';
+const GUEST_CRATES_DIRTY_KEY = 'eisync_guest_crates_dirty_v1';
 const LEGACY_PLAYLIST_STORAGE_KEY = 'eisync_saved_playlist';
 const BLOCKED_ARTISTS_STORAGE_KEY = 'eisync_blocked_artists';
 const GUARDRAILS_STORAGE_KEY = 'eisync_listening_guardrails';
@@ -311,15 +313,27 @@ export function ConsoleShell({
     };
   }, []);
 
-  const savedPlaylist = useMemo(
-    () => savedPlaylists[activePlaylistName] ?? [],
-    [activePlaylistName, savedPlaylists],
+  const {
+    names: rawCrateNames,
+    activeTracks: savedPlaylist,
+    totalSavedTracks,
+  } = useCrateManager(savedPlaylists, activePlaylistName);
+
+  const playlistNames = useMemo(
+    () => (rawCrateNames.length > 0 ? rawCrateNames : [DEFAULT_PLAYLIST_NAME]),
+    [rawCrateNames],
   );
 
-  const playlistNames = useMemo(() => {
-    const keys = Object.keys(savedPlaylists);
-    return keys.length > 0 ? keys : [DEFAULT_PLAYLIST_NAME];
-  }, [savedPlaylists]);
+  useEffect(() => {
+    if (userEmail || totalSavedTracks === 0) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(GUEST_CRATES_DIRTY_KEY, '1');
+    } catch {
+      void 0;
+    }
+  }, [totalSavedTracks, userEmail]);
 
   useEffect(() => {
     let active = true;
@@ -933,6 +947,9 @@ export function ConsoleShell({
         return;
       }
       try {
+        if (window.localStorage.getItem(GUEST_CRATES_DIRTY_KEY) !== '1') {
+          return;
+        }
         const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
         if (!raw) {
           return;
@@ -975,10 +992,12 @@ export function ConsoleShell({
         return;
       }
       const data = (await res.json()) as { migratedTracks?: number; migratedCues?: number };
+      const migratedCopy = pendingGuestPlaylists;
+      setSavedPlaylists((prev) => mergePlaylistsDeduplicated(prev, migratedCopy));
       setPendingGuestPlaylists({});
       setGuestMigrationDismissed(true);
       try {
-        window.localStorage.removeItem(PLAYLIST_STORAGE_KEY);
+        window.localStorage.removeItem(GUEST_CRATES_DIRTY_KEY);
       } catch {
         void 0;
       }
@@ -1070,6 +1089,11 @@ export function ConsoleShell({
     [],
   );
 
+  const pinnedSlotsRef = useRef<PinnedQueueSlot[]>(pinnedSlots);
+  useEffect(() => {
+    pinnedSlotsRef.current = pinnedSlots;
+  }, [pinnedSlots]);
+
   useEffect(() => {
     rebuildQueue(
       config,
@@ -1077,7 +1101,7 @@ export function ConsoleShell({
       behaviorSignals,
       unembeddableIds,
       blockedArtistsSet,
-      pinnedSlots,
+      pinnedSlotsRef.current,
     );
   }, [
     config,
@@ -1085,7 +1109,6 @@ export function ConsoleShell({
     behaviorSignals,
     unembeddableIds,
     blockedArtistsSet,
-    pinnedSlots,
     rebuildQueue,
   ]);
 
@@ -1464,7 +1487,12 @@ export function ConsoleShell({
     return () => clearTimeout(timer);
   }, [playerState.queue]);
 
+  const playbackPrefsHydratedRef = useRef(false);
   useEffect(() => {
+    if (!playbackPrefsHydratedRef.current) {
+      playbackPrefsHydratedRef.current = true;
+      return;
+    }
     savePlaybackPrefs({
       volume: playerState.volume,
       playbackRate: playerState.playbackRate ?? 1,
@@ -1623,11 +1651,30 @@ export function ConsoleShell({
         return;
       }
 
+      const repairedPairs: Array<{ oldId: string; updatedTrack: Track }> = [];
       setSavedPlaylists((prev) => {
         const list = prev[activePlaylistName] ?? [];
         const updated = list.map((track) => {
           const nextYt = replacements.get(track.id);
-          return nextYt ? { ...track, youtubeVideoId: nextYt, embeddable: true } : track;
+          if (!nextYt) {
+            return track;
+          }
+          const updatedTrack: Track =
+            track.source === 'youtube'
+              ? {
+                  ...track,
+                  id: `youtube:${nextYt}`,
+                  sourceId: nextYt,
+                  youtubeVideoId: nextYt,
+                  embeddable: true,
+                }
+              : {
+                  ...track,
+                  youtubeVideoId: nextYt,
+                  embeddable: true,
+                };
+          repairedPairs.push({ oldId: track.id, updatedTrack });
+          return updatedTrack;
         });
         const next = { ...prev, [activePlaylistName]: updated };
         try {
@@ -1637,11 +1684,31 @@ export function ConsoleShell({
         }
         return next;
       });
+      if (userEmail) {
+        for (const pair of repairedPairs) {
+          const qs = new URLSearchParams({
+            trackId: pair.oldId,
+            playlistName: activePlaylistName,
+          });
+          void fetch(`/api/playlist?${qs.toString()}`, { method: 'DELETE' })
+            .then(() =>
+              fetch('/api/playlist', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  track: pair.updatedTrack,
+                  playlistName: activePlaylistName,
+                }),
+              }),
+            )
+            .catch(() => undefined);
+        }
+      }
       pushToast(`Repaired ${repaired} broken track link(s) in "${activePlaylistName}"`, {
         tone: 'cyan',
       });
     },
-    [activePlaylistName, pushToast, savedPlaylists, unembeddableIds],
+    [activePlaylistName, pushToast, savedPlaylists, unembeddableIds, userEmail],
   );
 
   const handlePlayQueueIndex = useCallback(
