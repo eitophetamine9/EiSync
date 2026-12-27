@@ -58,6 +58,7 @@ interface LiveQueuePanelProps {
   dislikedTrackIds?: ReadonlySet<string>;
   savedPlaylistIds?: ReadonlySet<string>;
   pinnedTrackIds?: ReadonlySet<string>;
+  changedTrackIds?: ReadonlySet<string>;
   canUndoQueue?: boolean;
   lastUndoReason?: string | null;
   onSelectIndex: (index: number) => void;
@@ -66,6 +67,8 @@ interface LiveQueuePanelProps {
   onRerollQueue: () => void;
   onTogglePinTrack?: (trackId: string, index: number) => void;
   onRemoveQueueItem?: (index: number) => void;
+  onBulkRemoveQueueItems?: (indices: number[]) => void;
+  onBulkSaveTracks?: (tracks: Track[]) => void;
   onUndoQueueChange?: () => void;
   onSignalTrack?: (track: Track, kind: BehaviorSignalKind) => void;
   onToggleSaveTrack?: (track: Track) => void;
@@ -89,6 +92,7 @@ function LiveQueuePanelComponent({
   dislikedTrackIds,
   savedPlaylistIds,
   pinnedTrackIds,
+  changedTrackIds,
   canUndoQueue = false,
   lastUndoReason = null,
   onSelectIndex,
@@ -97,6 +101,8 @@ function LiveQueuePanelComponent({
   onRerollQueue,
   onTogglePinTrack,
   onRemoveQueueItem,
+  onBulkRemoveQueueItems,
+  onBulkSaveTracks,
   onUndoQueueChange,
   onSignalTrack,
   onToggleSaveTrack,
@@ -114,6 +120,28 @@ function LiveQueuePanelComponent({
   const [copiedSetlist, setCopiedSetlist] = useState(false);
   const [dragFromIndex, setDragFromIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [checkedTrackIds, setCheckedTrackIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  const toggleCheckedTrack = (trackId: string) => {
+    setCheckedTrackIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(trackId)) {
+        next.delete(trackId);
+      } else {
+        next.add(trackId);
+      }
+      return next;
+    });
+  };
+
+  const selectedBulkEntries = useMemo(
+    () =>
+      queue
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => checkedTrackIds.has(item.track.id)),
+    [checkedTrackIds, queue],
+  );
 
   const effectiveJournal: HistoryJournalEntry[] = useMemo(
     () =>
@@ -525,7 +553,80 @@ function LiveQueuePanelComponent({
                 Arc
               </button>
             ) : null}
+            {queue.length > 0 && (onBulkRemoveQueueItems || onBulkSaveTracks) ? (
+              <button
+                type="button"
+                aria-pressed={selectMode}
+                onClick={() => {
+                  setSelectMode((prev) => !prev);
+                  setCheckedTrackIds(new Set());
+                }}
+                className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-[2px] border px-2.5 font-mono text-[10px] uppercase transition-colors ${
+                  selectMode
+                    ? 'border-accent bg-accent/15 text-accent'
+                    : 'border-border bg-control text-muted hover:border-accent hover:text-text'
+                }`}
+              >
+                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Select
+              </button>
+            ) : null}
           </div>
+
+          {selectMode ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-accent/40 bg-accent/10 px-3 py-2 text-xs">
+              <span className="font-mono text-[11px] text-text">
+                {selectedBulkEntries.length} selected
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheckedTrackIds(
+                      selectedBulkEntries.length === visibleQueueEntries.length
+                        ? new Set()
+                        : new Set(visibleQueueEntries.map((entry) => entry.item.track.id)),
+                    )
+                  }
+                  className="inline-flex min-h-8 cursor-pointer items-center rounded-[2px] border border-border bg-deck px-2 font-mono text-[10px] text-text hover:border-cyan"
+                >
+                  {selectedBulkEntries.length === visibleQueueEntries.length
+                    ? 'Deselect All'
+                    : 'Select All'}
+                </button>
+                {onBulkSaveTracks ? (
+                  <button
+                    type="button"
+                    disabled={selectedBulkEntries.length === 0}
+                    onClick={() => {
+                      onBulkSaveTracks(selectedBulkEntries.map((entry) => entry.item.track));
+                      setCheckedTrackIds(new Set());
+                      setSelectMode(false);
+                    }}
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] bg-cyan px-2.5 font-mono text-[10px] font-semibold text-canvas disabled:opacity-40"
+                  >
+                    <Bookmark className="h-3 w-3" aria-hidden="true" />
+                    Save to Crate
+                  </button>
+                ) : null}
+                {onBulkRemoveQueueItems ? (
+                  <button
+                    type="button"
+                    disabled={selectedBulkEntries.length === 0}
+                    onClick={() => {
+                      onBulkRemoveQueueItems(selectedBulkEntries.map((entry) => entry.idx));
+                      setCheckedTrackIds(new Set());
+                      setSelectMode(false);
+                    }}
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] bg-accent px-2.5 font-mono text-[10px] font-semibold text-on-accent disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    Remove ({selectedBulkEntries.length})
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
           {arcOpen ? (
             <EnergyArcChart
@@ -610,10 +711,21 @@ function LiveQueuePanelComponent({
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <GripVertical
-                          className="hidden h-3.5 w-3.5 shrink-0 cursor-grab text-muted/60 group-hover:text-cyan sm:block"
-                          aria-hidden="true"
-                        />
+                        {selectMode ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${item.track.title}`}
+                            checked={checkedTrackIds.has(item.track.id)}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={() => toggleCheckedTrack(item.track.id)}
+                            className="h-4 w-4 shrink-0 cursor-pointer accent-[#4DC9E6]"
+                          />
+                        ) : (
+                          <GripVertical
+                            className="hidden h-3.5 w-3.5 shrink-0 cursor-grab text-muted/60 group-hover:text-cyan sm:block"
+                            aria-hidden="true"
+                          />
+                        )}
                         <span
                           className={`w-5 shrink-0 font-mono text-[11px] tabular-nums ${
                             isNextUp ? 'font-semibold text-cyan' : 'text-muted'
