@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AccountSettingsModal } from '@/components/console/AccountSettingsModal';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { CommandPalette, type CommandPaletteAction } from '@/components/console/CommandPalette';
+import { DeckLiveAnnouncer } from '@/components/console/DeckLiveAnnouncer';
 import { GuestMigrationBanner } from '@/components/console/GuestMigrationBanner';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
 import { MyMixtapesDrawer } from '@/components/console/MyMixtapesDrawer';
+import { OfflineStatusBanner } from '@/components/console/OfflineStatusBanner';
 import {
   SessionStatusStrip,
   type DeckSideTab,
@@ -126,6 +128,7 @@ export function ConsoleShell({
     commandPaletteOpen,
     accountSettingsOpen,
     mixtapesDrawerOpen,
+    hasAnyModalOpen,
     setShortcutsOpen,
     setZenModeOpen,
     setCommandPaletteOpen,
@@ -1693,6 +1696,7 @@ export function ConsoleShell({
 
   const shortcutHandlers = useMemo(
     () => ({
+      disabled: hasAnyModalOpen,
       onTogglePlayPause: () => void controllerRef.current?.togglePlayPause(),
       onNextTrack: handleNextWithBehavior,
       onMoveSelectedDown: () => {
@@ -1767,7 +1771,10 @@ export function ConsoleShell({
       handleTogglePinTrack,
       handleToggleSaveTrack,
       handleUndoQueueChange,
+      hasAnyModalOpen,
       selectedQueueIndex,
+      setShortcutsOpen,
+      setZenModeOpen,
     ],
   );
 
@@ -1912,6 +1919,28 @@ export function ConsoleShell({
           setMobileTab('sources');
         },
       },
+      {
+        id: 'cmd-mixtapes',
+        group: 'Action',
+        label: 'Manage My Published Mixtapes',
+        run: () => setMixtapesDrawerOpen(true),
+      },
+      {
+        id: 'cmd-clean-crate',
+        group: 'Action',
+        label: `Clean Duplicates in "${activePlaylistName}"`,
+        run: handleCleanCrateDuplicates,
+      },
+      ...(userEmail
+        ? [
+            {
+              id: 'cmd-account-settings',
+              group: 'Action' as const,
+              label: 'Open Account & Data Privacy Hub',
+              run: () => setAccountSettingsOpen(true),
+            },
+          ]
+        : []),
     ];
 
     const toneActions: CommandPaletteAction[] = DJ_TONE_PROFILES.map((profile) => ({
@@ -1950,6 +1979,8 @@ export function ConsoleShell({
 
     return [...base, ...toneActions, ...playlistActions, ...trackActions];
   }, [
+    activePlaylistName,
+    handleCleanCrateDuplicates,
     handleRerollQueue,
     handleStartSleepMinutes,
     playerState.isPlaying,
@@ -1958,6 +1989,10 @@ export function ConsoleShell({
     pushToast,
     radioAutoplay,
     savedPlaylists,
+    setAccountSettingsOpen,
+    setMixtapesDrawerOpen,
+    setZenModeOpen,
+    userEmail,
     zenModeOpen,
   ]);
 
@@ -1967,11 +2002,11 @@ export function ConsoleShell({
       data-deck-density={themePrefs.density}
       className="relative flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-transparent text-text"
     >
-      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {playerState.currentTrack
-          ? `${playerState.isPlaying ? 'Now playing' : 'Paused'}: ${playerState.currentTrack.title} by ${playerState.currentTrack.artist}`
-          : ''}
-      </div>
+      <DeckLiveAnnouncer
+        currentTrack={playerState.currentTrack}
+        isPlaying={playerState.isPlaying}
+        latestToastMessage={toasts[toasts.length - 1]?.message ?? null}
+      />
       <SonicFiligree
         side="left"
         className="pointer-events-none fixed -left-16 top-20 z-0 hidden h-80 w-52 opacity-65 xl:block"
@@ -1994,14 +2029,16 @@ export function ConsoleShell({
           onOpenAccountSettings={userEmail ? () => setAccountSettingsOpen(true) : undefined}
         />
 
-        {isOffline ? (
-          <div
-            role="status"
-            className="rounded-[2px] border border-accent/60 bg-accent/10 px-3.5 py-2 font-mono text-[11px] text-accent"
-          >
-            OFFLINE MODE — Network connection lost. Local crates and cached metadata remain available until you reconnect.
-          </div>
-        ) : null}
+        <OfflineStatusBanner
+          isOffline={isOffline}
+          onRetryConnection={() => {
+            if (typeof navigator !== 'undefined' && navigator.onLine) {
+              pushToast('Network connection restored.', { tone: 'cyan' });
+            } else {
+              pushToast('Still offline — waiting for network.', { tone: 'accent' });
+            }
+          }}
+        />
 
         {userEmail && !guestMigrationDismissed && guestCounts.trackCount > 0 ? (
           <GuestMigrationBanner
@@ -2220,31 +2257,64 @@ export function ConsoleShell({
       <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col bg-deck/95 shadow-[0_-16px_48px_rgba(0,0,0,0.72)] backdrop-blur-xl">
         <nav
           aria-label="Mobile Console Tabs"
-          className="grid grid-cols-2 border-t border-border bg-control lg:hidden"
+          className="grid grid-cols-4 border-t border-border bg-control lg:hidden"
         >
           <button
             type="button"
             aria-pressed={mobileTab === 'queue'}
             onClick={() => setMobileTab('queue')}
-            className={`min-h-11 cursor-pointer border-r border-border font-mono text-xs uppercase transition-colors ${
+            className={`min-h-11 cursor-pointer border-r border-border font-mono text-[11px] uppercase transition-colors ${
               mobileTab === 'queue'
-                ? 'bg-deck text-accent font-semibold'
+                ? 'bg-deck font-semibold text-accent'
                 : 'text-muted hover:text-text'
             }`}
           >
-            Up Next ({playerState.queue.length})
+            Queue ({playerState.queue.length})
           </button>
           <button
             type="button"
-            aria-pressed={mobileTab === 'sources'}
-            onClick={() => setMobileTab('sources')}
-            className={`min-h-11 cursor-pointer font-mono text-xs uppercase transition-colors ${
-              mobileTab === 'sources'
-                ? 'bg-deck text-accent font-semibold'
+            aria-pressed={mobileTab === 'sources' && activeSideTab === 'playlist'}
+            onClick={() => {
+              setActiveSideTab('playlist');
+              setMobileTab('sources');
+            }}
+            className={`min-h-11 cursor-pointer border-r border-border font-mono text-[11px] uppercase transition-colors ${
+              mobileTab === 'sources' && activeSideTab === 'playlist'
+                ? 'bg-deck font-semibold text-cyan'
                 : 'text-muted hover:text-text'
             }`}
           >
-            Sources &amp; Tuning
+            Crate ({savedPlaylist.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={mobileTab === 'sources' && activeSideTab === 'tuning'}
+            onClick={() => {
+              setActiveSideTab('tuning');
+              setMobileTab('sources');
+            }}
+            className={`min-h-11 cursor-pointer border-r border-border font-mono text-[11px] uppercase transition-colors ${
+              mobileTab === 'sources' && activeSideTab === 'tuning'
+                ? 'bg-deck font-semibold text-accent'
+                : 'text-muted hover:text-text'
+            }`}
+          >
+            Mood
+          </button>
+          <button
+            type="button"
+            aria-pressed={mobileTab === 'sources' && activeSideTab === 'insights'}
+            onClick={() => {
+              setActiveSideTab('insights');
+              setMobileTab('sources');
+            }}
+            className={`min-h-11 cursor-pointer font-mono text-[11px] uppercase transition-colors ${
+              mobileTab === 'sources' && activeSideTab === 'insights'
+                ? 'bg-deck font-semibold text-cyan'
+                : 'text-muted hover:text-text'
+            }`}
+          >
+            Insights
           </button>
         </nav>
 
