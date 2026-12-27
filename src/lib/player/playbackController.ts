@@ -369,7 +369,7 @@ export class PlaybackController {
   }
 
   setCrossfadeSeconds(seconds: number): void {
-    const clamped = Math.min(6, Math.max(0, Math.round(seconds)));
+    const clamped = Math.min(8, Math.max(0, Math.round(seconds)));
     this.setState({ crossfadeSeconds: clamped });
   }
 
@@ -468,16 +468,21 @@ export class PlaybackController {
   }
 
   private async performCrossfadeAdvance(crossfadeMs: number): Promise<void> {
+    const generation = this.playGeneration;
     const activeSource = this.state.activeSource;
     const activeAdapter = activeSource ? this.adapters.get(activeSource) : null;
     if (activeAdapter?.rampVolume) {
       await activeAdapter.rampVolume(0.05, Math.round(crossfadeMs * 0.5)).catch(() => undefined);
     }
-    const nextTrack = this.state.queue[0]?.track;
-    if (!nextTrack) {
+    if (generation !== this.playGeneration || !this.state.isPlaying) {
       return;
     }
-    await this.playTrack(nextTrack, {
+    const [nextItem, ...rest] = this.state.queue;
+    if (!nextItem) {
+      return;
+    }
+    this.setState({ queue: rest });
+    await this.playTrack(nextItem.track, {
       pushCurrentToHistory: true,
       fadeInMs: Math.round(crossfadeMs * 0.5),
     });
@@ -688,10 +693,14 @@ export class PlaybackController {
       current.source === 'youtube' &&
       !this.recoveryAttemptedTrackIds.has(current.id)
     ) {
+      const generation = this.playGeneration;
       this.recoveryAttemptedTrackIds.add(current.id);
       const alternateId = await this.resolveYouTubeMatchFn(current, this.unembeddableIds).catch(
         () => null,
       );
+      if (generation !== this.playGeneration) {
+        return;
+      }
       if (alternateId && alternateId !== videoId && !this.unembeddableIds.has(alternateId)) {
         this.resolvedYouTubeIds.set(current.id, alternateId);
         this.fallbackRecoveries += 1;
@@ -815,6 +824,7 @@ export class PlaybackController {
 
   async pausePlayback(): Promise<void> {
     const { activeSource, isPlaying, volume } = this.state;
+    this.playGeneration += 1;
     this.crossfadeTriggeredForTrackId = null;
     if (!activeSource || !isPlaying) {
       return;
@@ -827,6 +837,8 @@ export class PlaybackController {
 
   async fadeOutAndPause(fadeMs = 4000): Promise<void> {
     const { activeSource, isPlaying, volume } = this.state;
+    this.playGeneration += 1;
+    this.crossfadeTriggeredForTrackId = null;
     if (!activeSource || !isPlaying) {
       return;
     }
