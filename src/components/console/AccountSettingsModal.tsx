@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, ShieldCheck, Trash2, UserCheck, X } from 'lucide-react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { authClient } from '@/lib/auth/client';
 
 interface AccountSummaryResponse {
@@ -46,6 +47,9 @@ export function AccountSettingsModal({
   const [deleting, setDeleting] = useState(false);
   const [clearingHistory, setClearingHistory] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(dialogRef, open && Boolean(userEmail), onClose);
 
   useEffect(() => {
     if (!open || !userEmail) {
@@ -137,9 +141,14 @@ export function AccountSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="account-settings-title"
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 p-4 backdrop-blur-sm"
     >
-      <div className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2px] border border-border bg-deck shadow-2xl">
+      <div
+        ref={dialogRef}
+        onClick={(event) => event.stopPropagation()}
+        className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2px] border border-border bg-deck shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-cyan" aria-hidden="true" />

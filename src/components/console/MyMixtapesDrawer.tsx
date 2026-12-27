@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, Copy, Disc3, ExternalLink, Trash2, X } from 'lucide-react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface PublishedMixtapeItem {
   slug: string;
@@ -29,6 +30,9 @@ export function MyMixtapesDrawer({
   const [loading, setLoading] = useState(false);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(drawerRef, open, onClose);
 
   useEffect(() => {
     if (!open || !userEmail) {
@@ -91,9 +95,14 @@ export function MyMixtapesDrawer({
       role="dialog"
       aria-modal="true"
       aria-labelledby="my-mixtapes-title"
+      onClick={onClose}
       className="fixed inset-0 z-50 flex justify-end bg-canvas/75 backdrop-blur-sm"
     >
-      <div className="flex h-full w-full max-w-md flex-col border-l border-border bg-deck shadow-2xl">
+      <div
+        ref={drawerRef}
+        onClick={(event) => event.stopPropagation()}
+        className="flex h-full w-full max-w-md flex-col border-l border-border bg-deck shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <Disc3 className="h-4 w-4 text-accent" aria-hidden="true" />
