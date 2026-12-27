@@ -79,11 +79,12 @@ export function clampAbLoopBounds(loop: AbLoopState, durationMs: number): AbLoop
   let endMs =
     loop.endMs !== null ? Math.min(Math.max(0, Math.floor(loop.endMs)), safeDuration) : null;
 
-  if (startMs !== null && endMs !== null && endMs <= startMs + 500) {
-    endMs = Math.min(safeDuration, startMs + 1000);
-    if (endMs <= startMs + 250) {
+  if (startMs !== null && endMs !== null && endMs - startMs < 1000) {
+    const expanded = Math.min(safeDuration, startMs + 1000);
+    if (expanded - startMs < 1000) {
       return { startMs, endMs: null };
     }
+    endMs = expanded;
   }
 
   return { startMs, endMs };
