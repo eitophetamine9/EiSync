@@ -22,6 +22,12 @@ import { countLocalGuestTracks } from '@/hooks/deck/useDeckPersistence';
 import { useDeckModals } from '@/hooks/deck/useDeckModals';
 import { useOfflineStatus } from '@/hooks/deck/useOfflineStatus';
 import { usePlaybackBridge } from '@/hooks/deck/usePlaybackBridge';
+import {
+  computeQueueDiffIds,
+  reconcilePinnedSlotsAfterBulkRemove,
+  reconcilePinnedSlotsAfterReorder,
+} from '@/hooks/deck/useQueueActions';
+import { deduplicateCrateTracks } from '@/lib/crateHealthAnalyzer';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { parseStoredCuesMap, upsertTrackCue } from '@/lib/cueStore';
 import { applyDjToneProfile, DJ_TONE_PROFILES } from '@/lib/djToneProfiles';
@@ -1413,10 +1419,191 @@ export function ConsoleShell({
     void controller.previous();
   }, [recordBehaviorSignal]);
 
+  const previousQueueRef = useRef(playerState.queue);
+  const [changedTrackIds, setChangedTrackIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  useEffect(() => {
+    const prev = previousQueueRef.current;
+    previousQueueRef.current = playerState.queue;
+    if (prev.length === 0 || playerState.queue.length === 0) {
+      return;
+    }
+    const diff = computeQueueDiffIds(prev, playerState.queue);
+    if (diff.size === 0 || diff.size === playerState.queue.length) {
+      return;
+    }
+    setChangedTrackIds(diff);
+    const timer = setTimeout(() => {
+      setChangedTrackIds(new Set());
+    }, 2400);
+    return () => clearTimeout(timer);
+  }, [playerState.queue]);
+
   const handleMoveQueueItem = useCallback((fromIndex: number, toIndex: number) => {
+    const queueLen = controllerRef.current?.getState().queue.length ?? 0;
     controllerRef.current?.moveQueueItem(fromIndex, toIndex);
+    setPinnedSlots((prev) =>
+      reconcilePinnedSlotsAfterReorder(prev, fromIndex, toIndex, queueLen),
+    );
     setSelectedQueueIndex(toIndex);
   }, []);
+
+  const handleBulkRemoveQueueItems = useCallback(
+    (indices: number[]) => {
+      const removed = controllerRef.current?.bulkRemoveQueueItems(indices) ?? [];
+      if (removed.length === 0) {
+        return;
+      }
+      setPinnedSlots((prev) => reconcilePinnedSlotsAfterBulkRemove(prev, new Set(indices)));
+      pushToast(`Removed ${removed.length} track(s) from queue`, {
+        tone: 'accent',
+        actionLabel: 'Undo',
+        onAction: () => {
+          controllerRef.current?.undoQueueChange();
+        },
+      });
+    },
+    [pushToast],
+  );
+
+  const handleBulkSaveTracks = useCallback(
+    (tracksToSave: Track[]) => {
+      if (tracksToSave.length === 0) {
+        return;
+      }
+      let addedCount = 0;
+      setSavedPlaylists((prev) => {
+        const current = prev[activePlaylistName] ?? [];
+        const existingIds = new Set(current.map((t) => t.id));
+        const additions = tracksToSave.filter((t) => !existingIds.has(t.id));
+        addedCount = additions.length;
+        if (additions.length === 0) {
+          return prev;
+        }
+        const next = {
+          ...prev,
+          [activePlaylistName]: [...additions, ...current],
+        };
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      if (userEmail) {
+        for (const track of tracksToSave) {
+          void fetch('/api/playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ track, playlistName: activePlaylistName }),
+          }).catch(() => undefined);
+        }
+      }
+      pushToast(
+        addedCount > 0
+          ? `Saved ${addedCount} track(s) to "${activePlaylistName}"`
+          : `All selected tracks are already in "${activePlaylistName}"`,
+        { tone: 'cyan' },
+      );
+    },
+    [activePlaylistName, pushToast, userEmail],
+  );
+
+  const handleCleanCrateDuplicates = useCallback(() => {
+    const current = savedPlaylists[activePlaylistName] ?? [];
+    const { cleaned, removedTracks } = deduplicateCrateTracks(current);
+    if (removedTracks.length === 0) {
+      pushToast('Crate has no duplicate tracks.', { tone: 'cyan' });
+      return;
+    }
+    setSavedPlaylists((prev) => {
+      const next = { ...prev, [activePlaylistName]: cleaned };
+      try {
+        window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        void 0;
+      }
+      return next;
+    });
+    if (userEmail) {
+      for (const removed of removedTracks) {
+        const qs = new URLSearchParams({
+          trackId: removed.id,
+          playlistName: activePlaylistName,
+        });
+        void fetch(`/api/playlist?${qs.toString()}`, { method: 'DELETE' }).catch(() => undefined);
+      }
+    }
+    pushToast(
+      `Removed ${removedTracks.length} duplicate track(s) from "${activePlaylistName}"`,
+      { tone: 'cyan' },
+    );
+  }, [activePlaylistName, pushToast, savedPlaylists, userEmail]);
+
+  const handleResolveBrokenCrateTracks = useCallback(
+    async (brokenIds: string[]) => {
+      if (brokenIds.length === 0) {
+        return;
+      }
+      const brokenSet = new Set(brokenIds);
+      const current = savedPlaylists[activePlaylistName] ?? [];
+      const targets = current.filter((track) => brokenSet.has(track.id)).slice(0, 10);
+      let repaired = 0;
+      const replacements = new Map<string, string>();
+
+      for (const track of targets) {
+        try {
+          const res = await fetch('/api/tracks/resolve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sourceId: track.sourceId,
+              title: track.title,
+              artist: track.artist,
+              excludeIds: Array.from(unembeddableIds),
+            }),
+          });
+          if (!res.ok) {
+            continue;
+          }
+          const data = (await res.json()) as { youtubeVideoId?: string | null };
+          if (data.youtubeVideoId) {
+            replacements.set(track.id, data.youtubeVideoId);
+            repaired += 1;
+          }
+        } catch {
+          continue;
+        }
+      }
+
+      if (repaired === 0) {
+        pushToast('No alternative playable YouTube matches found for broken links.', {
+          tone: 'accent',
+        });
+        return;
+      }
+
+      setSavedPlaylists((prev) => {
+        const list = prev[activePlaylistName] ?? [];
+        const updated = list.map((track) => {
+          const nextYt = replacements.get(track.id);
+          return nextYt ? { ...track, youtubeVideoId: nextYt, embeddable: true } : track;
+        });
+        const next = { ...prev, [activePlaylistName]: updated };
+        try {
+          window.localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          void 0;
+        }
+        return next;
+      });
+      pushToast(`Repaired ${repaired} broken track link(s) in "${activePlaylistName}"`, {
+        tone: 'cyan',
+      });
+    },
+    [activePlaylistName, pushToast, savedPlaylists, unembeddableIds],
+  );
 
   const handlePlayQueueIndex = useCallback(
     (index: number) => {
@@ -1896,6 +2083,7 @@ export function ConsoleShell({
               dislikedTrackIds={dislikedTrackIds}
               savedPlaylistIds={savedPlaylistIds}
               pinnedTrackIds={pinnedTrackIds}
+              changedTrackIds={changedTrackIds}
               canUndoQueue={playerState.canUndoQueue ?? false}
               lastUndoReason={playerState.lastUndoReason ?? null}
               onSelectIndex={setSelectedQueueIndex}
@@ -1904,6 +2092,8 @@ export function ConsoleShell({
               onRerollQueue={handleRerollQueue}
               onTogglePinTrack={handleTogglePinTrack}
               onRemoveQueueItem={handleRemoveQueueItem}
+              onBulkRemoveQueueItems={handleBulkRemoveQueueItems}
+              onBulkSaveTracks={handleBulkSaveTracks}
               onUndoQueueChange={handleUndoQueueChange}
               onSignalTrack={recordBehaviorSignal}
               onToggleSaveTrack={handleToggleSaveTrack}
@@ -1945,6 +2135,9 @@ export function ConsoleShell({
               onDeletePlaylist={handleDeletePlaylist}
               onDuplicatePlaylist={handleDuplicatePlaylist}
               onShareMixtape={handleShareMixtape}
+              onCleanDuplicates={handleCleanCrateDuplicates}
+              onResolveBrokenLinks={handleResolveBrokenCrateTracks}
+              unembeddableIds={unembeddableIds}
               blockedArtists={blockedArtists}
               onUnblockArtist={handleUnblockArtist}
               themePrefs={themePrefs}
