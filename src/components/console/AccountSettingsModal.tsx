@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Download, ShieldCheck, Trash2, UserCheck, X } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { authClient } from '@/lib/auth/client';
@@ -42,7 +41,6 @@ export function AccountSettingsModal({
   onDisconnectSpotify,
   onNotify,
 }: AccountSettingsModalProps) {
-  const router = useRouter();
   const [data, setData] = useState<AccountSummaryResponse | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [confirmEmail, setConfirmEmail] = useState('');
@@ -62,9 +60,14 @@ export function AccountSettingsModal({
     }
     let active = true;
     fetch('/api/account')
-      .then((res) => (res.ok ? (res.json() as Promise<AccountSummaryResponse>) : null))
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return (await res.json()) as AccountSummaryResponse;
+      })
       .then((payload) => {
-        if (active && payload) {
+        if (active) {
           setData(payload);
           setErrorMessage(null);
         }
@@ -133,8 +136,7 @@ export function AccountSettingsModal({
         return;
       }
       await authClient.signOut().catch(() => undefined);
-      router.push('/');
-      router.refresh();
+      window.location.replace(window.location.origin);
     } catch {
       setErrorMessage('Network error while deleting account.');
     } finally {

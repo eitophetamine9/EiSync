@@ -6,7 +6,7 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { MixtapeViewer } from '@/components/mix/MixtapeViewer';
 import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
-import { isValidMixtapeSlug } from '@/lib/playlistUtils';
+import { isValidMixtapeSlug } from '@/lib/api/validation';
 import type { Track } from '@/types/track';
 
 interface MixtapeRow {
@@ -99,7 +99,7 @@ async function MixtapeLoader({ paramsPromise }: { paramsPromise: Promise<{ slug:
   let row: MixtapeRow | undefined;
   try {
     const rows = await queryDb<MixtapeRow>(
-      `SELECT slug, title, tracks_json, created_at
+      `SELECT slug, title, tracks_json, created_at::text AS created_at
        FROM public.shared_mixtapes
        WHERE slug = $1
        LIMIT 1`,

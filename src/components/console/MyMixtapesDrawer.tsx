@@ -31,8 +31,17 @@ export function MyMixtapesDrawer({
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useFocusTrap(drawerRef, open, onClose);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const requestKey = open && userEmail ? userEmail : null;
   const loading = Boolean(requestKey) && loadedKey !== requestKey;
@@ -66,11 +75,20 @@ export function MyMixtapesDrawer({
 
   const handleCopy = (item: PublishedMixtapeItem) => {
     const fullUrl = `${window.location.origin}${item.url}`;
-    void navigator.clipboard?.writeText(fullUrl).then(() => {
-      setCopiedSlug(item.slug);
-      onNotify(`Copied link for "${item.title}"`);
-      setTimeout(() => setCopiedSlug(null), 1800);
-    });
+    void navigator.clipboard
+      ?.writeText(fullUrl)
+      .then(() => {
+        if (copyTimerRef.current) {
+          clearTimeout(copyTimerRef.current);
+        }
+        setCopiedSlug(item.slug);
+        onNotify(`Copied link for "${item.title}"`);
+        copyTimerRef.current = setTimeout(() => {
+          setCopiedSlug(null);
+          copyTimerRef.current = null;
+        }, 1800);
+      })
+      .catch(() => undefined);
   };
 
   const handleDelete = async (slug: string, title: string) => {
@@ -87,6 +105,8 @@ export function MyMixtapesDrawer({
       } else {
         onNotify('Could not delete mixtape.');
       }
+    } catch {
+      onNotify('Network error while deleting mixtape.');
     } finally {
       setDeletingSlug(null);
     }

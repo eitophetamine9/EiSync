@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
@@ -36,11 +36,48 @@ export function MixtapeViewer({ title, slug, tracks, createdAt }: MixtapeViewerP
   const [previewTrack, setPreviewTrack] = useState<{ title: string; artist: string; videoId: string } | null>(
     null,
   );
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useLayoutEffect(() => {
+    return () => {
+      setPreviewTrack(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const summary = useMemo(() => summarizeMixtapeTelemetry(tracks), [tracks]);
   const totalMinutes = Math.max(1, Math.round(summary.totalDurationMs / 60_000));
+  const formattedDate = useMemo(() => {
+    const parsed = new Date(createdAt);
+    if (Number.isNaN(parsed.getTime())) {
+      return '';
+    }
+    return new Intl.DateTimeFormat('en-US', {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    }).format(parsed);
+  }, [createdAt]);
+
+  const scheduleCopiedClear = (mode: 'link' | 'tracklist') => {
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    setCopiedMode(mode);
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedMode(null);
+      copyTimerRef.current = null;
+    }, 1800);
+  };
 
   const handleCloneToDeck = () => {
+    setPreviewTrack(null);
     try {
       window.localStorage.setItem(
         MIXTAPE_CLONE_STORAGE_KEY,
@@ -53,18 +90,18 @@ export function MixtapeViewer({ title, slug, tracks, createdAt }: MixtapeViewerP
   };
 
   const handleCopyUrl = () => {
-    void navigator.clipboard?.writeText(window.location.href).then(() => {
-      setCopiedMode('link');
-      setTimeout(() => setCopiedMode(null), 1800);
-    });
+    void navigator.clipboard
+      ?.writeText(window.location.href)
+      .then(() => scheduleCopiedClear('link'))
+      .catch(() => undefined);
   };
 
   const handleCopyTracklist = () => {
     const plain = formatMixtapePlainTracklist(title, tracks);
-    void navigator.clipboard?.writeText(plain).then(() => {
-      setCopiedMode('tracklist');
-      setTimeout(() => setCopiedMode(null), 1800);
-    });
+    void navigator.clipboard
+      ?.writeText(plain)
+      .then(() => scheduleCopiedClear('tracklist'))
+      .catch(() => undefined);
   };
 
   return (
@@ -79,9 +116,9 @@ export function MixtapeViewer({ title, slug, tracks, createdAt }: MixtapeViewerP
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-text sm:text-3xl">
             {title}
           </h1>
-          <p className="mt-1 font-mono text-xs text-muted">
-            Published {new Date(createdAt).toLocaleDateString()}
-          </p>
+          {formattedDate ? (
+            <p className="mt-1 font-mono text-xs text-muted">Published {formattedDate}</p>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
