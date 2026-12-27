@@ -7,7 +7,8 @@
 <p>Cross-platform mood, energy, and BPM queue workstation unifying YouTube and Spotify into a single deterministic playback arc.</p>
 
 <p>
-  <a href="https://github.com/eitophetamine9/EiSync/releases"><img src="https://img.shields.io/badge/release-v1.4.0-4DC9E6?style=flat-square&labelColor=111318" alt="Release" /></a>
+  <a href="https://github.com/eitophetamine9/EiSync/releases"><img src="https://img.shields.io/badge/release-v1.5.0-4DC9E6?style=flat-square&labelColor=111318" alt="Release" /></a>
+  <a href="https://github.com/eitophetamine9/EiSync/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eitophetamine9/EiSync/ci.yml?branch=main&style=flat-square&label=CI&labelColor=111318" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF6B1A?style=flat-square&labelColor=111318" alt="License: MIT" /></a>
   <a href="https://nextjs.org/docs"><img src="https://img.shields.io/badge/Next.js-16.5-111318?style=flat-square&logo=nextdotjs&logoColor=F2F0EC" alt="Next.js" /></a>
   <a href="https://www.typescriptlang.org/docs/"><img src="https://img.shields.io/badge/TypeScript-5-111318?style=flat-square&logo=typescript&logoColor=4DC9E6" alt="TypeScript" /></a>
@@ -27,11 +28,11 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 
 ### Core Capabilities
 
-- **Cross-Platform Track, Crate v2 & Shareable Mixtapes:** Import public YouTube, YouTube Music, and Spotify playlist URLs, paste plain-text `Artist - Title` tracklists, rename/duplicate/delete/sort crates (BPM, Energy, Artist), export M3U/CSV, or publish read-only `/mix/[slug]` shareable mixtapes with 1-click Clone to Deck.
-- **Queue Power Controls, Energy Arc Graph & DJ Flow Lock:** Pin queue slots (`F`) across re-rolls, remove with 10-step Undo (`X` / `U`), filter Up Next live, visualize Energy & BPM trajectories in an interactive SVG arc graph with transition smoothness badges, and enforce Listening Guardrails (max duration, skip live/remixes, ±8 BPM DJ Flow Lock).
-- **Playback Precision, Hot Cues, Synced Lyrics & Zen Mode:** Cycle Repeat (`L`), adjust 0.75×–1.5× speed, set A-B section loops, sync OS Media Session hardware keys, drop timestamped DJ Cue Points (`C`) directly onto the scrubber, follow auto-scrolling synced LRC lyrics with click-to-seek, and enter distraction-free Zen Theater Mode (`Z`).
-- **Command Palette (`Ctrl+K`), Persistent History Journal & Studio Appearance:** Fuzzy-search tracks, playlists, DJ tones, and actions via `Ctrl+K`, browse date-grouped listening history persisted in Neon Postgres, export timestamped Markdown/CSV setlists, track listening streaks, and switch studio accent/density presets.
-- **Optional Native Spotify Playback:** Allowlisted Spotify Premium accounts or power users with a bring-your-own `SPOTIFY_CLIENT_ID` can enable direct Spotify Web Playback SDK handoffs alongside the embedded YouTube IFrame player.
+- **Cross-Platform Crates, Smart Cleaner & Mixtape Studio v2:** Import public YouTube, YouTube Music, and Spotify playlist URLs, paste plain-text `Artist - Title` tracklists, clean canonical duplicates and broken YouTube links with 1 click, export M3U/CSV, manage published `/mix/[slug]` mixtapes in `MyMixtapesDrawer`, and share dynamic OpenGraph cards with inline track previews.
+- **Queue Power Controls, Energy Arc Graph & DJ Flow Lock:** Reorder queue slots via drag-and-drop or `Alt+ArrowUp`/`Alt+ArrowDown`, multi-select for bulk Save to Crate or bulk Remove, pin slots (`F`) across re-rolls, undo up to 10 queue changes (`U`), inspect Energy & BPM arcs, and enforce Listening Guardrails with DJ Flow Lock.
+- **Playback Recovery, Crossfade Curves, Cues, Synced Lyrics & Diagnostics:** Auto-recover embed-blocked (`101`/`150`) YouTube tracks with alternate streams, switch Crossfade Curves (Off, 2s, 5s, 8s), inspect adapter health in `PlaybackDiagnosticsPopover`, drop timestamped DJ Cue Points (`C`), follow synced LRC lyrics, and enter Zen Theater Mode (`Z`).
+- **Account & Privacy Hub, Command Palette (`Ctrl+K`) & Mobile Deck:** View connected providers, migrate local guest crates into Postgres, download a full JSON account export, clear history, or delete your account in `AccountSettingsModal`; navigate on mobile with the 4-tab sticky workspace bar and offline banner.
+- **Hardened Auth & Optional Spotify Playback:** Better Auth encrypts Google OAuth tokens at rest with XChaCha20-Poly1305 behind CSP, HSTS, `no-store` auth headers, and sliding-window API rate limits. Optional Spotify Web Playback SDK support remains available for allowlisted or BYO `SPOTIFY_CLIENT_ID` setups.
 
 ## Tech Stack
 
@@ -52,25 +53,30 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 
 | Route | Purpose |
 |---|---|
-| `/` | Sonic stage hero overview with animated music smoke, manual stage switcher, 4-column capability strip, and sculpted footer |
-| `/deck` | Tactile audio workstation with AI Command Bar, Track Crate, Explainable Queue, Energy Arc Graph, Cue Points, Zen Mode, and `Ctrl+K` Command Palette |
-| `/mix/[slug]` | Public shareable mixtape view with track telemetry and 1-click Clone to Studio Deck |
-| `/guide` | Operator manual covering playlist imports, AI autopilot vs. manual faders, keyboard shortcuts, and Spotify Connect |
+| `/` | Sonic stage hero overview with animated music smoke, manual stage switcher, capability strip, and data transparency summary |
+| `/deck` | Audio workstation with AI Command Bar, Track Crate, Explainable Queue, Crate Cleaner, Diagnostics, Account Hub, Zen Mode, and `Ctrl+K` Command Palette |
+| `/mix/[slug]` | Public shareable mixtape view with inline quick-preview, tracklist copy, dynamic OpenGraph card, and 1-click Clone to Studio Deck |
+| `/guide` | Operator manual covering imports, AI autopilot, queue power controls, crate cleaner, diagnostics, shortcuts, and Spotify Connect |
+| `/privacy` | Public Privacy Policy detailing data collection, Google API Limited Use compliance, and deletion controls |
+| `/terms` | Public Terms of Service covering platform use and third-party media integrations |
 
 ### API Routes
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/auth/[...all]` | `GET`, `POST` | Better Auth session, email/password, and Google OAuth handler |
+| `/api/auth/[...all]` | `GET`, `POST` | Better Auth session, email/password, and Google OAuth handler (`no-store`) |
+| `/api/account` | `GET`, `DELETE` | Returns connected providers and account counts; deletes account, mixtapes, and Spotify cookies |
+| `/api/account/export` | `GET` | Downloads full JSON export of crates, history, cues, presets, and mixtapes |
+| `/api/account/migrate` | `POST` | Batched `UNNEST` migration of local guest crates and cues into Postgres |
 | `/api/ai/intent` | `POST` | Guarded Gemini intent parser translating natural-language prompts into queue parameters |
 | `/api/ai/autotag` | `POST` | Guarded batch track profiler inferring `moodTags`, `energy`, and `bpm` into `tracks_cache` |
 | `/api/import/playlist` | `POST` | Imports YouTube, YouTube Music, or public Spotify playlists into `tracks_cache` and `user_library_tracks` |
 | `/api/playlist` | `GET`, `POST`, `PATCH`, `DELETE` | Manages multiple named playlist crates (create, rename, delete) per user in Postgres |
 | `/api/playlist/import-text` | `POST` | Batch-resolves pasted `Artist - Title` tracklists into playable YouTube tracks |
-| `/api/mixtapes` | `POST` | Publishes a public read-only mixtape snapshot returning a `/mix/[slug]` URL (BotID-protected) |
+| `/api/mixtapes` | `GET`, `POST`, `DELETE` | Lists user mixtapes, publishes public `/mix/[slug]` snapshots (BotID-protected), and deletes owned mixtapes |
 | `/api/mixtapes/[slug]` | `GET` | Fetches a published mixtape snapshot by validated slug |
 | `/api/history` | `GET`, `POST`, `DELETE` | Persists and retrieves signed-in listening history journal entries |
-| `/api/tracks/cues` | `GET`, `POST`, `DELETE` | Persists and retrieves per-track DJ hot cue points |
+| `/api/tracks/cues` | `GET`, `POST`, `DELETE` | Persists and retrieves owner-scoped per-track DJ hot cue points |
 | `/api/signals` | `GET`, `POST`, `DELETE` | Persists likes, dislikes, skips, completions, replays, and blocked artists |
 | `/api/youtube/search` | `GET` | Cache-first YouTube Data API v3 search proxy |
 | `/api/spotify/login` | `GET` | Optional Spotify OAuth redirect (supports `?client_id=` BYO Client ID) |
@@ -80,7 +86,7 @@ EiSync solves fragmented listening across YouTube and Spotify by normalizing tra
 | `/api/tracks/tags` | `POST` | Persist user mood tag, energy, and BPM overrides |
 | `/api/presets` | `GET`, `POST` | List and save user `vibe_presets` |
 | `/api/presets/[id]` | `DELETE` | Delete a user-owned preset |
-| `/api/health` | `GET` | Service health check |
+| `/api/health` | `GET` | Service health and live database connectivity check (returns `503` when degraded) |
 
 ## Local Setup
 
@@ -96,10 +102,10 @@ npm install
 cp .env.example .env.local
 ```
 
-3. Apply the PostgreSQL schema migration to your Neon database:
+3. Apply the PostgreSQL schema migrations (`0001` through `0010`) to your Neon database:
 
 ```bash
-psql "$DATABASE_URL" -f db/migrations/0001_initial_schema.sql
+for f in db/migrations/*.sql; do psql "$DATABASE_URL" -f "$f"; done
 ```
 
 4. Start the development server:
