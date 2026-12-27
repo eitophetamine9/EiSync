@@ -761,6 +761,11 @@ function LiveQueuePanelComponent({
                                 Pinned
                               </span>
                             ) : null}
+                            {changedTrackIds?.has(item.track.id) ? (
+                              <span className="shrink-0 rounded-[3px] border border-cyan/40 bg-cyan/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-cyan uppercase">
+                                Updated
+                              </span>
+                            ) : null}
                             <span className="truncate text-sm font-semibold text-text">
                               {item.track.title}
                             </span>
