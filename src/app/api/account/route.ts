@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { checkRateLimit, getClientIpKey } from '@/lib/api/rateLimit';
 import { apiError, parseJsonBody } from '@/lib/api/validation';
 import { getCurrentUser } from '@/lib/auth/session';
+import { clearSpotifyCookies } from '@/lib/auth/spotifyCookies';
 import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 
 interface DeleteAccountBody {
@@ -67,7 +68,12 @@ export async function GET() {
          FROM public.shared_mixtapes
          WHERE owner_user_id = $1 OR (owner_user_id IS NULL AND creator_email = $2)`,
         [user.id, user.email],
-      ).catch(() => [{ count: 0 }]),
+      ).catch(() =>
+        queryDb<CountRow>(
+          `SELECT COUNT(*)::int AS count FROM public.shared_mixtapes WHERE creator_email = $1`,
+          [user.email],
+        ).catch(() => [{ count: 0 }]),
+      ),
     ]);
 
     return NextResponse.json(
@@ -123,11 +129,15 @@ export async function DELETE(request: NextRequest) {
       `DELETE FROM public.shared_mixtapes
        WHERE owner_user_id = $1 OR (owner_user_id IS NULL AND creator_email = $2)`,
       [user.id, user.email],
-    ).catch(() => []);
+    ).catch(() =>
+      queryDb(`DELETE FROM public.shared_mixtapes WHERE creator_email = $1`, [user.email]).catch(
+        () => [],
+      ),
+    );
 
     await queryDb(`DELETE FROM public."user" WHERE id = $1`, [user.id]);
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       { deleted: true },
       {
         headers: {
@@ -135,6 +145,8 @@ export async function DELETE(request: NextRequest) {
         },
       },
     );
+    clearSpotifyCookies(response);
+    return response;
   } catch {
     return apiError('Could not delete account.', 500);
   }

@@ -74,7 +74,15 @@ export async function GET(request: NextRequest) {
            WHERE owner_user_id = $1 OR (owner_user_id IS NULL AND creator_email = $2)
            ORDER BY created_at DESC`,
           [user.id, user.email],
-        ).catch(() => []),
+        ).catch(() =>
+          queryDb<{ slug: string; title: string; created_at: string }>(
+            `SELECT slug, title, created_at::text AS created_at
+             FROM public.shared_mixtapes
+             WHERE creator_email = $1
+             ORDER BY created_at DESC`,
+            [user.email],
+          ).catch(() => []),
+        ),
       ]);
 
     const crates: Record<string, Track[]> = {};
