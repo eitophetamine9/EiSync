@@ -1,3 +1,4 @@
+import { bulkRemoveQueueSlots, reorderQueueSlot } from '@/lib/queueEngine';
 import type {
   AbLoopState,
   PlaybackAdapter,
@@ -293,6 +294,20 @@ export class PlaybackController {
     return target;
   }
 
+  bulkRemoveQueueItems(indices: number[]): QueuedTrack[] {
+    const { nextQueue, removed } = bulkRemoveQueueSlots(this.state.queue, indices);
+    if (removed.length === 0) {
+      return [];
+    }
+    const label =
+      removed.length === 1
+        ? `Removed "${removed[0]!.track.title}"`
+        : `Removed ${removed.length} tracks`;
+    this.pushUndoSnapshot(label);
+    this.setState({ queue: nextQueue });
+    return removed;
+  }
+
   playNext(track: Track): void {
     const withoutDup = this.state.queue.filter((item) => item.track.id !== track.id);
     const entry: QueuedTrack = {
@@ -325,22 +340,15 @@ export class PlaybackController {
   }
 
   moveQueueItem(fromIndex: number, toIndex: number): void {
-    const queue = [...this.state.queue];
-    if (
-      fromIndex < 0 ||
-      toIndex < 0 ||
-      fromIndex >= queue.length ||
-      toIndex >= queue.length ||
-      fromIndex === toIndex
-    ) {
+    const nextQueue = reorderQueueSlot(this.state.queue, fromIndex, toIndex);
+    if (nextQueue === this.state.queue) {
       return;
     }
-    const [moved] = queue.splice(fromIndex, 1);
-    if (!moved) {
-      return;
+    const moved = this.state.queue[fromIndex];
+    if (moved) {
+      this.pushUndoSnapshot(`Moved "${moved.track.title}"`);
     }
-    queue.splice(toIndex, 0, moved);
-    this.setState({ queue });
+    this.setState({ queue: nextQueue });
   }
 
   setCrossfadeSeconds(seconds: number): void {
