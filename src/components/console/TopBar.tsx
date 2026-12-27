@@ -3,7 +3,17 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Command, HelpCircle, LogIn, LogOut, Maximize2, Menu, Settings2, X } from 'lucide-react';
+import {
+  Command,
+  HelpCircle,
+  LogIn,
+  LogOut,
+  Maximize2,
+  Menu,
+  Settings2,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { Keycap } from '@/components/ui/Keycap';
 import { authClient } from '@/lib/auth/client';
 import type { ProviderConnectionStatus } from '@/types/player';
@@ -16,6 +26,7 @@ interface TopBarProps {
   onOpenTour: () => void;
   onOpenZenMode?: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenAccountSettings?: () => void;
 }
 
 export function TopBar({
@@ -25,6 +36,7 @@ export function TopBar({
   onOpenTour,
   onOpenZenMode,
   onOpenCommandPalette,
+  onOpenAccountSettings,
 }: TopBarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showAuthForm, setShowAuthForm] = useState(false);
@@ -211,14 +223,32 @@ export function TopBar({
           )}
 
           {userEmail ? (
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-2.5 py-1.5 text-xs text-text transition-colors hover:border-muted"
-            >
-              <LogOut className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-              <span className="max-w-32 truncate font-mono text-[11px]">{userEmail}</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              {onOpenAccountSettings ? (
+                <button
+                  type="button"
+                  onClick={onOpenAccountSettings}
+                  title="Account & Data Privacy Hub"
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-2.5 py-1.5 font-mono text-[11px] text-cyan transition-colors hover:border-cyan"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="max-w-28 truncate">{userEmail}</span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                title="Sign out"
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-control px-2.5 py-1.5 text-xs text-text transition-colors hover:border-muted"
+              >
+                <LogOut className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                {!onOpenAccountSettings ? (
+                  <span className="max-w-32 truncate font-mono text-[11px]">{userEmail}</span>
+                ) : (
+                  <span className="font-mono text-[11px]">Sign Out</span>
+                )}
+              </button>
+            </div>
           ) : (
             <button
               type="button"
@@ -302,16 +332,31 @@ export function TopBar({
           </div>
 
           {userEmail ? (
-            <div className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-control px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-border bg-control px-3 py-2">
               <span className="truncate font-mono text-xs text-text">{userEmail}</span>
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-deck px-2.5 text-xs text-text"
-              >
-                <LogOut className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-                Sign Out
-              </button>
+              <div className="flex items-center gap-1.5">
+                {onOpenAccountSettings ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenAccountSettings();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-cyan/50 bg-deck px-2.5 font-mono text-[11px] text-cyan"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    Account
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-deck px-2.5 text-xs text-text"
+                >
+                  <LogOut className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                  Sign Out
+                </button>
+              </div>
             </div>
           ) : (
             <button
