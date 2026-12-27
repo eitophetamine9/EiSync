@@ -117,7 +117,7 @@ export function TransportBar({
         highlighted ? 'border-accent' : 'border-border/90'
       }`}
     >
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 sm:py-4">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-2.5 px-3 py-3 sm:gap-3 sm:px-6 sm:py-4">
         {isAudioMuted ? (
           <button
             type="button"
