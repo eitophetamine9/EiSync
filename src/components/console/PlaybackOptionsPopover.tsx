@@ -1,14 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { Gauge, Repeat, X } from 'lucide-react';
-import type { AbLoopState, PlaybackRate } from '@/types/player';
+import { Gauge, Repeat, SlidersHorizontal, X } from 'lucide-react';
+import { CROSSFADE_PROFILES, inferCrossfadeProfile } from '@/lib/player/playbackErrors';
+import type { AbLoopState, CrossfadeProfile, PlaybackRate } from '@/types/player';
 
 interface PlaybackOptionsPopoverProps {
   playbackRate: PlaybackRate;
   abLoop: AbLoopState;
   progressMs: number;
+  crossfadeSeconds?: number;
   onRateChange: (rate: PlaybackRate) => void;
+  onCrossfadeProfileChange?: (profile: CrossfadeProfile) => void;
   onSetLoopStart: (ms: number) => void;
   onSetLoopEnd: (ms: number) => void;
   onClearLoop: () => void;
@@ -30,14 +33,17 @@ export function PlaybackOptionsPopover({
   playbackRate,
   abLoop,
   progressMs,
+  crossfadeSeconds = 0,
   onRateChange,
+  onCrossfadeProfileChange,
   onSetLoopStart,
   onSetLoopEnd,
   onClearLoop,
 }: PlaybackOptionsPopoverProps) {
   const [open, setOpen] = useState(false);
   const loopActive = abLoop.startMs !== null && abLoop.endMs !== null;
-  const active = playbackRate !== 1 || abLoop.startMs !== null;
+  const activeProfile = inferCrossfadeProfile(crossfadeSeconds);
+  const active = playbackRate !== 1 || abLoop.startMs !== null || activeProfile !== 'off';
 
   return (
     <div className="relative">
@@ -95,6 +101,35 @@ export function PlaybackOptionsPopover({
                 </button>
               ))}
             </div>
+
+            {onCrossfadeProfileChange ? (
+              <div className="mt-1 border-t border-border pt-2">
+                <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] text-muted uppercase">
+                  <span className="inline-flex items-center gap-1">
+                    <SlidersHorizontal className="h-3 w-3 text-accent" aria-hidden="true" />
+                    Crossfade Curve
+                  </span>
+                  <span className="text-accent">{activeProfile}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  {CROSSFADE_PROFILES.map((profile) => (
+                    <button
+                      key={profile.id}
+                      type="button"
+                      title={profile.description}
+                      onClick={() => onCrossfadeProfileChange(profile.id)}
+                      className={`min-h-8 cursor-pointer rounded-[2px] border px-1.5 font-mono text-[10px] transition-colors ${
+                        activeProfile === profile.id
+                          ? 'border-cyan bg-cyan/15 font-semibold text-cyan'
+                          : 'border-border bg-control text-text hover:border-cyan'
+                      }`}
+                    >
+                      {profile.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-1 border-t border-border pt-2">
               <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] text-muted uppercase">
