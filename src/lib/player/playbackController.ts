@@ -626,6 +626,7 @@ export class PlaybackController {
     if (previousSource && previousSource !== track.source) {
       const prevAdapter = this.adapters.get(previousSource);
       void prevAdapter?.pause().catch(() => undefined);
+      void prevAdapter?.setVolume(this.state.volume).catch(() => undefined);
     }
 
     const nextHistory =
@@ -813,11 +814,14 @@ export class PlaybackController {
   }
 
   async pausePlayback(): Promise<void> {
-    const { activeSource, isPlaying } = this.state;
+    const { activeSource, isPlaying, volume } = this.state;
+    this.crossfadeTriggeredForTrackId = null;
     if (!activeSource || !isPlaying) {
       return;
     }
-    await this.adapters.get(activeSource)?.pause();
+    const adapter = this.adapters.get(activeSource);
+    await adapter?.pause();
+    await adapter?.setVolume(volume).catch(() => undefined);
     this.setState({ isPlaying: false });
   }
 
