@@ -117,13 +117,27 @@ export function usePlaybackBridge({
     controller.registerAdapter(youtubeAdapter);
     onControllerChangeRef.current?.(controller);
 
+    const updateDiagnosticsIfChanged = () => {
+      const next = controller.getDiagnostics();
+      setDiagnostics((prev) =>
+        prev.activeSource === next.activeSource &&
+        prev.fallbackRecoveries === next.fallbackRecoveries &&
+        prev.unembeddableCount === next.unembeddableCount &&
+        prev.resolvedMatchesCount === next.resolvedMatchesCount &&
+        prev.lastError === next.lastError &&
+        prev.lastRecoveryAtMs === next.lastRecoveryAtMs
+          ? prev
+          : next,
+      );
+    };
+
     const unsubscribe = controller.subscribe((nextState) => {
       setPlayerState(nextState);
-      setDiagnostics(controller.getDiagnostics());
+      updateDiagnosticsIfChanged();
     });
     const unsubscribeUnembeddable = controller.subscribeUnembeddable((ids) => {
       setUnembeddableIds(new Set(ids));
-      setDiagnostics(controller.getDiagnostics());
+      updateDiagnosticsIfChanged();
     });
 
     return () => {
