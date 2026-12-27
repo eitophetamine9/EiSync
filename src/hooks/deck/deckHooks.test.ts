@@ -42,6 +42,12 @@ function makeQueued(id: string): QueuedTrack {
     targetEnergyAtSlot: 0.5,
     matchReasons: ['Mood'],
     matchSummary: 'Matched: Mood',
+    scoreBreakdown: {
+      mood: 80,
+      energy: 80,
+      bpm: 80,
+      taste: 0,
+    },
   };
 }
 
@@ -77,18 +83,18 @@ describe('deck hooks and playback error helpers', () => {
 
   it('reconciles pinned slot indices on drag reorder and bulk remove', () => {
     const pinned = [
-      { slotIndex: 1, trackId: 't1' },
-      { slotIndex: 3, trackId: 't3' },
+      { index: 1, trackId: 't1' },
+      { index: 3, trackId: 't3' },
     ];
 
     const reordered = reconcilePinnedSlotsAfterReorder(pinned, 3, 0, 5);
-    expect(reordered.map((s) => [s.trackId, s.slotIndex])).toEqual([
+    expect(reordered.map((s) => [s.trackId, s.index])).toEqual([
       ['t3', 0],
       ['t1', 2],
     ]);
 
     const afterBulk = reconcilePinnedSlotsAfterBulkRemove(pinned, new Set([0, 1]));
-    expect(afterBulk.map((s) => [s.trackId, s.slotIndex])).toEqual([['t3', 1]]);
+    expect(afterBulk.map((s) => [s.trackId, s.index])).toEqual([['t3', 1]]);
   });
 
   it('computes queue snapshot diff IDs when slots move or get inserted', () => {

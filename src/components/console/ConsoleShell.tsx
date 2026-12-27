@@ -161,6 +161,15 @@ export function ConsoleShell({
 
   const controllerRef = useRef<PlaybackController | null>(null);
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
+  const onTrackCompletedRef = useRef<(track: Track) => void>(() => undefined);
+  const onShouldStopRef = useRef<() => boolean>(() => false);
+  const { playerState, unembeddableIds } = usePlaybackBridge({
+    initialSpotifyConnected,
+    youtubeContainerRef,
+    controllerRef,
+    onTrackCompleted: (finished) => onTrackCompletedRef.current(finished),
+    onShouldStopAtTrackEnd: () => onShouldStopRef.current(),
+  });
   const prefetchInFlightRef = useRef(false);
   const lastPrefetchAtRef = useRef(0);
   const lastNonZeroVolumeRef = useRef(0.8);
@@ -884,13 +893,13 @@ export function ConsoleShell({
     notifyTrackEndedRef.current = notifyTrackEnded;
   }, [notifyTrackEnded]);
 
-  const { playerState, unembeddableIds } = usePlaybackBridge({
-    initialSpotifyConnected,
-    youtubeContainerRef,
-    controllerRef,
-    onTrackCompleted: (finished) => recordBehaviorSignal(finished, 'completed'),
-    onShouldStopAtTrackEnd: () => notifyTrackEndedRef.current(),
-  });
+  useEffect(() => {
+    onTrackCompletedRef.current = (finished) => recordBehaviorSignal(finished, 'completed');
+  }, [recordBehaviorSignal]);
+
+  useEffect(() => {
+    onShouldStopRef.current = () => notifyTrackEndedRef.current();
+  }, []);
 
   useEffect(() => {
     if (!userEmail) {
@@ -931,7 +940,7 @@ export function ConsoleShell({
         }),
       });
       if (!res.ok) {
-        pushToast('Could not sync local crates to your account.', { tone: 'warn' });
+        pushToast('Could not sync local crates to your account.', { tone: 'accent' });
         return;
       }
       const data = (await res.json()) as { migratedTracks?: number; migratedCues?: number };
@@ -944,7 +953,7 @@ export function ConsoleShell({
       }
       pushToast(
         `Synced ${data.migratedTracks ?? guestCounts.trackCount} track(s) and ${data.migratedCues ?? 0} cue(s) to your cloud account.`,
-        { tone: 'success' },
+        { tone: 'cyan' },
       );
     } finally {
       setGuestMigrating(false);
@@ -1790,7 +1799,7 @@ export function ConsoleShell({
           onClose={() => setAccountSettingsOpen(false)}
           onClearHistory={handleClearHistory}
           onDisconnectSpotify={handleDisconnectSpotify}
-          onNotify={(message) => pushToast(message, { tone: 'info' })}
+          onNotify={(message) => pushToast(message, { tone: 'cyan' })}
         />
 
         <SpotlightTour

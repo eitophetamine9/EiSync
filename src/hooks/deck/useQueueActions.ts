@@ -18,18 +18,18 @@ export function reconcilePinnedSlotsAfterReorder(
 
   return pinnedSlots
     .map((slot) => {
-      if (slot.slotIndex === fromIndex) {
-        return { ...slot, slotIndex: toIndex };
+      if (slot.index === fromIndex) {
+        return { ...slot, index: toIndex };
       }
-      if (fromIndex < toIndex && slot.slotIndex > fromIndex && slot.slotIndex <= toIndex) {
-        return { ...slot, slotIndex: slot.slotIndex - 1 };
+      if (fromIndex < toIndex && slot.index > fromIndex && slot.index <= toIndex) {
+        return { ...slot, index: slot.index - 1 };
       }
-      if (fromIndex > toIndex && slot.slotIndex >= toIndex && slot.slotIndex < fromIndex) {
-        return { ...slot, slotIndex: slot.slotIndex + 1 };
+      if (fromIndex > toIndex && slot.index >= toIndex && slot.index < fromIndex) {
+        return { ...slot, index: slot.index + 1 };
       }
       return slot;
     })
-    .sort((a, b) => a.slotIndex - b.slotIndex);
+    .sort((a, b) => a.index - b.index);
 }
 
 export function reconcilePinnedSlotsAfterBulkRemove(
@@ -41,15 +41,15 @@ export function reconcilePinnedSlotsAfterBulkRemove(
   }
   const sortedRemoved = Array.from(removedIndices).sort((a, b) => a - b);
   return pinnedSlots
-    .filter((slot) => !removedIndices.has(slot.slotIndex))
+    .filter((slot) => !removedIndices.has(slot.index))
     .map((slot) => {
       let shift = 0;
       for (const removed of sortedRemoved) {
-        if (removed < slot.slotIndex) {
+        if (removed < slot.index) {
           shift += 1;
         }
       }
-      return { ...slot, slotIndex: slot.slotIndex - shift };
+      return { ...slot, index: slot.index - shift };
     });
 }
 
