@@ -993,7 +993,13 @@ export function ConsoleShell({
       }
       const data = (await res.json()) as { migratedTracks?: number; migratedCues?: number };
       const migratedCopy = pendingGuestPlaylists;
-      setSavedPlaylists((prev) => mergePlaylistsDeduplicated(prev, migratedCopy));
+      setSavedPlaylists((prev) => {
+        const merged: Record<string, Track[]> = { ...prev };
+        for (const [name, tracks] of Object.entries(migratedCopy)) {
+          merged[name] = mergePlaylistsDeduplicated(merged[name] ?? [], tracks);
+        }
+        return merged;
+      });
       setPendingGuestPlaylists({});
       setGuestMigrationDismissed(true);
       try {
