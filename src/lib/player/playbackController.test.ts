@@ -333,4 +333,72 @@ describe('PlaybackController', () => {
     await controller.next({ fromTrackEnd: true });
     expect(controller.getState().currentTrack?.id).toBe('youtube:rep1');
   });
+
+  it('auto-recovers embed-blocked YouTube tracks via fallback resolver and records diagnostics', async () => {
+    const resolveYouTubeMatch = vi.fn().mockResolvedValue('altVid12345');
+    const controller = new PlaybackController({ resolveYouTubeMatch });
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const blockedTrack = makeTrack('youtube', 'blocked1234');
+    await controller.playTrack(blockedTrack);
+    await controller.handleEmbedBlocked('blocked1234');
+
+    expect(resolveYouTubeMatch).toHaveBeenCalledTimes(1);
+    expect(controller.getState().currentTrack?.sourceId).toBe('altVid12345');
+    expect(controller.getDiagnostics().fallbackRecoveries).toBe(1);
+    expect(controller.getDiagnostics().unembeddableCount).toBe(1);
+  });
+
+  it('guards against stale async playTrack calls when user rapidly skips tracks', async () => {
+    let resolveSlow!: (id: string | null) => void;
+    const slowPromise = new Promise<string | null>((resolve) => {
+      resolveSlow = resolve;
+    });
+    const resolveYouTubeMatch = vi.fn().mockReturnValue(slowPromise);
+    const controller = new PlaybackController({ resolveYouTubeMatch });
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const pendingTrack = makeTrack('youtube', 'pending:slow-1');
+    const fastTrack = makeTrack('youtube', 'fastVid1234');
+
+    const slowPlay = controller.playTrack(pendingTrack);
+    await controller.playTrack(fastTrack);
+    resolveSlow('lateVid9999');
+    await slowPlay;
+
+    expect(controller.getState().currentTrack?.sourceId).toBe('fastVid1234');
+  });
+
+  it('supports undo for moveQueueItem and bulkRemoveQueueItems', () => {
+    const controller = new PlaybackController();
+    const t1 = makeTrack('youtube', 'u1');
+    const t2 = makeTrack('youtube', 'u2');
+    const t3 = makeTrack('youtube', 'u3');
+    controller.setQueue([makeQueued(t1), makeQueued(t2), makeQueued(t3)]);
+
+    controller.moveQueueItem(2, 0);
+    expect(controller.getState().queue.map((q) => q.track.id)).toEqual([
+      'youtube:u3',
+      'youtube:u1',
+      'youtube:u2',
+    ]);
+    expect(controller.undoQueueChange()).toBe(true);
+    expect(controller.getState().queue.map((q) => q.track.id)).toEqual([
+      'youtube:u1',
+      'youtube:u2',
+      'youtube:u3',
+    ]);
+
+    const removed = controller.bulkRemoveQueueItems([0, 2]);
+    expect(removed).toHaveLength(2);
+    expect(controller.getState().queue.map((q) => q.track.id)).toEqual(['youtube:u2']);
+    expect(controller.undoQueueChange()).toBe(true);
+    expect(controller.getState().queue.map((q) => q.track.id)).toEqual([
+      'youtube:u1',
+      'youtube:u2',
+      'youtube:u3',
+    ]);
+  });
 });
