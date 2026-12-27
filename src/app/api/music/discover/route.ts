@@ -58,7 +58,31 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ tracks: [], source: 'discover' });
   }
 
-  const seeds = Array.isArray(body.recommendedTracks) ? body.recommendedTracks.slice(0, 12) : [];
+  const seeds: RecommendedTrackSeed[] = Array.isArray(body.recommendedTracks)
+    ? body.recommendedTracks
+        .filter(
+          (item): item is RecommendedTrackSeed =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            typeof item.title === 'string' &&
+            typeof item.artist === 'string' &&
+            item.title.trim().length > 0 &&
+            item.artist.trim().length > 0,
+        )
+        .map((item) => ({
+          title: item.title.trim().slice(0, 120),
+          artist: item.artist.trim().slice(0, 80),
+          estimatedEnergy:
+            typeof item.estimatedEnergy === 'number' && Number.isFinite(item.estimatedEnergy)
+              ? item.estimatedEnergy
+              : undefined,
+          estimatedBpm:
+            typeof item.estimatedBpm === 'number' && Number.isFinite(item.estimatedBpm)
+              ? item.estimatedBpm
+              : undefined,
+        }))
+        .slice(0, 12)
+    : [];
   const queries = Array.isArray(body.searchQueries)
     ? body.searchQueries
         .filter((q): q is string => typeof q === 'string')

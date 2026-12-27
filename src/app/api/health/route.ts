@@ -23,9 +23,11 @@ export async function GET() {
     }
   }
 
+  const ok = !dbConfigured || dbReachable;
+
   return NextResponse.json(
     {
-      ok: true,
+      ok,
       service: 'eisync',
       version: '1.5.0',
       database: !dbConfigured ? 'unconfigured' : dbReachable ? 'connected' : 'degraded',
@@ -34,6 +36,7 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     },
     {
+      status: ok ? 200 : 503,
       headers: {
         'Cache-Control': 'no-store, max-age=0',
       },

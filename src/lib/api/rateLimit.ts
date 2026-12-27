@@ -21,6 +21,13 @@ function pruneStaleBuckets(now: number, maxWindowMs: number): void {
       buckets.set(key, active);
     }
   }
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey === undefined) {
+      break;
+    }
+    buckets.delete(oldestKey);
+  }
 }
 
 export function getClientIpKey(request: NextRequest, scope: string): string {

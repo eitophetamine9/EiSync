@@ -49,7 +49,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/api/(auth|spotify)/(.*)',
+        source: '/api/(auth|spotify|account|mixtapes|history|tracks|playlist|presets|signals)/(.*)',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, private' },
+          { key: 'Pragma', value: 'no-cache' },
+        ],
+      },
+      {
+        source: '/api/(account|mixtapes|history|playlist|presets|signals)',
         headers: [
           { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, private' },
           { key: 'Pragma', value: 'no-cache' },

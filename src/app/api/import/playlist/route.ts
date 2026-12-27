@@ -63,7 +63,14 @@ export async function POST(request: NextRequest) {
     await saveTracksToUserLibrary(user.id, tracks, rawUrl);
     return NextResponse.json({ provider: 'spotify', tracks });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Playlist import failed';
-    return apiError(message, 502);
+    const rawMessage = error instanceof Error ? error.message : '';
+    const safeMessage =
+      rawMessage.includes('YouTube') ||
+      rawMessage.includes('Spotify') ||
+      rawMessage.includes('playlist') ||
+      rawMessage.includes('quota')
+        ? rawMessage.slice(0, 200)
+        : 'Playlist import failed. Verify the playlist is public and try again.';
+    return apiError(safeMessage, 502);
   }
 }
