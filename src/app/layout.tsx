@@ -19,7 +19,17 @@ const geistMono = Geist_Mono({
   display: 'swap',
 });
 
+function resolveSiteMetadataBase(): URL {
+  const raw =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : 'https://eisync.vercel.app');
+  return new URL(raw.replace(/\/+$/, ''));
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveSiteMetadataBase(),
   title: 'EiSync — Cross-Platform Audio Queue Workstation',
   description:
     'Unify YouTube and Spotify tracks into an intent-driven queue shaped by mood, energy curves, and BPM.',
