@@ -3,6 +3,7 @@ import { isDatabaseConfigured, queryDb } from '@/lib/db/pool';
 
 export async function GET() {
   const dbConfigured = isDatabaseConfigured();
+  let dbReachable = false;
   let cachedTracks = 0;
   let cachedSearches = 0;
 
@@ -14,19 +15,28 @@ export async function GET() {
       ]);
       cachedTracks = Number(trackRows[0]?.count ?? 0);
       cachedSearches = Number(searchRows[0]?.count ?? 0);
+      dbReachable = true;
     } catch {
       cachedTracks = 0;
       cachedSearches = 0;
+      dbReachable = false;
     }
   }
 
-  return NextResponse.json({
-    ok: true,
-    service: 'eisync',
-    version: '1.3.0',
-    database: dbConfigured ? 'connected' : 'unconfigured',
-    cachedTracks,
-    cachedSearches,
-    timestamp: new Date().toISOString(),
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      service: 'eisync',
+      version: '1.5.0',
+      database: !dbConfigured ? 'unconfigured' : dbReachable ? 'connected' : 'degraded',
+      cachedTracks,
+      cachedSearches,
+      timestamp: new Date().toISOString(),
+    },
+    {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0',
+      },
+    },
+  );
 }
