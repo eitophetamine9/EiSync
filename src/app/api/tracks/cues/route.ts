@@ -91,7 +91,10 @@ export async function POST(request: NextRequest) {
     await queryDb(
       `INSERT INTO public.user_track_cues (id, user_id, track_id, position_ms, label)
        VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (id) DO UPDATE SET position_ms = EXCLUDED.position_ms, label = EXCLUDED.label`,
+       ON CONFLICT (id) DO UPDATE
+         SET position_ms = EXCLUDED.position_ms,
+             label = EXCLUDED.label
+         WHERE public.user_track_cues.user_id = EXCLUDED.user_id`,
       [id, user.id, trackId, positionMs, label],
     );
     return NextResponse.json({ persisted: true });
