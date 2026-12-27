@@ -1,5 +1,7 @@
 import { checkBotId } from 'botid/server';
 import { NextResponse, type NextRequest } from 'next/server';
+import { checkRateLimit, getClientIpKey } from '@/lib/api/rateLimit';
+import { apiError, parseJsonBody } from '@/lib/api/validation';
 import { getCurrentUser, getGoogleAccessTokenForUser } from '@/lib/auth/session';
 import {
   importPublicSpotifyPlaylistAsYouTube,
@@ -17,24 +19,34 @@ export async function POST(request: NextRequest) {
   if (process.env.VERCEL === '1') {
     const { isBot } = await checkBotId();
     if (isBot) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+      return apiError('Access denied', 403);
     }
+  }
+
+  const rate = checkRateLimit(getClientIpKey(request, 'import:playlist'), 12, 60_000);
+  if (!rate.allowed) {
+    return apiError(
+      `Too many playlist imports. Retry in ${rate.retryAfterSeconds}s.`,
+      429,
+      rate.retryAfterSeconds,
+    );
   }
 
   const user = await getCurrentUser();
   if (!user) {
-    return NextResponse.json({ error: 'Authentication required to import playlists' }, { status: 401 });
+    return apiError('Authentication required to import playlists', 401);
   }
 
-  const body = (await request.json()) as ImportPlaylistBody;
+  const body = await parseJsonBody<ImportPlaylistBody>(request);
+  if (!body) {
+    return apiError('Invalid JSON request body.', 400);
+  }
+
   const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
   const parsed = parsePlaylistUrl(rawUrl);
 
   if (!parsed) {
-    return NextResponse.json(
-      { error: 'Enter a valid YouTube, YouTube Music, or Spotify playlist URL' },
-      { status: 400 },
-    );
+    return apiError('Enter a valid YouTube, YouTube Music, or Spotify playlist URL', 400);
   }
 
   try {
@@ -52,6 +64,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ provider: 'spotify', tracks });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Playlist import failed';
-    return NextResponse.json({ error: message }, { status: 502 });
+    return apiError(message, 502);
   }
 }

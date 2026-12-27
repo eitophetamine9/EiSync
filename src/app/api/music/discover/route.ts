@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { checkRateLimit, getClientIpKey } from '@/lib/api/rateLimit';
+import { apiError, parseJsonBody } from '@/lib/api/validation';
 import {
   discoverTracksFree,
   isExcludedCatalogTrack,
@@ -13,10 +15,19 @@ interface DiscoverPostBody {
 }
 
 export async function GET(request: NextRequest) {
+  const rate = checkRateLimit(getClientIpKey(request, 'discover:get'), 40, 60_000);
+  if (!rate.allowed) {
+    return apiError(
+      `Discovery rate limit reached. Retry in ${rate.retryAfterSeconds}s.`,
+      429,
+      rate.retryAfterSeconds,
+    );
+  }
+
   const { searchParams } = new URL(request.url);
-  const query = searchParams.get('q')?.trim() ?? '';
+  const query = searchParams.get('q')?.trim().slice(0, 120) ?? '';
   const limitParam = Number(searchParams.get('limit') ?? 12);
-  const limit = Number.isFinite(limitParam) ? limitParam : 12;
+  const limit = Number.isFinite(limitParam) ? Math.min(25, Math.max(1, Math.round(limitParam))) : 12;
 
   if (!query) {
     return NextResponse.json({ tracks: [], source: 'discover' });
@@ -33,19 +44,34 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let body: DiscoverPostBody;
-  try {
-    body = (await request.json()) as DiscoverPostBody;
-  } catch {
+  const rate = checkRateLimit(getClientIpKey(request, 'discover:post'), 30, 60_000);
+  if (!rate.allowed) {
+    return apiError(
+      `Discovery rate limit reached. Retry in ${rate.retryAfterSeconds}s.`,
+      429,
+      rate.retryAfterSeconds,
+    );
+  }
+
+  const body = await parseJsonBody<DiscoverPostBody>(request);
+  if (!body) {
     return NextResponse.json({ tracks: [], source: 'discover' });
   }
 
   const seeds = Array.isArray(body.recommendedTracks) ? body.recommendedTracks.slice(0, 12) : [];
   const queries = Array.isArray(body.searchQueries)
-    ? body.searchQueries.filter((q): q is string => typeof q === 'string').slice(0, 2)
+    ? body.searchQueries
+        .filter((q): q is string => typeof q === 'string')
+        .map((q) => q.trim().slice(0, 100))
+        .filter((q) => q.length > 0)
+        .slice(0, 2)
     : [];
   const excludeTerms = Array.isArray(body.excludeTerms)
-    ? body.excludeTerms.filter((t): t is string => typeof t === 'string').slice(0, 8)
+    ? body.excludeTerms
+        .filter((t): t is string => typeof t === 'string')
+        .map((t) => t.trim().slice(0, 40))
+        .filter((t) => t.length > 0)
+        .slice(0, 8)
     : [];
 
   try {
