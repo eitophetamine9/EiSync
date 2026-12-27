@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import Image from 'next/image';
 import {
   Activity,
@@ -74,7 +74,7 @@ interface LiveQueuePanelProps {
   onOpenZenMode?: () => void;
 }
 
-export function LiveQueuePanel({
+function LiveQueuePanelComponent({
   queue,
   arcMode = 'steady',
   currentTrack = null,
@@ -842,3 +842,5 @@ export function LiveQueuePanel({
     </section>
   );
 }
+
+export const LiveQueuePanel = memo(LiveQueuePanelComponent);
