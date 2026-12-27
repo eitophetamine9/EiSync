@@ -417,7 +417,11 @@ export class PlaybackController {
     if (endMs <= startMs + 500) {
       return false;
     }
-    this.setState({ abLoop: { startMs, endMs } });
+    const clamped = clampAbLoopBounds({ startMs, endMs }, this.state.durationMs);
+    if (clamped.endMs === null) {
+      return false;
+    }
+    this.setState({ abLoop: clamped });
     return true;
   }
 
@@ -429,12 +433,19 @@ export class PlaybackController {
     const nextDuration =
       durationMs && durationMs > 0 ? durationMs : this.state.durationMs;
     const safeProgress = Math.max(0, progressMs);
+    const currentLoop = this.state.abLoop;
+    const clampedLoop =
+      currentLoop && (currentLoop.startMs !== null || currentLoop.endMs !== null)
+        ? clampAbLoopBounds(currentLoop, nextDuration)
+        : currentLoop;
+
     this.setState({
       progressMs: safeProgress,
       durationMs: nextDuration,
+      ...(clampedLoop !== currentLoop ? { abLoop: clampedLoop } : {}),
     });
 
-    const loop = this.state.abLoop;
+    const loop = clampedLoop;
     if (loop && loop.startMs !== null && loop.endMs !== null && safeProgress >= loop.endMs) {
       void this.seek(loop.startMs);
       return;
