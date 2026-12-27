@@ -14,11 +14,18 @@ import {
   Volume2,
 } from 'lucide-react';
 import Image from 'next/image';
+import { PlaybackDiagnosticsPopover } from '@/components/console/PlaybackDiagnosticsPopover';
 import { PlaybackOptionsPopover } from '@/components/console/PlaybackOptionsPopover';
 import { SleepTimerPopover } from '@/components/console/SleepTimerPopover';
 import { EqualizerBars } from '@/components/ui/EqualizerBars';
 import { SourceBadge } from '@/components/ui/SourceBadge';
-import type { PlaybackRate, SleepTimerState, UnifiedPlayerState } from '@/types/player';
+import type {
+  CrossfadeProfile,
+  PlaybackDiagnosticsSnapshot,
+  PlaybackRate,
+  SleepTimerState,
+  UnifiedPlayerState,
+} from '@/types/player';
 import type { TrackCuePoint } from '@/types/track';
 
 interface TransportBarProps {
@@ -28,6 +35,8 @@ interface TransportBarProps {
   isCurrentSaved?: boolean;
   sleepState?: SleepTimerState;
   cuePoints?: TrackCuePoint[];
+  diagnostics?: PlaybackDiagnosticsSnapshot;
+  isOffline?: boolean;
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -41,6 +50,7 @@ interface TransportBarProps {
   onCancelSleepTimer?: () => void;
   onCycleRepeatMode?: () => void;
   onPlaybackRateChange?: (rate: PlaybackRate) => void;
+  onCrossfadeProfileChange?: (profile: CrossfadeProfile) => void;
   onSetLoopStart?: (ms: number) => void;
   onSetLoopEnd?: (ms: number) => void;
   onClearLoop?: () => void;
@@ -60,6 +70,8 @@ export function TransportBar({
   isCurrentSaved = false,
   sleepState,
   cuePoints = [],
+  diagnostics,
+  isOffline = false,
   onTogglePlayPause,
   onNext,
   onPrevious,
@@ -73,6 +85,7 @@ export function TransportBar({
   onCancelSleepTimer,
   onCycleRepeatMode,
   onPlaybackRateChange,
+  onCrossfadeProfileChange,
   onSetLoopStart,
   onSetLoopEnd,
   onClearLoop,
@@ -257,10 +270,20 @@ export function TransportBar({
                 playbackRate={state.playbackRate ?? 1}
                 abLoop={state.abLoop ?? { startMs: null, endMs: null }}
                 progressMs={displayedProgressMs}
+                crossfadeSeconds={state.crossfadeSeconds ?? 0}
                 onRateChange={onPlaybackRateChange}
+                onCrossfadeProfileChange={onCrossfadeProfileChange}
                 onSetLoopStart={onSetLoopStart}
                 onSetLoopEnd={onSetLoopEnd}
                 onClearLoop={onClearLoop}
+              />
+            ) : null}
+            {diagnostics ? (
+              <PlaybackDiagnosticsPopover
+                diagnostics={diagnostics}
+                providerStatus={providerStatus}
+                crossfadeSeconds={state.crossfadeSeconds ?? 0}
+                isOffline={isOffline}
               />
             ) : null}
             {sleepState && onStartSleepMinutes && onSetSleepEndOfTrack && onCancelSleepTimer ? (
