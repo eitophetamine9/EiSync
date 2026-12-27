@@ -401,4 +401,67 @@ describe('PlaybackController', () => {
       'youtube:u3',
     ]);
   });
+
+  it('supports 8s Club Blend crossfade, pops queue[0] cleanly without double-play, and aborts on pause', async () => {
+    const controller = new PlaybackController();
+    const youtube = createMockAdapter('youtube');
+    let finishRamp!: () => void;
+    youtube.rampVolume = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRamp = resolve;
+        }),
+    );
+    controller.registerAdapter(youtube);
+
+    controller.setCrossfadeSeconds(8);
+    expect(controller.getState().crossfadeSeconds).toBe(8);
+
+    const t1 = makeTrack('youtube', 'cf1');
+    const t2 = makeTrack('youtube', 'cf2');
+    const t3 = makeTrack('youtube', 'cf3');
+    controller.setQueue([makeQueued(t2), makeQueued(t3)]);
+    await controller.playTrack(t1);
+
+    controller.updateProgress(175_000, 180_000);
+    finishRamp();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(controller.getState().currentTrack?.id).toBe('youtube:cf2');
+    expect(controller.getState().queue.map((q) => q.track.id)).toEqual(['youtube:cf3']);
+
+    controller.updateProgress(175_000, 180_000);
+    await controller.pausePlayback();
+    finishRamp();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(controller.getState().isPlaying).toBe(false);
+    expect(controller.getState().currentTrack?.id).toBe('youtube:cf2');
+  });
+
+  it('aborts stale handleEmbedBlocked fallback recovery when user skips mid-resolution', async () => {
+    let resolveFallback!: (id: string | null) => void;
+    const resolveYouTubeMatch = vi.fn().mockImplementation(
+      () =>
+        new Promise<string | null>((resolve) => {
+          resolveFallback = resolve;
+        }),
+    );
+    const controller = new PlaybackController({ resolveYouTubeMatch });
+    const youtube = createMockAdapter('youtube');
+    controller.registerAdapter(youtube);
+
+    const blocked = makeTrack('youtube', 'blk12345678');
+    const manualNext = makeTrack('youtube', 'man12345678');
+    await controller.playTrack(blocked);
+
+    const recovery = controller.handleEmbedBlocked('blk12345678');
+    await controller.playTrack(manualNext);
+    resolveFallback('staleAlt123');
+    await recovery;
+
+    expect(controller.getState().currentTrack?.sourceId).toBe('man12345678');
+  });
 });

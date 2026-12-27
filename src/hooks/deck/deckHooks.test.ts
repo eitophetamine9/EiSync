@@ -95,6 +95,10 @@ describe('deck hooks and playback error helpers', () => {
 
     const afterBulk = reconcilePinnedSlotsAfterBulkRemove(pinned, new Set([0, 1]));
     expect(afterBulk.map((s) => [s.trackId, s.index])).toEqual([['t3', 1]]);
+
+    const emptyPins: typeof pinned = [];
+    expect(reconcilePinnedSlotsAfterReorder(emptyPins, 0, 2, 5)).toBe(emptyPins);
+    expect(reconcilePinnedSlotsAfterBulkRemove(emptyPins, new Set([0, 1]))).toBe(emptyPins);
   });
 
   it('computes queue snapshot diff IDs when slots move or get inserted', () => {
