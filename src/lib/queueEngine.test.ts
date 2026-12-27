@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildDynamicQueue,
+  bulkRemoveQueueSlots,
   computeTargetEnergyForSlot,
   normalizeCanonicalTitle,
+  reorderQueueSlot,
 } from './queueEngine';
 import type { Track } from '@/types/track';
 import type { BehaviorSignal, QueueConfig } from '@/types/queue';
@@ -452,5 +454,30 @@ describe('buildDynamicQueue', () => {
       },
     });
     expect(allFiltered).toEqual([]);
+  });
+
+  it('reorders queue slots cleanly and ignores out-of-bounds indices', () => {
+    const t1 = makeTrack({ id: 'yt:1', title: 'One', energy: 0.5, bpm: 100, moodTags: ['Chill'] });
+    const t2 = makeTrack({ id: 'yt:2', title: 'Two', energy: 0.5, bpm: 105, moodTags: ['Chill'] });
+    const t3 = makeTrack({ id: 'yt:3', title: 'Three', energy: 0.5, bpm: 110, moodTags: ['Chill'] });
+    const queue = buildDynamicQueue({ candidates: [t1, t2, t3], config: baseConfig });
+    const ids = queue.map((q) => q.track.id);
+
+    const moved = reorderQueueSlot(queue, 2, 0);
+    expect(moved.map((q) => q.track.id)).toEqual([ids[2], ids[0], ids[1]]);
+    expect(reorderQueueSlot(queue, -1, 1)).toBe(queue);
+    expect(reorderQueueSlot(queue, 0, 99)).toBe(queue);
+  });
+
+  it('bulk removes queue slots safely while ignoring invalid or duplicate indices', () => {
+    const t1 = makeTrack({ id: 'yt:1', title: 'One', energy: 0.5, bpm: 100, moodTags: ['Chill'] });
+    const t2 = makeTrack({ id: 'yt:2', title: 'Two', energy: 0.5, bpm: 105, moodTags: ['Chill'] });
+    const t3 = makeTrack({ id: 'yt:3', title: 'Three', energy: 0.5, bpm: 110, moodTags: ['Chill'] });
+    const queue = buildDynamicQueue({ candidates: [t1, t2, t3], config: baseConfig });
+    const ids = queue.map((q) => q.track.id);
+
+    const { nextQueue, removed } = bulkRemoveQueueSlots(queue, [0, 2, 2, -1, 99]);
+    expect(removed.map((q) => q.track.id)).toEqual([ids[0], ids[2]]);
+    expect(nextQueue.map((q) => q.track.id)).toEqual([ids[1]]);
   });
 });
