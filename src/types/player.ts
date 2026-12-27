@@ -7,6 +7,17 @@ export type SleepTimerMode = 'off' | 'countdown' | 'end_of_track';
 
 export type RepeatMode = 'off' | 'track' | 'queue';
 
+export type CrossfadeProfile = 'off' | 'quick' | 'smooth' | 'club';
+
+export interface PlaybackDiagnosticsSnapshot {
+  activeSource: TrackSource | null;
+  fallbackRecoveries: number;
+  unembeddableCount: number;
+  resolvedMatchesCount: number;
+  lastError: string | null;
+  lastRecoveryAtMs: number | null;
+}
+
 export type PlaybackRate = 0.75 | 0.85 | 1 | 1.15 | 1.25 | 1.5;
 
 export interface AbLoopState {
