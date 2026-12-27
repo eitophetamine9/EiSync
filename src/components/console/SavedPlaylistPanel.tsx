@@ -37,6 +37,7 @@ interface SavedPlaylistPanelProps {
   onDeletePlaylist?: (name: string) => void;
   onDuplicatePlaylist?: (name: string) => void;
   onShareMixtape?: (title: string, tracks: Track[]) => Promise<string | null>;
+  onOpenMyMixtapes?: () => void;
   onCleanDuplicates?: () => void;
   onResolveBrokenLinks?: (trackIds: string[]) => Promise<void>;
   unembeddableIds?: ReadonlySet<string>;
@@ -55,6 +56,7 @@ export function SavedPlaylistPanel({
   onDeletePlaylist,
   onDuplicatePlaylist,
   onShareMixtape,
+  onOpenMyMixtapes,
   onCleanDuplicates,
   onResolveBrokenLinks,
   unembeddableIds,
@@ -198,6 +200,17 @@ export function SavedPlaylistPanel({
         </div>
 
         <div className="flex items-center gap-1">
+          {onOpenMyMixtapes ? (
+            <button
+              type="button"
+              onClick={onOpenMyMixtapes}
+              title="Manage published mixtapes"
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-deck px-2 font-mono text-[11px] text-accent transition-colors hover:border-accent"
+            >
+              <Disc3 className="h-3.5 w-3.5" aria-hidden="true" />
+              Mixes
+            </button>
+          ) : null}
           {onCreatePlaylist ? (
             <button
               type="button"

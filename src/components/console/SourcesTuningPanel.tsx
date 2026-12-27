@@ -59,6 +59,7 @@ interface SourcesTuningPanelProps {
   onDeletePlaylist?: (name: string) => void;
   onDuplicatePlaylist?: (name: string) => void;
   onShareMixtape?: (title: string, tracks: Track[]) => Promise<string | null>;
+  onOpenMyMixtapes?: () => void;
   onCleanDuplicates?: () => void;
   onResolveBrokenLinks?: (trackIds: string[]) => Promise<void>;
   unembeddableIds?: ReadonlySet<string>;
@@ -110,6 +111,7 @@ export function SourcesTuningPanel({
   onDeletePlaylist,
   onDuplicatePlaylist,
   onShareMixtape,
+  onOpenMyMixtapes,
   onCleanDuplicates,
   onResolveBrokenLinks,
   unembeddableIds,
@@ -248,6 +250,7 @@ export function SourcesTuningPanel({
           onDeletePlaylist={onDeletePlaylist}
           onDuplicatePlaylist={onDuplicatePlaylist}
           onShareMixtape={onShareMixtape}
+          onOpenMyMixtapes={onOpenMyMixtapes}
           onCleanDuplicates={onCleanDuplicates}
           onResolveBrokenLinks={onResolveBrokenLinks}
           unembeddableIds={unembeddableIds}

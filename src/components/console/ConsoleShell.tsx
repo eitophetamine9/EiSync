@@ -6,6 +6,7 @@ import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { CommandPalette, type CommandPaletteAction } from '@/components/console/CommandPalette';
 import { GuestMigrationBanner } from '@/components/console/GuestMigrationBanner';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
+import { MyMixtapesDrawer } from '@/components/console/MyMixtapesDrawer';
 import {
   SessionStatusStrip,
   type DeckSideTab,
@@ -124,10 +125,12 @@ export function ConsoleShell({
     zenModeOpen,
     commandPaletteOpen,
     accountSettingsOpen,
+    mixtapesDrawerOpen,
     setShortcutsOpen,
     setZenModeOpen,
     setCommandPaletteOpen,
     setAccountSettingsOpen,
+    setMixtapesDrawerOpen,
   } = useDeckModals();
   const isOffline = useOfflineStatus();
   const [guestMigrationDismissed, setGuestMigrationDismissed] = useState(false);
@@ -2020,6 +2023,13 @@ export function ConsoleShell({
           onNotify={(message) => pushToast(message, { tone: 'cyan' })}
         />
 
+        <MyMixtapesDrawer
+          open={mixtapesDrawerOpen}
+          userEmail={userEmail}
+          onClose={() => setMixtapesDrawerOpen(false)}
+          onNotify={(message) => pushToast(message, { tone: 'cyan' })}
+        />
+
         <SpotlightTour
           open={tourOpen}
           stepIndex={tourStepIndex}
@@ -2166,6 +2176,7 @@ export function ConsoleShell({
               onDeletePlaylist={handleDeletePlaylist}
               onDuplicatePlaylist={handleDuplicatePlaylist}
               onShareMixtape={handleShareMixtape}
+              onOpenMyMixtapes={() => setMixtapesDrawerOpen(true)}
               onCleanDuplicates={handleCleanCrateDuplicates}
               onResolveBrokenLinks={handleResolveBrokenCrateTracks}
               unembeddableIds={unembeddableIds}
