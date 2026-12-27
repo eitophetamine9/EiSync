@@ -8,6 +8,8 @@ import {
   ArrowUp,
   Ban,
   Bookmark,
+  CheckSquare,
+  GripVertical,
   BookmarkCheck,
   Check,
   Copy,
@@ -110,6 +112,8 @@ function LiveQueuePanelComponent({
   const [queueFilter, setQueueFilter] = useState('');
   const [historyFilter, setHistoryFilter] = useState('');
   const [copiedSetlist, setCopiedSetlist] = useState(false);
+  const [dragFromIndex, setDragFromIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   const effectiveJournal: HistoryJournalEntry[] = useMemo(
     () =>
@@ -546,21 +550,70 @@ function LiveQueuePanelComponent({
                 const isNextUp = index === 0;
                 const isPinned = Boolean(item.pinned || pinnedTrackIds?.has(item.track.id));
                 const transition = transitionByToId.get(item.track.id);
+                const isDragTarget = dragOverIndex === index && dragFromIndex !== null && dragFromIndex !== index;
 
                 return (
                   <li
                     key={item.track.id}
+                    draggable
+                    tabIndex={0}
+                    onDragStart={(event) => {
+                      setDragFromIndex(index);
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', String(index));
+                    }}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      if (dragOverIndex !== index) {
+                        setDragOverIndex(index);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverIndex === index) {
+                        setDragOverIndex(null);
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const rawFrom = event.dataTransfer.getData('text/plain');
+                      const from = dragFromIndex ?? (rawFrom ? Number(rawFrom) : null);
+                      if (from !== null && Number.isInteger(from) && from !== index) {
+                        onMoveItem(from, index);
+                      }
+                      setDragFromIndex(null);
+                      setDragOverIndex(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragFromIndex(null);
+                      setDragOverIndex(null);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.altKey && event.key === 'ArrowUp' && index > 0) {
+                        event.preventDefault();
+                        onMoveItem(index, index - 1);
+                      } else if (event.altKey && event.key === 'ArrowDown' && index < queue.length - 1) {
+                        event.preventDefault();
+                        onMoveItem(index, index + 1);
+                      }
+                    }}
                     onClick={() => onSelectIndex(index)}
-                    className={`group flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition-colors ${
-                      selected
-                        ? 'bg-deck/95 ring-1 ring-inset ring-accent/80'
-                        : isNextUp
-                          ? 'border-l-2 border-l-cyan bg-deck/50 hover:bg-deck/75'
-                          : 'hover:bg-deck/65'
+                    className={`group flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan ${
+                      isDragTarget
+                        ? 'border-t-2 border-t-cyan bg-cyan/10'
+                        : selected
+                          ? 'bg-deck/95 ring-1 ring-inset ring-accent/80'
+                          : isNextUp
+                            ? 'border-l-2 border-l-cyan bg-deck/50 hover:bg-deck/75'
+                            : 'hover:bg-deck/65'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <GripVertical
+                          className="hidden h-3.5 w-3.5 shrink-0 cursor-grab text-muted/60 group-hover:text-cyan sm:block"
+                          aria-hidden="true"
+                        />
                         <span
                           className={`w-5 shrink-0 font-mono text-[11px] tabular-nums ${
                             isNextUp ? 'font-semibold text-cyan' : 'text-muted'
