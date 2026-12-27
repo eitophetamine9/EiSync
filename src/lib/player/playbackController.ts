@@ -1,7 +1,9 @@
+import { clampAbLoopBounds } from '@/lib/player/playbackErrors';
 import { bulkRemoveQueueSlots, reorderQueueSlot } from '@/lib/queueEngine';
 import type {
   AbLoopState,
   PlaybackAdapter,
+  PlaybackDiagnosticsSnapshot,
   PlaybackRate,
   ProviderConnectionStatus,
   QueueUndoSnapshot,
@@ -70,6 +72,7 @@ export class PlaybackController {
   private readonly unembeddableIds = new Set<string>();
   private readonly unembeddableListeners = new Set<UnembeddableListener>();
   private readonly resolvedYouTubeIds = new Map<string, string>();
+  private readonly recoveryAttemptedTrackIds = new Set<string>();
   private readonly undoStack: QueueUndoSnapshot[] = [];
   private readonly resolveYouTubeMatchFn: (
     track: Track,
@@ -78,6 +81,9 @@ export class PlaybackController {
   private lastMediaTrackId: string | null = null;
   private pendingTrackEndAdvance = false;
   private crossfadeTriggeredForTrackId: string | null = null;
+  private playGeneration = 0;
+  private fallbackRecoveries = 0;
+  private lastRecoveryAtMs: number | null = null;
   private visibilityListener: (() => void) | null = null;
 
   constructor(options?: PlaybackControllerOptions) {
@@ -187,6 +193,17 @@ export class PlaybackController {
 
   getState(): UnifiedPlayerState {
     return this.state;
+  }
+
+  getDiagnostics(): PlaybackDiagnosticsSnapshot {
+    return {
+      activeSource: this.state.activeSource,
+      fallbackRecoveries: this.fallbackRecoveries,
+      unembeddableCount: this.unembeddableIds.size,
+      resolvedMatchesCount: this.resolvedYouTubeIds.size,
+      lastError: this.state.errorMessage,
+      lastRecoveryAtMs: this.lastRecoveryAtMs,
+    };
   }
 
   getUnembeddableIds(): ReadonlySet<string> {
@@ -646,6 +663,34 @@ export class PlaybackController {
       (item) => !(item.track.source === 'youtube' && item.track.sourceId === videoId),
     );
     this.setState({ queue: cleanedQueue });
+
+    if (
+      current &&
+      current.source === 'youtube' &&
+      !this.recoveryAttemptedTrackIds.has(current.id)
+    ) {
+      this.recoveryAttemptedTrackIds.add(current.id);
+      const alternateId = await this.resolveYouTubeMatchFn(current, this.unembeddableIds).catch(
+        () => null,
+      );
+      if (alternateId && alternateId !== videoId && !this.unembeddableIds.has(alternateId)) {
+        this.resolvedYouTubeIds.set(current.id, alternateId);
+        this.fallbackRecoveries += 1;
+        this.lastRecoveryAtMs = Date.now();
+        await this.playTrack(
+          {
+            ...current,
+            id: `youtube:${alternateId}`,
+            sourceId: alternateId,
+            youtubeVideoId: alternateId,
+          },
+          {
+            statusNotice: 'Embed restricted — auto-recovered with alternate YouTube stream',
+          },
+        );
+        return;
+      }
+    }
 
     if (
       current?.spotifySourceId &&
