@@ -18,7 +18,10 @@ import { TransportBar } from '@/components/console/TransportBar';
 import { ZenModeOverlay } from '@/components/console/ZenModeOverlay';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { ToastStack, type ToastNotification } from '@/components/ui/ToastStack';
-import { countLocalGuestTracks } from '@/hooks/deck/useDeckPersistence';
+import {
+  countLocalGuestTracks,
+  savePlaybackPrefs,
+} from '@/hooks/deck/useDeckPersistence';
 import { useDeckModals } from '@/hooks/deck/useDeckModals';
 import { useOfflineStatus } from '@/hooks/deck/useOfflineStatus';
 import { usePlaybackBridge } from '@/hooks/deck/usePlaybackBridge';
@@ -28,6 +31,7 @@ import {
   reconcilePinnedSlotsAfterReorder,
 } from '@/hooks/deck/useQueueActions';
 import { deduplicateCrateTracks } from '@/lib/crateHealthAnalyzer';
+import { getCrossfadeSeconds, inferCrossfadeProfile } from '@/lib/player/playbackErrors';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { parseStoredCuesMap, upsertTrackCue } from '@/lib/cueStore';
 import { applyDjToneProfile, DJ_TONE_PROFILES } from '@/lib/djToneProfiles';
@@ -1439,6 +1443,33 @@ export function ConsoleShell({
     return () => clearTimeout(timer);
   }, [playerState.queue]);
 
+  useEffect(() => {
+    savePlaybackPrefs({
+      volume: playerState.volume,
+      playbackRate: playerState.playbackRate ?? 1,
+      repeatMode: playerState.repeatMode ?? 'off',
+      crossfadeProfile: inferCrossfadeProfile(playerState.crossfadeSeconds ?? 0),
+    });
+  }, [
+    playerState.crossfadeSeconds,
+    playerState.playbackRate,
+    playerState.repeatMode,
+    playerState.volume,
+  ]);
+
+  const diagnosticsSnapshot = useMemo(
+    () =>
+      controllerRef.current?.getDiagnostics() ?? {
+        activeSource: playerState.activeSource,
+        fallbackRecoveries: 0,
+        unembeddableCount: unembeddableIds.size,
+        resolvedMatchesCount: 0,
+        lastError: playerState.errorMessage,
+        lastRecoveryAtMs: null,
+      },
+    [playerState.activeSource, playerState.errorMessage, unembeddableIds.size],
+  );
+
   const handleMoveQueueItem = useCallback((fromIndex: number, toIndex: number) => {
     const queueLen = controllerRef.current?.getState().queue.length ?? 0;
     controllerRef.current?.moveQueueItem(fromIndex, toIndex);
@@ -2215,6 +2246,8 @@ export function ConsoleShell({
           }
           sleepState={sleepState}
           cuePoints={activeTrackCues}
+          diagnostics={diagnosticsSnapshot}
+          isOffline={isOffline}
           onTogglePlayPause={() => void controllerRef.current?.togglePlayPause()}
           onNext={handleNextWithBehavior}
           onPrevious={handlePreviousWithBehavior}
@@ -2227,6 +2260,10 @@ export function ConsoleShell({
           onCancelSleepTimer={handleCancelSleepTimer}
           onCycleRepeatMode={() => controllerRef.current?.cycleRepeatMode()}
           onPlaybackRateChange={(rate) => void controllerRef.current?.setPlaybackRate(rate)}
+          onCrossfadeProfileChange={(profile) => {
+            controllerRef.current?.setCrossfadeSeconds(getCrossfadeSeconds(profile));
+            pushToast(`Crossfade profile set to ${profile}`, { tone: 'cyan' });
+          }}
           onSetLoopStart={(ms) => controllerRef.current?.setLoopStart(ms)}
           onSetLoopEnd={(ms) => controllerRef.current?.setLoopEnd(ms)}
           onClearLoop={() => controllerRef.current?.clearLoop()}
