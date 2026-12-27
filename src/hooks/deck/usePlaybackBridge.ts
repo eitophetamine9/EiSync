@@ -5,10 +5,14 @@ import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackC
 import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
 import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import type { UnifiedPlayerState } from '@/types/player';
+import type { Track } from '@/types/track';
 
 export interface PlaybackBridgeParams {
   initialSpotifyConnected: boolean;
   youtubeContainerRef: React.RefObject<HTMLDivElement | null>;
+  controllerRef?: React.MutableRefObject<PlaybackController | null>;
+  onTrackCompleted: (track: Track) => void;
+  onShouldStopAtTrackEnd: () => boolean;
 }
 
 export interface PlaybackBridgeResult {
@@ -20,8 +24,12 @@ export interface PlaybackBridgeResult {
 export function usePlaybackBridge({
   initialSpotifyConnected,
   youtubeContainerRef,
+  controllerRef: externalControllerRef,
+  onTrackCompleted,
+  onShouldStopAtTrackEnd,
 }: PlaybackBridgeParams): PlaybackBridgeResult {
-  const controllerRef = useRef<PlaybackController | null>(null);
+  const internalControllerRef = useRef<PlaybackController | null>(null);
+  const controllerRef = externalControllerRef ?? internalControllerRef;
   const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [playerState, setPlayerState] = useState<UnifiedPlayerState>({
     ...INITIAL_PLAYER_STATE,
@@ -31,9 +39,23 @@ export function usePlaybackBridge({
     },
   });
 
+  const onTrackCompletedRef = useRef(onTrackCompleted);
+  const onShouldStopRef = useRef(onShouldStopAtTrackEnd);
+
+  useEffect(() => {
+    onTrackCompletedRef.current = onTrackCompleted;
+  }, [onTrackCompleted]);
+
+  useEffect(() => {
+    onShouldStopRef.current = onShouldStopAtTrackEnd;
+  }, [onShouldStopAtTrackEnd]);
+
   useEffect(() => {
     const controller = new PlaybackController();
-    controllerRef.current = controller;
+    controller.setProviderStatus(
+      'spotify',
+      initialSpotifyConnected ? 'ready' : 'disconnected',
+    );
 
     const prefs = loadPlaybackPrefs();
     void controller.setVolume(prefs.volume);
@@ -41,53 +63,53 @@ export function usePlaybackBridge({
     controller.setRepeatMode(prefs.repeatMode);
     controller.setCrossfadeSeconds(getCrossfadeSeconds(prefs.crossfadeProfile));
 
-    const unsubscribe = controller.subscribe((nextState) => {
-      setPlayerState(nextState);
-    });
-    const unsubscribeUnembeddable = controller.subscribeUnembeddable((ids) => {
-      setUnembeddableIds(ids);
+    const handleEnded = () => {
+      const finished = controller.getState().currentTrack;
+      if (finished) {
+        onTrackCompletedRef.current(finished);
+      }
+      if (onShouldStopRef.current()) {
+        return;
+      }
+      void controller.next({ fromTrackEnd: true });
+    };
+
+    const spotifyAdapter = new SpotifyPlaybackAdapter({
+      onProgress: (pos, dur) => controller.updateProgress(pos, dur),
+      onTrackEnded: handleEnded,
+      onStatusChange: (status, message) =>
+        controller.setProviderStatus('spotify', status, message),
     });
 
     const youtubeAdapter = new YouTubePlaybackAdapter(
       () => youtubeContainerRef.current,
       {
-        onStateChange: (snapshot) => controller.handleAdapterUpdate('youtube', snapshot),
-        onTrackEnd: () => {
-          void controller.handleTrackEnded('youtube');
+        onProgress: (pos, dur) => controller.updateProgress(pos, dur),
+        onTrackEnded: handleEnded,
+        onStatusChange: (status, message) =>
+          controller.setProviderStatus('youtube', status, message),
+        onEmbedBlocked: (videoId) => {
+          void controller.handleEmbedBlocked(videoId);
         },
-        onError: (message) => {
-          void controller.handleAdapterError('youtube', message);
+        onStallTimeout: (videoId) => {
+          void controller.handleStallTimeout(videoId);
         },
-      },
-    );
-
-    const spotifyAdapter = new SpotifyPlaybackAdapter(
-      async () => {
-        const res = await fetch('/api/spotify/token');
-        if (!res.ok) {
-          return null;
-        }
-        const data = (await res.json()) as { connected?: boolean; accessToken?: string };
-        return data.connected && data.accessToken ? data.accessToken : null;
-      },
-      {
-        onStateChange: (snapshot) => controller.handleAdapterUpdate('spotify', snapshot),
-        onTrackEnd: () => {
-          void controller.handleTrackEnded('spotify');
-        },
-        onError: (message) => {
-          void controller.handleAdapterError('spotify', message);
-        },
-        onStatusChange: (status) => {
-          controller.setProviderStatus('spotify', status);
+        onMuteStateChange: (isMuted) => {
+          controller.setAudioMuted(isMuted);
         },
       },
     );
 
-    controller.registerAdapter(youtubeAdapter);
     controller.registerAdapter(spotifyAdapter);
-    controller.setProviderStatus('youtube', 'ready');
-    controller.setProviderStatus('spotify', initialSpotifyConnected ? 'ready' : 'disconnected');
+    controller.registerAdapter(youtubeAdapter);
+    controllerRef.current = controller;
+
+    const unsubscribe = controller.subscribe((nextState) => {
+      setPlayerState(nextState);
+    });
+    const unsubscribeUnembeddable = controller.subscribeUnembeddable((ids) => {
+      setUnembeddableIds(new Set(ids));
+    });
 
     return () => {
       unsubscribe();

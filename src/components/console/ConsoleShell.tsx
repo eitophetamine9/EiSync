@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AccountSettingsModal } from '@/components/console/AccountSettingsModal';
 import { AiCommandBar } from '@/components/console/AiCommandBar';
 import { CommandPalette, type CommandPaletteAction } from '@/components/console/CommandPalette';
+import { GuestMigrationBanner } from '@/components/console/GuestMigrationBanner';
 import { LiveQueuePanel } from '@/components/console/LiveQueuePanel';
 import {
   SessionStatusStrip,
@@ -16,15 +18,17 @@ import { TransportBar } from '@/components/console/TransportBar';
 import { ZenModeOverlay } from '@/components/console/ZenModeOverlay';
 import { SonicFiligree } from '@/components/ui/SonicFiligree';
 import { ToastStack, type ToastNotification } from '@/components/ui/ToastStack';
+import { countLocalGuestTracks } from '@/hooks/deck/useDeckPersistence';
+import { useDeckModals } from '@/hooks/deck/useDeckModals';
+import { useOfflineStatus } from '@/hooks/deck/useOfflineStatus';
+import { usePlaybackBridge } from '@/hooks/deck/usePlaybackBridge';
 import { STARTER_TRACK_POOL, STARTER_VIBE_PRESETS } from '@/lib/demoCatalog';
 import { parseStoredCuesMap, upsertTrackCue } from '@/lib/cueStore';
 import { applyDjToneProfile, DJ_TONE_PROFILES } from '@/lib/djToneProfiles';
-import { INITIAL_PLAYER_STATE, PlaybackController } from '@/lib/player/playbackController';
-import { SpotifyPlaybackAdapter } from '@/lib/player/spotifyAdapter';
+import type { PlaybackController } from '@/lib/player/playbackController';
 import { useMediaSession } from '@/lib/player/useMediaSession';
 import { usePlaybackShortcuts } from '@/lib/player/usePlaybackShortcuts';
 import { useSleepTimer } from '@/lib/player/useSleepTimer';
-import { YouTubePlaybackAdapter } from '@/lib/player/youtubeAdapter';
 import { buildDynamicQueue } from '@/lib/queueEngine';
 import {
   generateUniquePlaylistName,
@@ -38,7 +42,6 @@ import {
   type StudioThemePrefs,
 } from '@/lib/studioTheme';
 import { decodeVibeSearchParams, encodeVibeSearchParams } from '@/lib/vibeShare';
-import type { UnifiedPlayerState } from '@/types/player';
 import {
   DEFAULT_LISTENING_GUARDRAILS,
   type BehaviorSignal,
@@ -106,9 +109,20 @@ export function ConsoleShell({
     readTourServerSnapshot,
   );
   const [tourOpenOverride, setTourOpenOverride] = useState<boolean | null>(null);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [zenModeOpen, setZenModeOpen] = useState(false);
-  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const {
+    shortcutsOpen,
+    zenModeOpen,
+    commandPaletteOpen,
+    accountSettingsOpen,
+    setShortcutsOpen,
+    setZenModeOpen,
+    setCommandPaletteOpen,
+    setAccountSettingsOpen,
+  } = useDeckModals();
+  const isOffline = useOfflineStatus();
+  const [guestMigrationDismissed, setGuestMigrationDismissed] = useState(false);
+  const [guestMigrating, setGuestMigrating] = useState(false);
+  const [pendingGuestPlaylists, setPendingGuestPlaylists] = useState<Record<string, Track[]>>({});
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
   const [themePrefs, setThemePrefs] = useState<StudioThemePrefs>(DEFAULT_STUDIO_THEME);
   const tourOpen = tourOpenOverride ?? !tourDismissed;
@@ -139,19 +153,11 @@ export function ConsoleShell({
   const [cuesByTrack, setCuesByTrack] = useState<Record<string, TrackCuePoint[]>>({});
   const [radioAutoplay, setRadioAutoplay] = useState(true);
   const lastLoggedTrackIdRef = useRef<string | null>(null);
-  const [unembeddableIds, setUnembeddableIds] = useState<ReadonlySet<string>>(() => new Set());
   const [lastIntentReasoning, setLastIntentReasoning] = useState<string | null>(null);
   const [lastIntentProvider, setLastIntentProvider] = useState<'gemini' | 'heuristic' | null>(
     null,
   );
   const [selectedQueueIndex, setSelectedQueueIndex] = useState(0);
-  const [playerState, setPlayerState] = useState<UnifiedPlayerState>({
-    ...INITIAL_PLAYER_STATE,
-    providerStatus: {
-      spotify: initialSpotifyConnected ? 'ready' : 'disconnected',
-      youtube: 'ready',
-    },
-  });
 
   const controllerRef = useRef<PlaybackController | null>(null);
   const youtubeContainerRef = useRef<HTMLDivElement | null>(null);
@@ -878,75 +884,84 @@ export function ConsoleShell({
     notifyTrackEndedRef.current = notifyTrackEnded;
   }, [notifyTrackEnded]);
 
+  const { playerState, unembeddableIds } = usePlaybackBridge({
+    initialSpotifyConnected,
+    youtubeContainerRef,
+    controllerRef,
+    onTrackCompleted: (finished) => recordBehaviorSignal(finished, 'completed'),
+    onShouldStopAtTrackEnd: () => notifyTrackEndedRef.current(),
+  });
+
   useEffect(() => {
-    const controller = new PlaybackController();
-    controller.setProviderStatus(
-      'spotify',
-      initialSpotifyConnected ? 'ready' : 'disconnected',
-    );
+    if (!userEmail) {
+      return;
+    }
+    try {
+      const raw = window.localStorage.getItem(PLAYLIST_STORAGE_KEY);
+      if (!raw) {
+        return;
+      }
+      const parsed = JSON.parse(raw) as Record<string, Track[]>;
+      const counts = countLocalGuestTracks(parsed);
+      if (counts.trackCount > 0) {
+        setPendingGuestPlaylists(parsed);
+      }
+    } catch {
+      void 0;
+    }
+  }, [userEmail]);
 
-    const spotifyAdapter = new SpotifyPlaybackAdapter({
-      onProgress: (pos, dur) => controller.updateProgress(pos, dur),
-      onTrackEnded: () => {
-        const finished = controller.getState().currentTrack;
-        if (finished) {
-          recordBehaviorSignal(finished, 'completed');
-        }
-        if (notifyTrackEndedRef.current()) {
-          return;
-        }
-        void controller.next({ fromTrackEnd: true });
-      },
-      onStatusChange: (status, message) =>
-        controller.setProviderStatus('spotify', status, message),
-    });
+  const guestCounts = useMemo(
+    () => countLocalGuestTracks(pendingGuestPlaylists),
+    [pendingGuestPlaylists],
+  );
 
-    const youtubeAdapter = new YouTubePlaybackAdapter(
-      () => youtubeContainerRef.current,
-      {
-        onProgress: (pos, dur) => controller.updateProgress(pos, dur),
-        onTrackEnded: () => {
-          const finished = controller.getState().currentTrack;
-          if (finished) {
-            recordBehaviorSignal(finished, 'completed');
-          }
-          if (notifyTrackEndedRef.current()) {
-            return;
-          }
-          void controller.next({ fromTrackEnd: true });
-        },
-        onStatusChange: (status, message) =>
-          controller.setProviderStatus('youtube', status, message),
-        onEmbedBlocked: (videoId) => {
-          void controller.handleEmbedBlocked(videoId);
-        },
-        onStallTimeout: (videoId) => {
-          void controller.handleStallTimeout(videoId);
-        },
-        onMuteStateChange: (isMuted) => {
-          controller.setAudioMuted(isMuted);
-        },
-      },
-    );
+  const handleMigrateGuestData = useCallback(async () => {
+    if (!userEmail || guestMigrating || guestCounts.trackCount === 0) {
+      return;
+    }
+    setGuestMigrating(true);
+    try {
+      const res = await fetch('/api/account/migrate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playlists: pendingGuestPlaylists,
+          cues: cuesByTrack,
+        }),
+      });
+      if (!res.ok) {
+        pushToast('Could not sync local crates to your account.', { tone: 'warn' });
+        return;
+      }
+      const data = (await res.json()) as { migratedTracks?: number; migratedCues?: number };
+      setPendingGuestPlaylists({});
+      setGuestMigrationDismissed(true);
+      try {
+        window.localStorage.removeItem(PLAYLIST_STORAGE_KEY);
+      } catch {
+        void 0;
+      }
+      pushToast(
+        `Synced ${data.migratedTracks ?? guestCounts.trackCount} track(s) and ${data.migratedCues ?? 0} cue(s) to your cloud account.`,
+        { tone: 'success' },
+      );
+    } finally {
+      setGuestMigrating(false);
+    }
+  }, [cuesByTrack, guestCounts.trackCount, guestMigrating, pendingGuestPlaylists, pushToast, userEmail]);
 
-    controller.registerAdapter(spotifyAdapter);
-    controller.registerAdapter(youtubeAdapter);
-    controllerRef.current = controller;
-
-    const unsubscribe = controller.subscribe((nextState) => {
-      setPlayerState(nextState);
-    });
-    const unsubscribeUnembeddable = controller.subscribeUnembeddable((ids) => {
-      setUnembeddableIds(new Set(ids));
-    });
-
-    return () => {
-      unsubscribe();
-      unsubscribeUnembeddable();
-      controller.destroy();
-      controllerRef.current = null;
-    };
-  }, [initialSpotifyConnected, recordBehaviorSignal]);
+  const handleClearHistory = useCallback(async () => {
+    setHistoryJournal([]);
+    try {
+      window.localStorage.removeItem(HISTORY_JOURNAL_STORAGE_KEY);
+    } catch {
+      void 0;
+    }
+    if (userEmail) {
+      await fetch('/api/history', { method: 'DELETE' }).catch(() => undefined);
+    }
+  }, [userEmail]);
 
   const pinnedTrackIds = useMemo(
     () => new Set(pinnedSlots.map((slot) => slot.trackId)),
@@ -1746,6 +1761,36 @@ export function ConsoleShell({
           }}
           onOpenZenMode={() => setZenModeOpen(true)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onOpenAccountSettings={userEmail ? () => setAccountSettingsOpen(true) : undefined}
+        />
+
+        {isOffline ? (
+          <div
+            role="status"
+            className="rounded-[2px] border border-accent/60 bg-accent/10 px-3.5 py-2 font-mono text-[11px] text-accent"
+          >
+            OFFLINE MODE — Network connection lost. Local crates and cached metadata remain available until you reconnect.
+          </div>
+        ) : null}
+
+        {userEmail && !guestMigrationDismissed && guestCounts.trackCount > 0 ? (
+          <GuestMigrationBanner
+            localCrateCount={guestCounts.crateCount}
+            localTrackCount={guestCounts.trackCount}
+            migrating={guestMigrating}
+            onMigrate={handleMigrateGuestData}
+            onDismiss={() => setGuestMigrationDismissed(true)}
+          />
+        ) : null}
+
+        <AccountSettingsModal
+          open={accountSettingsOpen}
+          userEmail={userEmail}
+          spotifyReady={playerState.providerStatus.spotify === 'ready'}
+          onClose={() => setAccountSettingsOpen(false)}
+          onClearHistory={handleClearHistory}
+          onDisconnectSpotify={handleDisconnectSpotify}
+          onNotify={(message) => pushToast(message, { tone: 'info' })}
         />
 
         <SpotlightTour
